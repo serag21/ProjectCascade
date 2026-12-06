@@ -136,7 +136,7 @@ local Slice: any = {
 			"F9 tuning panel: ribbon lifetime, snap radius, dash distance, walk speed, camera pitch/distance, creature scale (Studio only, session only)",
 			"claimDeviation telemetry in the F8 overlay",
 		},
-		events = {"bloom_burst", "stampede"},
+		events = {"bloom_burst", "stampede", "golden_runaway"},
 		hud = {"timer", "phase", "parade", "score", "chain", "menu", "toast", "dash", "hint", "dashButton"},
 		loop = {
 			"ribbon",
@@ -197,7 +197,6 @@ local Slice: any = {
 	stubbed = {
 		PINCH = "walls block creatures and are built, but ribbon-to-wall closure is stage 2 (WP-13). No pinch hint in the slice",
 		audio = "see cues below: existing WAVs via built-in fallbacks unless the owner uploads; music = existing music_meadow + finale layer",
-		golden_runaway = "not spawned; the finale is the x1.5 loop multiplier only",
 		results = "no Best Loop card drawing, no next-goal line, no CLAIM button",
 	},
 	visualCues = {

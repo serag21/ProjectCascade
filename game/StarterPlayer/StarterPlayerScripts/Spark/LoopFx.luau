@@ -247,6 +247,19 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 		end
 	end)
 
+	-- Golden light pillar (Golden Runaway telegraph): one pooled neon column.
+	local pillar = hostPart("GoldenPillar", Vector3.new(60, 3, 3), Enum.PartType.Cylinder)
+	pillar.Color = Color3.fromRGB(255, 217, 90)
+	local pillarUntil = 0
+	function self.pillar(position, seconds)
+		pillar.CFrame = CFrame.new(position + Vector3.new(0, 30, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+		pillar.Transparency = 0.45
+		pillarUntil = os.clock() + seconds
+	end
+	RunService.Heartbeat:Connect(function()
+		if pillarUntil > 0 and os.clock() >= pillarUntil then pillarUntil = 0; pillar.Transparency = 1 end
+	end)
+
 	function self.hopRing(position)
 		local slot = self.telegraph(position, 3, 0.5, Color3.fromRGB(255, 132, 177))
 		slot.shrink = true
@@ -299,8 +312,21 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 				-- Empty loop (or rejected claim): fade 0.2 s, fizz, whiff.
 				if not a.whiffed then
 					a.whiffed = true
-					ctx.sfx.play("loop_whiff")
-					emitAt(fizz, a.centroid + Vector3.new(0, 1, 0), 6)
+					local wrap = r.wraps and r.wraps[1]
+					if wrap then
+						-- A golden wrap landed: gold burst and a WRAP n/m tag instead of a fizz.
+						ctx.sfx.play("tech_stinger")
+						emitAt(confetti, a.centroid + Vector3.new(0, 2, 0), 24)
+						self.payoutBase = a.centroid + Vector3.new(0, 3, 0)
+						payoutHost.CFrame = CFrame.new(self.payoutBase)
+						line1.Text = string.format("WRAP %d/%d", wrap.count, wrap.need)
+						line2.Text = "GOLDEN SPARK · ring it again!"
+						tag.Enabled = true
+						payoutHost:SetAttribute("At", now)
+					else
+						ctx.sfx.play("loop_whiff")
+						emitAt(fizz, a.centroid + Vector3.new(0, 1, 0), 6)
+					end
 				end
 				local k = math.clamp(since / 0.2, 0, 1)
 				setRing(a.points, a.centroid, scale, a.y, width * (1 - k), color)
@@ -315,6 +341,7 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 				local position = if cf then cf.Position else a.centroid + Vector3.new(0, 1.5, 0)
 				emitAt(pop, position + Vector3.new(0, 1, 0), 12, ctx.speciesColor and ctx.speciesColor(c.species) or color)
 				ctx.sfx.play("catch_pop", LoopFx.pentatonic(a.popped))
+				if a.popped <= 3 and ctx.sfx.voice then ctx.sfx.voice(c.species, 0, 1.15 + 0.08 * a.popped) end
 			end
 			if not a.tagged and since >= #caught * (ctx.popStagger or 0.06) + 0.05 then
 				a.tagged = true

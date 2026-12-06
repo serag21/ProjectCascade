@@ -275,6 +275,24 @@ test("species signatures map onto loop techniques and fill album stars",function
     loop(p,s,nil,500)
     assert(s.challenge.signatures==1 and s.profile.signatures.bunvolt==1,"SNAP fills the DASH signature")
 end)
+test("golden runaway needs two shared wraps; the finisher banks x3 and helpers get an ASSIST",function()
+    local a,b=player(1),player(2);local sa,sb=session(),session();sessions[a]=sa;sessions[b]=sb
+    local g=target(1,0);g.golden=true;g.extra=true;g.wrapsNeed=2
+    loop(b,sb)
+    assert(not g.claimed and g.wrapCount==1 and #sb.carry==0,"first wrap does not catch")
+    local wrapMsg
+    for _,m in ipairs(messages) do if m.kind=="Loop" and m.extra.wraps and #m.extra.wraps>0 then wrapMsg=m.extra end end
+    assert(wrapMsg and wrapMsg.wraps[1].count==1 and wrapMsg.wraps[1].need==2,"wrap progress reported")
+    now=3;loop(a,sa)
+    assert(g.claimed and sa.carry[1]=="*pip","second wrap (other player) catches it")
+    assert(sa.challenge.score==math.floor(3*3+0.5),"golden scores value x3 ("..sa.challenge.score..")")
+    local shared=false
+    for _,m in ipairs(messages) do if m.kind=="Assist" and string.find(m.message,"GOLDEN SHARED",1,true) then shared=true end end
+    assert(shared and sb.challenge.assists>=1,"the first wrapper shares the credit")
+    local h=target(2,0);h.golden=true;h.extra=true;h.wrapsNeed=2
+    now=4;loop(a,sa); now=13;loop(a,sa)
+    assert(not h.claimed and h.wrapCount==1,"wraps lapse after 8 s")
+end)
 test("slice: sweeps are cut and statics are off",function()
     local p,s=player(1),session();s.profile.totalBanked=5;s.hazardStarted=0;s.roundsAtStart=3
     assert(not hazardFor(s,27).visible and not hazardFor(s,60).active,"no sweeps")

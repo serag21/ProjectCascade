@@ -83,8 +83,8 @@ equal(Models.cinch_effect.ring.segments,24)
 -- Slice: scope flags fail closed.
 equal(Slice.arena,"meadow")
 check(Slice.on("pip") and Slice.on("bunvolt") and Slice.on("cubloom") and Slice.on("flutter"),"slice species on")
-check(Slice.on("bloom_burst") and Slice.on("stampede"),"slice events on")
-for _,id in ipairs({"static_puff","legend","first_spark","daily_stampede","heat_and_perks","upgrades","weekly_remix","arena_travel","golden_runaway","PINCH"}) do
+check(Slice.on("bloom_burst") and Slice.on("stampede") and Slice.on("golden_runaway"),"slice events on (Build 2 adds the Golden Runaway)")
+for _,id in ipairs({"static_puff","legend","first_spark","daily_stampede","heat_and_perks","weekly_remix","arena_travel","PINCH"}) do
 	check(not Slice.on(id),"off/stubbed must be off: "..id)
 end
 check(not Slice.on("sunshell"),"canyon species not in the slice")

@@ -922,8 +922,52 @@ def cue_ribbon_tick():
     return bus.ch[0]
 
 
+# ---- Build 2 creature voices (original, procedural) ---------------------------
+def chirp(n, f0, f1, tau, vibrato=None):
+    idx = phase_indices(n, R, f0, glide=(f1 / f0, n / R), vibrato=vibrato)
+    return times(lookup(wavetable("sine"), idx), env_shape(n, R, attack=0.004, tau=tau, release=0.02))
+
+
+def cue_voice_pip():
+    # "pi-ip!": two quick rising chirps, the second higher.
+    bus = cue_bus(0.24)
+    bus.add(chirp(frames_for(0.08, R), 1250.0, 1600.0, 0.05), 0.0, 0.8)
+    bus.add(chirp(frames_for(0.11, R), 1500.0, 2100.0, 0.07), 0.10, 0.9)
+    return bus.ch[0]
+
+
+def cue_voice_bunvolt():
+    # Springy "boing" with a wobble and a tiny sparkle on top.
+    bus = cue_bus(0.32)
+    bus.add(chirp(frames_for(0.28, R), 280.0, 820.0, 0.14, vibrato=(18.0, 0.06)), 0.0, 0.9)
+    bus.add(v_bell(R, midi(96), 0.10, 0.04, 0.4), 0.12, 0.25)
+    return bus.ch[0]
+
+
+def cue_voice_cubloom():
+    # Low, soft "mrrp": a rounded square tone gliding up, low-passed.
+    bus = cue_bus(0.32)
+    n = frames_for(0.28, R)
+    idx = phase_indices(n, R, 170.0, glide=(1.4, 0.28), vibrato=(22.0, 0.04))
+    tone = filter_chain(lookup(wavetable("square", 5), idx), lowpass4(1400.0, R), False)
+    bus.add(times(tone, env_shape(n, R, attack=0.02, tau=0.12, release=0.04)), 0.0, 0.9)
+    return bus.ch[0]
+
+
+def cue_voice_flutter():
+    # Twinkly three-note trill.
+    bus = cue_bus(0.34)
+    for i, note_ in enumerate((88, 91, 95)):
+        bus.add(v_bell(R, midi(note_), 0.16, 0.06, 0.5), i * 0.07, 0.7)
+    return bus.ch[0]
+
+
 # key, file, purpose, max seconds, target peak dBFS, builder, high-pass Hz
 CUES = [
+    ("voice_pip", "voice_pip.wav", "Pip voice: rising 'pi-ip!' chirps", 1.0, -9.0, cue_voice_pip, 80.0),
+    ("voice_bunvolt", "voice_bunvolt.wav", "Bunvolt voice: springy boing + sparkle", 1.0, -9.0, cue_voice_bunvolt, 60.0),
+    ("voice_cubloom", "voice_cubloom.wav", "Cubloom voice: low soft mrrp", 1.0, -9.0, cue_voice_cubloom, 60.0),
+    ("voice_flutter", "voice_flutter.wav", "Flutterwink voice: twinkly trill", 1.0, -10.0, cue_voice_flutter, 80.0),
     ("loop_close", "loop_close.wav", "Loop closes: kick thwip + swept noise hit", 1.0, -5.0, cue_loop_close, 40.0),
     ("loop_cinch", "loop_cinch.wav", "Ring cinches: rising airy sweep + sine glide", 1.0, -8.0, cue_loop_cinch, 60.0),
     ("loop_whiff", "loop_whiff.wav", "Empty loop: soft fizz + falling tone", 1.0, -9.0, cue_loop_whiff, 40.0),

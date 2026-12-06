@@ -98,7 +98,19 @@ function CreatureKit.build(speciesId, ctx)
 	end
 	model:SetAttribute("Species", speciesId)
 	model:SetAttribute("Silhouette", CreatureKit.FAMILY[speciesId] or "orb")
-	if ctx.golden then model:SetAttribute("Golden", true) end
+	if ctx.golden then
+		model:SetAttribute("Golden", true)
+		-- Golden Runaway: always findable (outline through walls) and sparkling.
+		local hl = Instance.new("Highlight")
+		hl.Name = "GoldenGlow"; hl.FillColor = Color3.fromRGB(255, 217, 90); hl.FillTransparency = 0.6
+		hl.OutlineColor = Color3.fromRGB(255, 249, 231); hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.Parent = model
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Name = "GoldenSparkle"; sparkle.Rate = 8; sparkle.Lifetime = NumberRange.new(0.5, 0.9)
+		sparkle.Speed = NumberRange.new(1, 3); sparkle.Size = NumberSequence.new(0.35, 0)
+		sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120)); sparkle.LightEmission = 1
+		sparkle.Parent = root
+	end
 	return model
 end
 

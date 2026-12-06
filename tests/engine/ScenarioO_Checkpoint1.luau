@@ -7,7 +7,7 @@
 --   Phase names GRAZE -> GATHER -> STAMPEDE -> GOLDEN FINALE; results sheet data
 --   (score, provisional medal, best loop size, next-round countdown).
 --   T-S0  everything 'off' in slice.json is unreachable (Daily Stampede,
---         upgrades, perks/Heat, arena travel, Static Puff, Golden Runaway, sweeps).
+--         perks/Heat, arena travel, Static Puff, sweeps). Build 2: Golden Runaway on.
 -- Scripted bots, virtual time: proves rules and timing, not feel.
 local Harness = require("./Harness")
 local check = Harness.check
@@ -54,7 +54,7 @@ local function watch()
 		local f = list[i]
 		local x = f.extra or {}
 		local key = tostring(x.event) .. (if x.open then ":open" elseif x.telegraph then ":telegraph" elseif x.horn then ":horn"
-			elseif x.run then ":run" else ":telegraph")
+			elseif x.run then ":run" elseif x.spawned then ":spawn" elseif x.wrap then ":wrap" elseif x.caught then ":caught" else ":telegraph")
 		if not seen.events[key] then seen.events[key] = {t = x.at or cycleT(), extra = x} end
 	end
 	feedbackIndex = #list
@@ -111,8 +111,10 @@ for i, name in ipairs(order) do
 	check(seen.phase[name] ~= nil, "phase " .. name .. " shown")
 	if i > 1 and seen.phase[name] and seen.phase[order[i - 1]] then check(seen.phase[name] > seen.phase[order[i - 1]], name .. " after " .. order[i - 1]) end
 end
+-- Build 2: the Golden Runaway closes the round (telegraph 82 s, golden Spark 85 s).
+near("golden_runaway:telegraph", Events.byId.golden_runaway.telegraphAt, "Golden telegraph")
+check(goldenSeen, "a golden Spark appeared in the finale")
 -- Off features never appeared.
-check(not goldenSeen, "no Golden Runaway in the slice")
 check(not staticsSeen, "no Static Puff in the slice")
 check(not hazardSeen, "no sweeps in the slice")
 -- Results sheet data.

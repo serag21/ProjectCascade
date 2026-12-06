@@ -71,6 +71,7 @@ local latest = nil -- last server state with the cached profile merged in
 local cachedProfile = nil
 local stateAt = 0
 local overrides = {} -- F9 (Studio only, session only)
+local chainTier, fever = 1, false -- chain multiplier tier; x4 = FEVER (music finale layer, rainbow ribbon)
 local classicCamera = false
 
 local function inRound() return latest ~= nil and (latest.phase == "Playing" or latest.phase == "Warmup") end
@@ -117,7 +118,7 @@ local function updateMusic(now)
 	if base and not music.IsPlaying then music.SoundId = base; music:Play() end
 	if layer and not finaleLayer.IsPlaying then finaleLayer.SoundId = layer; finaleLayer:Play(); finaleLayer.TimePosition = music.TimePosition end
 	music.Volume = 0.28 * volume
-	local finale = latest ~= nil and latest.finale == true
+	local finale = latest ~= nil and (latest.finale == true or fever)
 	local want = if finale then 0.28 * volume else 0
 	finaleLayer.Volume += (want - finaleLayer.Volume) * math.min(1, (now or 0) * 1.5) -- ~0.7 s fade
 end
@@ -245,6 +246,7 @@ creatureView = CreatureView.new({folder = creaturesFolder, camera = function() r
 		return if ok and type(level) == "number" and level > 0 then level else 10
 	end})
 local lastHop = {}
+local lastFlags = {}
 HerdFeed.OnClientEvent:Connect(function(packet)
 	if type(packet) == "buffer" then perf.herdBytes += buffer.len(packet) end
 	local decoded = HerdNet.unpack(packet)
@@ -252,7 +254,21 @@ HerdFeed.OnClientEvent:Connect(function(packet)
 	creatureView.ingest({arena = decoded.arena, origin = Vector3.new((decoded.arena - 1) * 300, 0, 0), clock = decoded.clock,
 		receivedAt = os.clock(), entries = decoded.entries})
 	-- Bunvolt crouch: shrinking ground ring + the hop wind-up voice (gameplay information).
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local originV = Vector3.new((decoded.arena - 1) * 300, 0, 0)
 	for _, e in ipairs(decoded.entries) do
+		-- Voices: a call when a Spark notices you (startled rising), a peep when it huddles.
+		local startled = HerdNet.has(e.flags, "startled")
+		local was = lastFlags[e.id]
+		if root and e.species then
+			local d = (root.Position - (originV + Vector3.new(e.x, root.Position.Y, e.z))).Magnitude
+			if startled and was ~= nil and not HerdNet.has(was, "startled") then
+				sfx.voice(e.species, d, 0.95 + (e.id % 7) * 0.025)
+			elseif e.state == 13 and lastHop[e.id] ~= 13 then
+				sfx.voice(e.species, d, 1.25)
+			end
+		end
+		lastFlags[e.id] = e.flags
 		if e.state == 3 and lastHop[e.id] ~= 3 then
 			local origin = Vector3.new((decoded.arena - 1) * 300, 0, 0)
 			local g = GroundMap.height(mapFor(decoded.arena), e.x, e.z)
@@ -312,6 +328,16 @@ State.OnClientEvent:Connect(function(data)
 	stateAt = os.clock()
 	if previous ~= nil and previous.phase ~= data.phase and data.phase == "Results" then sfx.play("round_time") end
 	hud.setScore(data.mastery and data.mastery.score or 0, os.clock())
+	-- Chain tier intensity: ribbon colour follows the multiplier; a tier-up chimes
+	-- (rising pitch) and calls out; x4 is FEVER (rainbow ribbon, finale music layer).
+	local mult = if inRound() and data.mastery then (data.mastery.multiplier or 1) else 1
+	ribbon.setTier(mult)
+	if mult > chainTier and inRound() then
+		sfx.play("chain_up", 1 + 0.12 * (mult - 2))
+		hud.callout(if mult >= 4 then "FEVER! x4" else string.format("CHAIN x%d!", mult), os.clock())
+	end
+	chainTier = mult
+	fever = mult >= 4
 	if data.phaseName then hud.setPhase(data.phaseName, os.clock()) end
 	coach.state(data)
 	menu.live(data)
@@ -354,6 +380,19 @@ Feedback.OnClientEvent:Connect(function(data)
 			sfx.play(if extra.open then "bloom_open" else "bloom_chime")
 			if not extra.open and typeof(extra.position) == "Vector3" then
 				loopFx.telegraph(extra.position + Vector3.new(0, 0, 6), extra.radius or 7, extra.seconds or 5, Color3.fromRGB(255, 160, 196))
+			end
+		elseif extra.event == "golden_runaway" then
+			if extra.telegraph and typeof(extra.position) == "Vector3" then
+				loopFx.pillar(extra.position, (extra.seconds or 3) + 4)
+				loopFx.telegraph(extra.position, 8, (extra.seconds or 3) + 1, Color3.fromRGB(255, 217, 90))
+				sfx.play("bloom_open")
+			elseif extra.spawned then
+				sfx.play("stampede_stinger")
+				hud.callout("GOLDEN SPARK!", now)
+			elseif extra.wrap then
+				hud.callout(string.format("GOLDEN %d/%d", extra.wrap, extra.need or 2), now)
+			elseif extra.caught then
+				sfx.play("stampede_stinger")
 			end
 		elseif extra.event == "stampede" then
 			if extra.telegraph and type(extra.route) == "table" then

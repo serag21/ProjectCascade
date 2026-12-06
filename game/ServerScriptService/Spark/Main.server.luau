@@ -1054,11 +1054,21 @@ local function handleLoop(player,s,claim,now,serverArea)
 	local contested=LoopService.contested(loops,recentCatches,claim,player.UserId,s.biome,now,herdNow)
 	local room=math.max(0,capacity(s)-#s.carry)
 	local catches,result,species,info={},{},{},{}
+	local wraps={}
 	for _,id in ipairs(caught) do
 		local c=byId[id]
+		-- Golden Runaway (Build 2): a multi-wrap creature gains a shared wrap instead of
+		-- being caught until the last wrap; wraps lapse after 8 s without another.
+		if c and not c.claimed and c.wrapsNeed then
+			if now>(c.wrapUntil or 0) then c.wrapCount=0; c.contributors={} end
+			c.wrapCount=(c.wrapCount or 0)+1; c.wrapUntil=now+8
+			c.contributors=c.contributors or {}; c.contributors[player.UserId]=true
+			table.insert(wraps,{creatureId=c.id,count=c.wrapCount,need=c.wrapsNeed})
+			if c.wrapCount<c.wrapsNeed then continue end
+		end
 		if c and not c.claimed then
 			table.insert(info,{creature=c,kept=#info<room})
-			table.insert(catches,{captureId=c.id,value=c.def.value,signature=c.def.signature,species=c.def.id,
+			table.insert(catches,{captureId=c.id,value=c.def.value*(if c.golden then 3 else 1),signature=c.def.signature,species=c.def.id,
 				golden=c.golden==true,dazed=c.dazedUntil~=nil and now<c.dazedUntil,starter=c.starterOwner~=nil})
 			species[c.def.id]=true
 		end
@@ -1113,7 +1123,35 @@ local function handleLoop(player,s,claim,now,serverArea)
 	end
 	local escapedSpecies={}
 	for _,id in ipairs(escaped) do local c=byId[id]; if c then table.insert(escapedSpecies,c.def.id) end end
-	feedback(player,"Loop","",nil,centroid,{id=claim.id,caught=caughtOut,escaped=escaped,escapedSpecies=escapedSpecies,wraps={},points=result.points,
+	-- Golden: every other contributor to the wraps is credited (contribution = reward).
+	for _,entry in ipairs(info) do
+		local c=entry.creature
+		if c.golden and c.contributors then
+			for userId in pairs(c.contributors) do
+				if userId~=player.UserId then
+					local other,session=sessionFor(userId)
+					if other and session.ready and session.challenge and scoredRound(session,now) then
+						local awarded,points=Challenge.award(session.challenge,now,"assist")
+						if awarded then feedback(other,"Assist",string.format("GOLDEN SHARED! +%d • you helped wrap it",points),nil,centroid,{tags={"GOLDEN"},points=points}) end
+					end
+				end
+			end
+			for other,session in pairs(sessions) do
+				if session.ready and session.biome==s.biome then
+					feedback(other,"Event",player.DisplayName.." caught the GOLDEN SPARK!",nil,nil,{event="golden_runaway",caught=true})
+				end
+			end
+		end
+	end
+	if #wraps>0 and #info==0 then
+		for other,session in pairs(sessions) do
+			if session.ready and session.biome==s.biome then
+				feedback(other,"Event",string.format("GOLDEN WRAP %d/%d! Ring it again!",wraps[1].count,wraps[1].need),nil,nil,
+					{event="golden_runaway",wrap=wraps[1].count,need=wraps[1].need})
+			end
+		end
+	end
+	feedback(player,"Loop","",nil,centroid,{id=claim.id,caught=caughtOut,escaped=escaped,escapedSpecies=escapedSpecies,wraps=wraps,points=result.points,
 		techs=result.techs,chain=result.links,multiplier=result.multiplier,overflow=result.overflow,size=#info,style=result.style})
 	send(player,s)
 end
@@ -1644,6 +1682,44 @@ function stepEvents(herdNow)
 			if c.t>=EV_BLOOM.start+EV_BLOOM.duration and not st.closed then
 				st.closed=true
 				if model then model:SetAttribute("Bloom","closed") end
+			end
+		end
+		-- Golden Runaway (Build 2): telegraph beam at telegraphAt over the habitat farthest
+		-- from every player; at start a golden variant (x1.35 speed, needs 2 shared wraps).
+		if Slice.on("golden_runaway") then
+			local ev=DesignEvents.byId.golden_runaway
+			if c.t>=ev.telegraphAt and not st.goldenWarned then
+				st.goldenWarned=true
+				local def=arena.def
+				local best,bestD=nil,-1
+				for _,h in ipairs(def.habitats) do
+					local nearest=math.huge
+					for _,pl in ipairs(players) do
+						local r=rootOf(pl)
+						if r then nearest=math.min(nearest,((r.Position.X-arena.origin.X-h.x)^2+(r.Position.Z-arena.origin.Z-h.z)^2)^0.5) end
+					end
+					if nearest>bestD then best,bestD=h,nearest end
+				end
+				st.goldenHome=best
+				if best then
+					local at=arena.origin+Vector3.new(best.x,GroundMap.height(arena.ground,best.x,best.z),best.z)
+					tell("GOLDEN SPARK incoming! Follow the golden light",{event="golden_runaway",telegraph=true,position=at,
+						seconds=ev.start-ev.telegraphAt})
+				end
+			end
+			if c.t>=ev.start and not st.goldenSpawned and st.goldenHome then
+				st.goldenSpawned=true
+				local kinds={"pip","cubloom","bunvolt"}
+				local base=DesignCreatures.byId[kinds[c.index%#kinds+1]]
+				local def=table.clone(base)
+				def.speed=table.clone(base.speed)
+				for k,v in pairs(def.speed) do def.speed[k]=v*1.35 end
+				local h=st.goldenHome
+				local golden=makeCreature(biome,def,h.x,h.z,{golden=true,extra=true,event="golden_runaway",
+					home={x=h.x,z=h.z,r=h.r or 9},behavior=if base.behavior=="flock" then "clump" else base.behavior,
+					expiresAt=herdNow+ev.duration})
+				golden.wrapsNeed=2
+				tell("GOLDEN SPARK! Ring it twice - everyone who helps shares it",{event="golden_runaway",spawned=true})
 			end
 		end
 		-- Stampede: route telegraph at telegraphAt, horn 2 s before, the herd charges at start.

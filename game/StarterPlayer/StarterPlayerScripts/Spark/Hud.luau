@@ -221,6 +221,16 @@ function Hud.new(ctx)
 		end
 	end
 	function self.toast(message, now) Hud.pushToast(self.toasts, message, now) end
+	-- Callout: a punchy line in the phase slot (chain tiers, FEVER, ROUNDUP), with a
+	-- scale punch on the chain chip. Never centre-screen (ui_layout rules).
+	local calloutUntil = 0
+	function self.callout(message, now)
+		phaseText.Text = message
+		phaseUntil = now + 1.6
+		lastPhase = nil
+		calloutUntil = now + 0.25
+	end
+	self.calloutActive = function(now) return now < calloutUntil end
 	function self.hint(message, now, seconds)
 		hintText.Text = message
 		hintUntil = now + (seconds or 6)
@@ -254,6 +264,7 @@ function Hud.new(ctx)
 		local active = (s.chainMult or 1) > 1 or (s.chainLeft or 0) > 0
 		set(chain, "Visible", active and (s.chainMult or 1) > 1)
 		set(chainText, "Text", "x" .. tostring(s.chainMult or 1))
+		set(chainText, "TextSize", if now < calloutUntil and not s.reduced then 19 else 13)
 		set(chainBar, "Size", UDim2.new(math.clamp((s.chainLeft or 0) / math.max(1, s.chainSpan or 7), 0, 1), -58, 0, 6))
 		local carry, capacity = s.carry or {}, s.capacity or 12
 		for i, pip in ipairs(pips) do

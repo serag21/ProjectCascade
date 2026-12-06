@@ -108,6 +108,30 @@ function Sfx.new(ctx)
 		s:Play()
 		return s
 	end
+	-- Creature voices (Build 2): catalog voice_<species>, uploaded id or built-in
+	-- fallback; volume falls off with distance; at most 5 voices per second.
+	local voiceTimes = {}
+	function self.voice(speciesId, distance, speed)
+		local now = os.clock()
+		for i = #voiceTimes, 1, -1 do if now - voiceTimes[i] > 1 then table.remove(voiceTimes, i) end end
+		if #voiceTimes >= 5 then return nil end
+		local entry = ctx.catalog["voice_" .. tostring(speciesId)]
+		if not entry then return nil end
+		if ctx.enabled and not ctx.enabled() then return nil end
+		local uploaded = type(entry.id) == "string" and entry.id ~= ""
+		local soundId = if uploaded then Sfx.assetUri(entry.id) else entry.fallback
+		if not soundId then return nil end
+		local falloff = math.clamp(1 - (distance or 0) / 70, 0, 1)
+		if falloff <= 0.05 then return nil end
+		table.insert(voiceTimes, now)
+		local s = voice()
+		s:Stop()
+		s.SoundId = soundId
+		s.PlaybackSpeed = (if uploaded then 1 else (entry.fallbackSpeed or 1)) * (speed or 1)
+		s.Volume = (if uploaded then entry.volume else (entry.fallbackVolume or 0.15)) * falloff * (if ctx.volume then ctx.volume() else 1)
+		s:Play()
+		return s
+	end
 	-- Looped cue (stampede rumble) with a stop handle.
 	function self.loop(id)
 		local r = resolved[id]

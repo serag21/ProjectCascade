@@ -45,6 +45,11 @@ return {
 	loop_cinch={id="",file="loop_cinch.wav",volume=0.24,duration=0.30},
 	loop_whiff={id="",file="loop_whiff.wav",volume=0.22,duration=0.25,fallback="rbxasset://sounds/button.wav",fallbackVolume=0.2,fallbackSpeed=0.6},
 	ribbon_tick={id="",file="ribbon_tick.wav",volume=0.20,duration=0.12,fallback="rbxasset://sounds/button.wav",fallbackVolume=0.18,fallbackSpeed=1.5},
+	-- Build 2 creature voices (original, procedural; tools/generate_audio.py).
+	voice_pip={id="",file="voice_pip.wav",volume=0.22,duration=0.24,fallback="rbxasset://sounds/electronicpingshort.wav",fallbackVolume=0.12,fallbackSpeed=1.6},
+	voice_bunvolt={id="",file="voice_bunvolt.wav",volume=0.22,duration=0.32,fallback="rbxasset://sounds/electronicpingshort.wav",fallbackVolume=0.12,fallbackSpeed=0.9},
+	voice_cubloom={id="",file="voice_cubloom.wav",volume=0.24,duration=0.32,fallback="rbxasset://sounds/button.wav",fallbackVolume=0.15,fallbackSpeed=0.55},
+	voice_flutter={id="",file="voice_flutter.wav",volume=0.2,duration=0.34,fallback="rbxasset://sounds/electronicpingshort.wav",fallbackVolume=0.1,fallbackSpeed=2.0},
 	-- Arena loops (22.05 kHz) + FINALE layers: same length/tempo, start together, fade the layer in.
 	music_meadow={id="",file="music_meadow.wav",volume=0.28,duration=17.143,looped=true,bpm=112,bars=8,finale="music_meadow_finale"},
 	music_meadow_finale={id="",file="music_meadow_finale.wav",volume=0.28,duration=17.143,looped=true,bpm=112,bars=8,layerOf="music_meadow"},

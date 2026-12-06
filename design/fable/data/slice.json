@@ -9,7 +9,7 @@
     "loop": ["ribbon", "snap and crossing closure", "snap preview", "cinch", "server claim validation with lag compensation", "techniques SNAP, TIGHT, MEDLEY", "size multiplier", "chain links and multiplier", "empty-loop whiff", "escape 'nope' hop"],
     "parade": ["capacity 12", "overflow", "two run-through bank rings", "bank multiplier", "auto-bank at the buzzer"],
     "world": ["full Meadow from meadow.json", "client decor", "arena lighting profile", "hedge and canopy fade"],
-    "events": ["bloom_burst", "stampede"],
+    "events": ["bloom_burst", "stampede", "golden_runaway"],
     "round": ["shared 110 s clock and 10 s intermission (existing Cycle)", "3-2-1 start", "results sheet (score, medal from medalsProvisional, best loop size, next round countdown)"],
     "hud": ["timer", "phase", "parade", "score", "chain", "menu", "toast", "dash", "hint", "dashButton"],
     "onboarding": ["starter Pips (existing allowance)", "ghost ring round 1", "hint: Run a circle around the Sparks", "hint: Bigger ring, bigger score", "hint: Dash to snap a ring shut (after the first Bunvolt escape)"],
@@ -17,7 +17,6 @@
   },
   "stubbed": {
     "PINCH": "walls block creatures and are built, but ribbon-to-wall closure is stage 2 (WP-13). No pinch hint in the slice",
-    "golden_runaway": "not spawned; the finale is the x1.5 loop multiplier only",
     "results": "no Best Loop card drawing, no next-goal line, no CLAIM button",
     "audio": "see cues below: existing WAVs via built-in fallbacks unless the owner uploads; music = existing music_meadow + finale layer"
   },

@@ -623,6 +623,16 @@ function CreatureView.new(ctx)
 		if e.state == 3 then squash, bob = 0.72, 0
 		elseif e.state == 7 then lean = 0.18
 		elseif e.state == 5 then bob, spin = 0, 0
+		elseif e.state == 0 and not reduced and state == "idle" then
+			-- Idle personality: every few seconds (seeded per creature) a happy hop-spin.
+			local cycle = 4.5 + (rec.seed % 3)
+			local tt = (now + rec.seed * 1.7) % cycle
+			if tt < 0.55 then
+				local k = tt / 0.55
+				bob += 1.3 * math.sin(math.pi * k)
+				spin += k * math.pi * 2
+				squash = 1 + 0.12 * math.sin(math.pi * k)
+			end
 		elseif e.state == 13 then
 			-- Huddle: crouched and shivering in place (encircled by a ribbon).
 			squash, bob = 0.86, 0
