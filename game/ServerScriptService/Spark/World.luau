@@ -11,6 +11,7 @@ local GroundMap = require(SharedFolder:WaitForChild("GroundMap"))
 local DesignFolder = SharedFolder:WaitForChild("Design")
 local DesignTuning = require(DesignFolder:WaitForChild("Tuning"))
 local DesignArenas = require(DesignFolder:WaitForChild("Arenas"))
+local DesignSlice = require(DesignFolder:WaitForChild("Slice"))
 local WorldKit = require(script.Parent:WaitForChild("WorldKit"))
 
 local WHITE = Color3.fromRGB(255, 249, 231)
@@ -317,6 +318,16 @@ end
 -- Daily Stampede Trial Grounds: arena index #Biomes+1 (x=900) in today's biome style.
 -- Built once per server; the palette follows the UTC day the server started.
 function World.buildTrials(world: any, config: any, styleIndex: number)
+	if not DesignTuning.features.trialEnabled then
+		-- Daily Stampede off (slice): a geometry-free stub keeps the arena index valid.
+		local index = #config.Biomes + 1
+		local origin = Vector3.new((index - 1) * 300, 0, 0)
+		local entry = {origin = origin, spawn = origin + Vector3.new(0, 3, 38), bank = origin + Vector3.new(0, 0, 44),
+			radius = 65, records = nil, obstacles = {}, layout = 1, ground = GroundMap.flat("trials"), stub = true}
+		world.arenas[index] = entry
+		world.trialIndex = index
+		return entry
+	end
 	local style = math.clamp(math.floor(styleIndex), 1, #config.Biomes)
 	local biome = config.Biomes[style]
 	local index = #config.Biomes + 1
@@ -350,6 +361,13 @@ function World.build(config: any)
 			entry.buildSeconds = os.clock() - started
 			entry.ground = GroundMap.build(def)
 			table.insert(arenas, entry)
+		elseif not DesignSlice.on("arena_travel") then
+			-- Unreachable in the slice (arena travel off): no geometry at all. A stub
+			-- keeps indices valid. Build 2 performance pass: the legacy Canyon and
+			-- Aurora were ~1,500 always-present parts each that no player could reach.
+			local origin = Vector3.new((index - 1) * 300, 0, 0)
+			table.insert(arenas, {origin = origin, spawn = origin + Vector3.new(0, 3, 38), bank = origin + Vector3.new(0, 0, 44),
+				radius = 65, records = nil, obstacles = {}, layout = 0, ground = GroundMap.flat(biome.id), stub = true})
 		else
 			local entry = buildArena(root, biome, index)
 			entry.ground = GroundMap.flat(biome.id)

@@ -82,6 +82,17 @@ function Hud.new(ctx)
 	local layout, gui = ctx.layout, ctx.gui
 	local self = {elements = {}, toasts = Hud.newToasts(), viewport = nil}
 	local INK, PAPER, GOLD = rgb(Hud.INK), rgb(Hud.PAPER), rgb(Hud.GOLD)
+	-- Per-frame writes go through set(): a GUI property is only assigned when its
+	-- value changes, so an idle HUD costs no layout invalidation (performance pass).
+	local written = setmetatable({}, {__mode = "k"})
+	local function set(object, property, value)
+		local cache = written[object]
+		if not cache then cache = {}; written[object] = cache end
+		if cache[property] ~= value then
+			cache[property] = value
+			object[property] = value
+		end
+	end
 
 	local function panel(id, transparency)
 		local f = Instance.new("Frame")
@@ -188,6 +199,7 @@ function Hud.new(ctx)
 			pip.Size = UDim2.fromOffset(pipSize, pipSize)
 			pip.Position = UDim2.new(0, 8 + (i - 1) * (pipSize + 2), 0.5, -pipSize / 2)
 		end
+		table.clear(written) -- layout wrote properties directly; re-sync the write cache
 	end
 	if workspace.CurrentCamera then
 		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(self.layout)
@@ -214,52 +226,61 @@ function Hud.new(ctx)
 		hintUntil = now + (seconds or 6)
 	end
 	function self.clearHint() hintUntil = 0 end
+	-- Ring about to close around n Sparks: a short-lived "CLOSE IT! xn" line on the
+	-- hint slot (refreshed every frame while the snap preview shows).
+	local previewUntil = 0
+	function self.preview(n, now)
+		if n > 0 and now >= hintUntil - 6 then
+			hintText.Text = if n == 1 then "CLOSE IT! 1 Spark inside" else string.format("CLOSE IT! %d Sparks inside", n)
+			previewUntil = now + 0.15
+		end
+	end
 	function self.setBadge(on) badge.Visible = on == true end
 
 	-- Per-frame update. s = {remaining, phaseName, carry = {species...}, capacity,
 	--   score, chainMult, chainLeft, chainSpan, charges, maxCharges, nextCharge, recharge,
 	--   rounds, reduced, palette(species) -> Color3, bankTiers}
 	function self.update(s, now)
-		timerText.Text = Hud.clock(s.remaining)
+		set(timerText, "Text", Hud.clock(s.remaining))
 		local gold = (s.remaining or 0) <= 25
-		timerText.TextColor3 = if gold then GOLD else PAPER
+		set(timerText, "TextColor3", if gold then GOLD else PAPER)
 		local pulse = gold and (s.remaining or 0) <= 10 and not s.reduced
-		timerText.TextSize = if pulse then 24 + 3 * math.max(0, math.sin(now * math.pi * 2)) else 24
-		phase.Visible = now < phaseUntil
-		phaseText.TextTransparency = math.clamp(1 - (phaseUntil - now) / 0.6, 0, 1)
+		set(timerText, "TextSize", if pulse then 24 + 3 * math.max(0, math.sin(now * math.pi * 2)) else 24)
+		set(phase, "Visible", now < phaseUntil)
+		set(phaseText, "TextTransparency", math.clamp(1 - (phaseUntil - now) / 0.6, 0, 1))
 		local a = math.clamp((now - scoreAt) / 0.3, 0, 1)
 		shownScore = math.floor(scoreFrom + (scoreTarget - scoreFrom) * a + 0.5)
-		scoreText.Text = tostring(shownScore)
+		set(scoreText, "Text", tostring(shownScore))
 		local active = (s.chainMult or 1) > 1 or (s.chainLeft or 0) > 0
-		chain.Visible = active and (s.chainMult or 1) > 1
-		chainText.Text = "x" .. tostring(s.chainMult or 1)
-		chainBar.Size = UDim2.new(math.clamp((s.chainLeft or 0) / math.max(1, s.chainSpan or 7), 0, 1), -58, 0, 6)
+		set(chain, "Visible", active and (s.chainMult or 1) > 1)
+		set(chainText, "Text", "x" .. tostring(s.chainMult or 1))
+		set(chainBar, "Size", UDim2.new(math.clamp((s.chainLeft or 0) / math.max(1, s.chainSpan or 7), 0, 1), -58, 0, 6))
 		local carry, capacity = s.carry or {}, s.capacity or 12
 		for i, pip in ipairs(pips) do
-			pip.Visible = i <= capacity
+			set(pip, "Visible", i <= capacity)
 			local species = carry[i]
-			pip.BackgroundColor3 = if species and s.palette then s.palette(species) else INK
-			pip.BackgroundTransparency = if species then 0 else 0.2
+			set(pip, "BackgroundColor3", if species and s.palette then s.palette(species) else INK)
+			set(pip, "BackgroundTransparency", if species then 0 else 0.2)
 		end
 		local tier = Hud.bankTier(s.bankTiers or {}, #carry)
-		tierChip.Text = if #carry > 0 then "x" .. tostring(tier) else ""
+		set(tierChip, "Text", if #carry > 0 then "x" .. tostring(tier) else "")
 		local current = Hud.stepToast(self.toasts, now)
-		toast.Visible = current ~= nil
-		toastText.Text = current or ""
-		hint.Visible = now < hintUntil
+		set(toast, "Visible", current ~= nil)
+		set(toastText, "Text", current or "")
+		set(hint, "Visible", now < hintUntil or now < previewUntil)
 		-- Dash charges: filled diamonds, the recharging one fills radially (bottom-up).
 		local maxCharges = s.maxCharges or 2
 		for i, d in ipairs(diamonds) do
-			d.Visible = i <= maxCharges
-			d.Position = UDim2.new(0.5, (i - (maxCharges + 1) / 2) * 32 - 11, 0, 4)
+			set(d, "Visible", i <= maxCharges)
+			set(d, "Position", UDim2.new(0.5, (i - (maxCharges + 1) / 2) * 32 - 11, 0, 4))
 			local fill = d:FindFirstChild("Fill")
 			local amount = if i <= (s.charges or 0) then 1 elseif i == (s.charges or 0) + 1 and s.recharge
 				then 1 - math.clamp((s.nextCharge or 0) / s.recharge, 0, 1) else 0
-			fill.Size = UDim2.fromScale(1, amount)
-			fill.BackgroundTransparency = if amount >= 1 then 0 else 0.45
+			set(fill, "Size", UDim2.fromScale(1, amount))
+			set(fill, "BackgroundTransparency", if amount >= 1 then 0 else 0.45)
 		end
-		dashKey.Visible = (s.rounds or 0) < 3
-		dashButton.BackgroundTransparency = if (s.charges or 0) > 0 then 0 else 0.45
+		set(dashKey, "Visible", (s.rounds or 0) < 3)
+		set(dashButton, "BackgroundTransparency", if (s.charges or 0) > 0 then 0 else 0.45)
 	end
 
 	-- Slice results sheet (WP-08): score, provisional medal, best loop size, next-round countdown.

@@ -14,9 +14,11 @@ end
 check(h.world ~= nil and h.world:IsA("Model"), "SparkWorld built")
 local arenas = 0
 for _, child in ipairs(h.world:GetChildren()) do if child:GetAttribute("BiomeIndex") then arenas += 1 end end
-check(arenas == 4, "Three shared arenas + Trial Grounds (" .. arenas .. ")")
-local trialGrounds = h.world:FindFirstChild("trials")
-check(trialGrounds ~= nil and trialGrounds:GetAttribute("BiomeIndex") == 4, "Trial Grounds is arena 4 (x=900)")
+-- Build 2: only the reachable Meadow is built; Canyon, Aurora and the Trial
+-- Grounds are geometry-free stubs while arena travel and the Daily Stampede are off.
+check(arenas == 1 and h.world:FindFirstChild("meadow") ~= nil, "Only the Meadow is built (" .. arenas .. ")")
+check(h.world:FindFirstChild("canyon") == nil and h.world:FindFirstChild("aurora") == nil and h.world:FindFirstChild("trials") == nil,
+	"Unreachable arenas carry no geometry")
 -- WP-06: creatures are server data only (T-N2). The Meadow holds its pods from
 -- meadow.json (13, <= the 14 base cap); Canyon/Aurora are unreachable in the slice.
 local serverModels = 0

@@ -88,7 +88,7 @@ local Creatures = {
 	},
 	species = {
 		{
-			awareness = 12,
+			awareness = 10,
 			behavior = "clump",
 			biome = 1,
 			counterplay = "Any closed loop. The teaching creature: walk a circle.",
@@ -113,7 +113,7 @@ local Creatures = {
 				width = 3.0,
 			},
 			speed = {
-				flee = 7,
+				flee = 6,
 				idle = 3,
 			},
 			telegraph = "ears flatten and it squeaks once before scooting (0.3s)",
@@ -146,7 +146,7 @@ local Creatures = {
 				width = 2.5,
 			},
 			speed = {
-				flee = 13,
+				flee = 11,
 				hop = 22,
 				idle = 4,
 			},

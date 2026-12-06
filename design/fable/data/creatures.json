@@ -37,9 +37,9 @@
       "behavior": "clump",
       "speed": {
         "idle": 3,
-        "flee": 7
+        "flee": 6
       },
-      "awareness": 12,
+      "awareness": 10,
       "pattern": "Grazes in a loose trio. When a player is inside awareness it scoots away AND toward its podmates, so orbiting a pod squeezes it together.",
       "telegraph": "ears flatten and it squeaks once before scooting (0.3s)",
       "uncatchableStates": [],
@@ -84,7 +84,7 @@
       "behavior": "hopper",
       "speed": {
         "idle": 4,
-        "flee": 13,
+        "flee": 11,
         "hop": 22
       },
       "awareness": 16,

@@ -45,6 +45,7 @@ local LoopFx = require(script.Parent:WaitForChild("LoopFx"))
 local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Coach = require(script.Parent:WaitForChild("Coach"))
 local AudioCatalog = require(Shared:WaitForChild("AudioCatalog"))
+local Perf = require(Shared:WaitForChild("Perf"))
 local buildInfoModule = Shared:FindFirstChild("BuildInfo")
 local BuildInfo = if buildInfoModule then require(buildInfoModule) else {id = "dev (not installed from a build)"}
 local remotes = Shared:WaitForChild("Remotes")
@@ -184,6 +185,7 @@ local loopFx = LoopFx.new({fxFolder = fxFolder, cinch = DesignModels.cinch_effec
 	origin = arenaOrigin, speciesColor = speciesColor,
 	onStampede = function(n) hud.toast(string.format("STAMPEDE! %d in one ring", n), os.clock()) end})
 local coach -- first-round coaching (Coach.new below)
+local previewCount = 0 -- Sparks inside the would-be ring (shown on the HUD hint line)
 -- Client prediction: which rendered creatures are inside the closed ring.
 local function predict(poly)
 	local ids = {}
@@ -194,6 +196,28 @@ local function predict(poly)
 	end
 	return ids
 end
+-- Catch preview: while the snap preview shows, the Sparks the ring would catch
+-- glow (pooled Highlights). Teaches "everything inside the ring is caught".
+local highlights = {}
+for i = 1, 10 do
+	local hl = Instance.new("Highlight")
+	hl.Name = "CatchPreview"
+	hl.FillColor = Color3.fromRGB(255, 236, 96); hl.FillTransparency = 0.45
+	hl.OutlineColor = Color3.fromRGB(255, 255, 255); hl.OutlineTransparency = 0
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.Enabled = false
+	hl.Parent = fxFolder
+	highlights[i] = hl
+end
+local function showPreview(poly)
+	local ids = if poly then predict(poly) else {}
+	for i, hl in ipairs(highlights) do
+		local model = ids[i] and creatureView.modelOf(ids[i])
+		hl.Adornee = model
+		hl.Enabled = model ~= nil
+	end
+	previewCount = #ids
+end
 local ribbon = Ribbon.new({player = player, Loop = Loop, T = loopT, GroundMap = GroundMap, width = DesignTuning.ribbon.width,
 	rate = DesignTuning.ribbon.claimRateLimitPerSecond, fxFolder = fxFolder, camera = sparkCamera,
 	groundMap = function() return mapFor(arenaIndex()) end,
@@ -203,7 +227,8 @@ local ribbon = Ribbon.new({player = player, Loop = Loop, T = loopT, GroundMap = 
 	send = function(payload) Action:FireServer("Loop", payload) end,
 	onClose = function(poly) loopFx.close(poly, predict(poly), os.clock()); if coach then coach.loopClosed() end end,
 	onSlip = function() end,
-	onPreview = function(near) if near then sfx.play("ribbon_near_close") end end})
+	onPreview = function(near) if near then sfx.play("ribbon_near_close") end end,
+	onPreviewPolygon = showPreview, reduced = reduced})
 
 -- Herd: client-built creatures from HerdNet v2 ------------------------------------
 local perf = {herdBytes = 0, frames = {}, herdWindow = {}}
@@ -271,7 +296,7 @@ Players.PlayerRemoving:Connect(function(other)
 end)
 
 -- First-round coaching (WP-08): ghost ring + three hints ---------------------------
-coach = Coach.new({hud = hud, loopFx = loopFx, data = function() return latest end,
+coach = Coach.new({hud = hud, loopFx = loopFx, fxFolder = fxFolder, data = function() return latest end,
 	origin = arenaOrigin, groundY = function(x, z) return GroundMap.height(mapFor(arenaIndex()), x, z) end})
 
 -- Server state ----------------------------------------------------------------------
@@ -370,7 +395,7 @@ end, false, Enum.KeyCode.H)
 local Overlay = require(script.Parent:WaitForChild("Overlay"))
 if RunService:IsStudio() then
 	Overlay.start({gui = gui, playerGui = playerGui, fxFolder = fxFolder, creaturesFolder = creaturesFolder,
-		perf = perf, buildId = BuildInfo, data = function() return latest end,
+		perf = perf, buildId = BuildInfo, data = function() return latest end, perfLines = Perf.lines,
 		arenaModel = function()
 			local w = workspace:FindFirstChild("SparkWorld")
 			return w and w:FindFirstChild(Config.Biomes[arenaIndex()].id)
@@ -395,7 +420,10 @@ RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()
 	table.insert(perf.frames, {at = now, dt = dt})
 	while #perf.frames > 0 and now - perf.frames[1].at > 5 do table.remove(perf.frames, 1) end
+	Perf.begin("Creatures")
 	creatureView.render(now)
+	Perf.finish("Creatures")
+	Perf.begin("HudParade")
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	-- Parade followers trail behind each player in a line.
 	for other, f in pairs(followers) do
@@ -434,7 +462,9 @@ RunService.RenderStepped:Connect(function(dt)
 		lastBeat = beat
 		updateMusic(dt)
 		coach.frame(now, root)
+		if previewCount > 0 then hud.preview(previewCount, now) end
 	end
+	Perf.finish("HudParade")
 end)
 
 -- Client-only arena dressing, lighting profile and occluder fade (WP-05).

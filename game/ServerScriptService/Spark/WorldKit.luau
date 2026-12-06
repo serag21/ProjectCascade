@@ -534,6 +534,14 @@ function WorldKit.buildArena(parent, def, index, origin, options)
 		table.insert(bankRings, {id = ring.id, x = ring.x, z = ring.z, r = ring.r, position = center})
 	end
 	WorldKit.hedge(arena, def, origin, pal)
+	-- Performance pass: only landmarks cast shadows. The ~150-part hedge and small
+	-- props (volume < 40 cubic studs) do not; they read fine without.
+	for _, item in ipairs(arena:GetDescendants()) do
+		if item:IsA("BasePart") and item.CastShadow then
+			local inHedge = item:IsDescendantOf(arena:FindFirstChild("boundary_hedge"))
+			if inHedge or item.Size.X * item.Size.Y * item.Size.Z < 40 then item.CastShadow = false end
+		end
+	end
 	local spawnGround = GroundMap.surface(def, def.spawn.x, def.spawn.z)
 	local pad = column(arena, "SpawnPad", 6, 0.3, origin + Vector3.new(def.spawn.x, spawnGround - 0.05, def.spawn.z), WHITE)
 	pad.CastShadow = false

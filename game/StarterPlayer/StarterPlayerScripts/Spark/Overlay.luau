@@ -74,7 +74,7 @@ function Overlay.start(ctx)
 	local P = T.performance
 	local label = Instance.new("TextLabel")
 	label.Name = "PerfOverlay"
-	label.Size = UDim2.fromOffset(330, 168); label.Position = UDim2.new(0, 12, 0, 52)
+	label.Size = UDim2.fromOffset(360, 330); label.Position = UDim2.new(0, 12, 0, 52)
 	label.BackgroundColor3 = Color3.fromRGB(27, 36, 64); label.BackgroundTransparency = 0.25
 	label.TextColor3 = Color3.fromRGB(255, 249, 231); label.Font = Enum.Font.Code; label.TextSize = 13
 	label.TextXAlignment = Enum.TextXAlignment.Left; label.TextYAlignment = Enum.TextYAlignment.Top
@@ -98,11 +98,12 @@ function Overlay.start(ctx)
 				local d = ctx.data()
 				local build = ctx.buildId
 				label.Text = string.format(
-					"BUILD %s\n%s\nframe ms p50 %.1f / p95 %.1f  [%.1f / 16.7]\neffect parts %d  [<= %d]\neffect instances %d  [<= %d]\ncreatures %d / parts %d  [<= 30 / %d]\narena parts %d  [<= %d]\nherd %.2f KB/s  [<= %.1f avg]\nclaim deviation p99 %.2f studs  (F9: tuning)",
+					"BUILD %s\n%s\nframe ms p50 %.1f / p95 %.1f  [%.1f / 16.7]\neffect parts %d  [<= %d]\neffect instances %d  [<= %d]\ncreatures %d / parts %d  [<= 30 / %d]\narena parts %d  [<= %d]\nherd %.2f KB/s  [<= %.1f avg]\nclaim deviation p99 %.2f studs  (F9: tuning)\nserver heartbeat %.2f ms avg / %.2f max\nclient systems (ms per second):\n%s",
 					tostring(build.id), tostring(build.commit or ""), c.p50, c.p95, P.frameMsDesktopP50, c.effectParts, P.localEffectParts,
 					c.effectInstances, P.effectInstances, c.creatures, c.creatureParts, P.creaturePartsTotal,
 					c.arenaParts, P.arenaPartsVisibleMax, herd, P.herdBytesPerSecondAvg / 1000,
-					tonumber(d and d.claimP99) or 0)
+					tonumber(d and d.claimP99) or 0, tonumber(d and d.serverMs) or 0, tonumber(d and d.serverMsMax) or 0,
+					table.concat(ctx.perfLines(8), "\n"))
 			end
 		end
 	end)

@@ -150,6 +150,7 @@ end
 --       groundMap = function() -> map, GroundMap}
 function Movement.new(ctx)
 	local RunService = game:GetService("RunService")
+local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Perf"))
 	local Tuning = ctx.tuning
 	local self = {dash = Movement.newDash(Tuning.dash, Tuning.movement.walkSpeed), overrides = {}}
 	local velocity, attachment, root, humanoid
@@ -256,6 +257,7 @@ function Movement.new(ctx)
 	end
 
 	RunService.Heartbeat:Connect(function()
+		Perf.begin("Movement")
 		local now = os.clock()
 		if Movement.update(self.dash, now) == "start" then
 			if ctx.onDash then ctx.onDash(true, self.dash) end
@@ -274,6 +276,7 @@ function Movement.new(ctx)
 				humanoid.WalkSpeed = want
 			end
 		end
+		Perf.finish("Movement")
 	end)
 	return self
 end

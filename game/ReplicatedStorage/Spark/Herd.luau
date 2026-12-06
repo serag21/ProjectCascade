@@ -13,7 +13,7 @@
 local Herd = {}
 
 Herd.CODES = {graze = 0, alert = 1, flee = 2, crouch = 3, airborne = 4, perched = 5, flying = 6, lean = 7,
-	feeding = 8, charging = 9, dazed = 10, cinched = 11, scatter = 12}
+	feeding = 8, charging = 9, dazed = 10, cinched = 11, scatter = 12, huddle = 13}
 Herd.UNCATCHABLE = {airborne = true, flying = true}
 
 Herd.K = {
@@ -27,7 +27,13 @@ Herd.K = {
 	boopShove = 6, boopAlert = 0.8, boopSeconds = 0.25,
 	feedIgnore = 5,              -- Bloom Burst feeders ignore players outside this
 	starterTether = 3,           -- starter Pips never wander further than this from home
+	-- Huddle (Build 2, owner playtest: circling did not visibly work): a ribbon that
+	-- wraps >= huddleCoverage of the way round a Pip or Cubloom makes it stop
+	-- fleeing and huddle toward the ring's middle, shivering, until released.
+	huddleCoverage = 0.55, huddleGrace = 0.7, huddleSpeed = 2.5,
 }
+-- Species that huddle when encircled (hoppers and perchers keep their own counterplay).
+Herd.HUDDLERS = {clump = true, flock = true, feeder = true}
 
 local function len(x, z) return math.sqrt(x * x + z * z) end
 local function norm(x, z)
@@ -411,6 +417,20 @@ function Herd.step(c, ctx, dt, now)
 	if c.gone then return end
 	if c.cinchedUntil and now < c.cinchedUntil then setState(c, "cinched", now); return end
 	if c.dazedUntil and now < c.dazedUntil then setState(c, "dazed", now); c.speed = 0; return end
+	if c.huddleUntil and now < c.huddleUntil and Herd.HUDDLERS[c.behavior or c.def.behavior] then
+		-- Encircled: drift toward the ring's middle, never outward.
+		local dx, dz = c.huddleX - c.x, c.huddleZ - c.z
+		local d = len(dx, dz)
+		if d > 1.5 then
+			local step = math.min(d - 1.5, Herd.K.huddleSpeed * dt)
+			c.x += dx / d * step; c.z += dz / d * step
+			constrain(c, ctx)
+		end
+		c.speed = 0
+		if c.flock then c.flock.x, c.flock.z = c.flock.x, c.flock.z end
+		setState(c, "huddle", now)
+		return
+	end
 	if applyBoop(c, ctx, dt, now) then
 		if c.state ~= "airborne" and c.state ~= "flying" then setState(c, "alert", now) end
 		return
@@ -418,6 +438,7 @@ function Herd.step(c, ctx, dt, now)
 	if c.alertUntil and now < c.alertUntil and c.state ~= "airborne" and c.state ~= "flying" then
 		setState(c, "alert", now); c.speed = 0; return
 	end
+	if c.state == "huddle" then setState(c, "graze", now) end -- released from a huddle
 	local behavior = species[c.behavior or c.def.behavior] or species.clump
 	behavior(c, ctx, dt, now)
 	c.catchable = not Herd.UNCATCHABLE[c.state]
@@ -466,6 +487,20 @@ function Herd.boundsTools(bounds)
 		return x + nx * (margin - depth), z + nz * (margin - depth)
 	end
 	return boundary, clampInside, inside
+end
+
+-- Encircling test for one creature against one player's live path (server
+-- samples since the ribbon start): coverage >= huddleCoverage -> huddle toward
+-- the path centroid for huddleGrace seconds. Returns true when it huddles.
+function Herd.encircle(c, path, now, enclosedFraction)
+	if #path < 4 then return false end
+	local coverage = enclosedFraction(path, c.x, c.z)
+	if coverage < Herd.K.huddleCoverage then return false end
+	local sx, sz = 0, 0
+	for _, p in ipairs(path) do sx += p.x; sz += p.z end
+	c.huddleX, c.huddleZ = sx / #path, sz / #path
+	c.huddleUntil = now + Herd.K.huddleGrace
+	return true
 end
 
 Herd.species = species

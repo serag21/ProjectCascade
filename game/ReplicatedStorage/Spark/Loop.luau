@@ -192,6 +192,31 @@ function Loop.snapPoint(ribbon, T, head, radius)
 	return nearX, nearZ, nearD
 end
 
+-- Preview (client only): the polygon a snap would close if the head reached the
+-- nearest closable ribbon point within `radius`. Same eligibility as tryClose's
+-- snap; no perimeter/area rejection (it is a hint, never a claim).
+-- -> polygon {x, z, g}, snapX, snapZ, distance  or nil.
+function Loop.previewClose(ribbon, T, head, radius)
+	local n = #ribbon
+	if n < 2 then return nil end
+	local last = ribbon[n]
+	local headD = last.d + hypot(head.x - last.x, head.z - last.z)
+	local nearD, nearI, nearU
+	for i = 1, n - 1 do
+		if headD - ribbon[i + 1].d < T.snapMinPath then break end
+		local dist, u = segDist(head.x, head.z, ribbon[i], ribbon[i + 1])
+		if dist <= radius and (nearD == nil or dist <= nearD) then nearD, nearI, nearU = dist, i, u end
+	end
+	if nearD == nil then return nil end
+	local a, b = ribbon[nearI], ribbon[nearI + 1]
+	local sx, sz = a.x + (b.x - a.x) * nearU, a.z + (b.z - a.z) * nearU
+	local poly = {{x = sx, z = sz, g = a.g}}
+	for j = nearI + 1, n do table.insert(poly, vertex(ribbon[j])) end
+	table.insert(poly, {x = head.x, z = head.z, g = head.g or last.g})
+	if #poly < 3 then return nil end
+	return poly, sx, sz, nearD
+end
+
 -- Stage 2 (WP-13): pinch-wall closure. Stub until then.
 function Loop.tryPinch(_ribbon, _walls, _T) return nil, nil end
 
@@ -238,7 +263,25 @@ function Loop.layerOk(poly, x, z, g, T)
 end
 
 -- Stage 2 stubs (Starwhirl coverage, ribbon cuts).
-function Loop.enclosedFraction(_ribbon, _x, _z) return 0 end
+-- Angular coverage of a path around (x, z): |sum of signed turn angles| / 2 pi.
+-- 0 = not wrapped at all, 0.5 = half way round, >= 1 = fully encircled. Points
+-- closer than 0.5 stud to (x, z) are skipped (undefined angle).
+function Loop.enclosedFraction(ribbon, x, z)
+	local total, prev = 0, nil
+	for _, p in ipairs(ribbon) do
+		local dx, dz = p.x - x, p.z - z
+		if dx * dx + dz * dz > 0.25 then
+			local a = math.atan2(dz, dx)
+			if prev then
+				local d = a - prev
+				if d > math.pi then d -= 2 * math.pi elseif d < -math.pi then d += 2 * math.pi end
+				total += d
+			end
+			prev = a
+		end
+	end
+	return math.abs(total) / (2 * math.pi)
+end
 function Loop.nearestSegment(_ribbon, _x, _z) return nil, math.huge end
 
 ---------------------------------------------------------------- server validation

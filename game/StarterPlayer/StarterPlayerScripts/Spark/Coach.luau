@@ -58,13 +58,54 @@ function Coach.new(ctx)
 		end
 	end
 	function self.chain() end
-	local ghostAt = 0
+	-- Guided first catch (Build 2): 16 glowing dots march around the starter pod on
+	-- a 7-stud circle, with a sign over the pod. Walking the dots wraps the pod
+	-- (they huddle) and closes the ring. Removed after the first catch.
+	local GUIDE_R, DOTS = 7, 16
+	local dots, sign = nil, nil
+	local function buildGuide()
+		dots = {}
+		for i = 1, DOTS do
+			local d = Instance.new("Part")
+			d.Name = "GuideDot"; d.Shape = Enum.PartType.Ball; d.Size = Vector3.new(1.1, 1.1, 1.1)
+			d.Material = Enum.Material.Neon; d.Color = Color3.fromRGB(255, 249, 231)
+			d.Anchored = true; d.CanCollide, d.CanQuery, d.CanTouch = false, false, false; d.CastShadow = false
+			d.Parent = ctx.fxFolder
+			dots[i] = d
+		end
+		sign = Instance.new("BillboardGui")
+		sign.Name = "GuideSign"; sign.Size = UDim2.fromOffset(220, 46); sign.AlwaysOnTop = true; sign.LightInfluence = 0
+		sign.StudsOffsetWorldSpace = Vector3.new(0, 6, 0); sign.Adornee = dots[1]
+		local text = Instance.new("TextLabel")
+		text.Size = UDim2.fromScale(1, 1); text.BackgroundColor3 = Color3.fromRGB(27, 36, 64); text.BackgroundTransparency = 0.2
+		text.TextColor3 = Color3.fromRGB(255, 236, 96); text.Font = Enum.Font.GothamBlack; text.TextSize = 20
+		text.Text = "WALK AROUND US!"; text.Parent = sign
+		local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 12); corner.Parent = text
+		sign.Parent = ctx.fxFolder
+	end
+	local function hideGuide()
+		if not dots then return end
+		for _, d in ipairs(dots) do d.Transparency = 1 end
+		sign.Enabled = false
+	end
 	function self.frame(now, _root)
-		if self.ghostWanted and self.starterCenter and now - ghostAt > 0.9 then
-			ghostAt = now
+		if self.ghostWanted and self.starterCenter then
+			if not dots then buildGuide() end
 			local c = self.starterCenter
 			local origin = ctx.origin()
-			ctx.loopFx.telegraph(origin + Vector3.new(c.x, ctx.groundY(c.x, c.z), c.z), 6, 1.0, Color3.fromRGB(255, 249, 231))
+			local march = (now * 0.35) % 1
+			for i, d in ipairs(dots) do
+				local a = ((i - 1) / DOTS + march / DOTS) * math.pi * 2
+				local x, z = c.x + math.cos(a) * GUIDE_R, c.z + math.sin(a) * GUIDE_R
+				d.CFrame = CFrame.new(origin + Vector3.new(x, ctx.groundY(x, z) + 0.7, z))
+				d.Transparency = if (i + math.floor(now * 6)) % 4 == 0 then 0.1 else 0.6 -- a chasing sparkle shows the direction
+			end
+			sign.Enabled = true
+			-- Billboard anchored over the pod centre via the first dot's offset.
+			sign.Adornee = dots[1]
+			sign.StudsOffsetWorldSpace = Vector3.new(c.x - (dots[1].Position.X - origin.X), 6, c.z - (dots[1].Position.Z - origin.Z))
+		else
+			hideGuide()
 		end
 	end
 	return self

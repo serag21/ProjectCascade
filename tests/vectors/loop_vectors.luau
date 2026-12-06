@@ -94,12 +94,12 @@ return {
 	closure = {
 		{
 			expect = {
-				area = 198.1,
-				atSample = 20,
+				area = 197.3,
+				atSample = 19,
 				closes = true,
 				kind = "snap",
-				perimeter = 50.1,
-				vertices = 21,
+				perimeter = 50.0,
+				vertices = 20,
 			},
 			name = "circle_r8_walk",
 			samples = {
@@ -132,12 +132,12 @@ return {
 		},
 		{
 			expect = {
-				area = 46.8,
-				atSample = 9,
+				area = 44.1,
+				atSample = 8,
 				closes = true,
 				kind = "snap",
-				perimeter = 24.7,
-				vertices = 10,
+				perimeter = 24.3,
+				vertices = 9,
 			},
 			name = "circle_r4_single",
 			samples = {
@@ -185,12 +185,12 @@ return {
 		},
 		{
 			expect = {
-				area = 703.8,
-				atSample = 38,
+				area = 703.1,
+				atSample = 37,
 				closes = true,
 				kind = "snap",
 				perimeter = 94.1,
-				vertices = 39,
+				vertices = 38,
 			},
 			name = "circle_r15_large",
 			samples = {
@@ -306,7 +306,12 @@ return {
 		},
 		{
 			expect = {
-				closes = false,
+				area = 195.4,
+				atSample = 45,
+				closes = true,
+				kind = "snap",
+				perimeter = 49.9,
+				vertices = 16,
 			},
 			name = "circle_r8_slow",
 			samples = {
@@ -509,9 +514,9 @@ return {
 		{
 			expect = {
 				area = 211.2,
-				atSample = 10,
+				atSample = 9,
 				closes = true,
-				kind = "cross",
+				kind = "snap",
 				perimeter = 57.3,
 				vertices = 9,
 			},
@@ -588,12 +593,12 @@ return {
 		},
 		{
 			expect = {
-				area = 197.7,
-				atSample = 20,
+				area = 197.3,
+				atSample = 19,
 				closes = true,
 				kind = "snap",
-				perimeter = 50.1,
-				vertices = 21,
+				perimeter = 50.0,
+				vertices = 20,
 			},
 			name = "snap_inside_radius",
 			samples = {
@@ -627,7 +632,12 @@ return {
 		},
 		{
 			expect = {
-				closes = false,
+				area = 197.0,
+				atSample = 19,
+				closes = true,
+				kind = "snap",
+				perimeter = 50.0,
+				vertices = 20,
 			},
 			name = "snap_outside_radius",
 			samples = {
@@ -1053,7 +1063,7 @@ return {
 				},
 			},
 			expect = {
-				caught = {5},
+				caught = {5, 6},
 				escaped = {},
 			},
 			name = "edge_inflate",
@@ -1235,18 +1245,18 @@ return {
 		},
 	},
 	tuning = {
-		inflate = 0.75,
+		inflate = 1.25,
 		layerTolerance = 6.0,
-		lifetime = 4.2,
+		lifetime = 4.6,
 		maxLength = 100,
 		maxVertices = 56,
 		minArea = 18,
 		minPerimeter = 16,
 		pathGapMax = 1.0,
-		snapMinPath = 16,
-		snapRadius = 4.5,
+		snapMinPath = 14,
+		snapRadius = 5.5,
 		spacing = 2.0,
-		tolerance = 4.0,
+		tolerance = 5.0,
 		viewClockMaxAge = 0.35,
 	},
 	validation = {

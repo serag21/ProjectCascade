@@ -161,7 +161,7 @@
   },
   "ribbon": {
     "lifetime": {
-      "value": 4.2,
+      "value": 4.6,
       "range": [
         3.4,
         5.0
@@ -181,11 +181,11 @@
       "status": "fixed"
     },
     "width": {
-      "value": 1.2,
+      "value": 1.4,
       "status": "hyp"
     },
     "snapRadius": {
-      "value": 4.5,
+      "value": 5.5,
       "range": [
         3.5,
         6
@@ -195,7 +195,7 @@
       "note": "head auto-closes onto own ribbon inside this distance"
     },
     "snapMinPathDistance": {
-      "value": 16,
+      "value": 14,
       "status": "hyp",
       "note": "ribbon points nearer than this along the path cannot be snapped to"
     },
@@ -212,7 +212,7 @@
       "status": "fixed"
     },
     "serverPathTolerance": {
-      "value": 4.0,
+      "value": 5.0,
       "range": [
         3.0,
         6.0
@@ -221,7 +221,7 @@
       "note": "each claimed vertex must lie within this of the server-observed path, and the server path must stay within this of the polygon. Tune from the claimDeviation telemetry (p99 of accepted claims + 1)"
     },
     "captureInflate": {
-      "value": 0.75,
+      "value": 1.25,
       "status": "hyp",
       "note": "polygon grown by this for the containment test; errs in the player's favour"
     },

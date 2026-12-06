@@ -7,6 +7,7 @@
 -- server result; no result = a harmless slip. The client never sends scores,
 -- techniques, creature ids or ground levels.
 local Ribbon = {}
+local Perf = if script then require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Perf")) else nil
 
 Ribbon.RGB = {255, 236, 96}
 Ribbon.PREVIEW_FACTOR = 2 -- snap preview appears inside twice the snap radius
@@ -52,59 +53,84 @@ function Ribbon.expireClaims(c, now)
 end
 
 ---------------------------------------------------------------- Roblox side
+-- The ribbon is drawn from the SAME samples the loop logic uses (what you see is
+-- exactly what can close): a pool of Beams between attachments on one anchored
+-- host. Heights come from a real downward raycast at each sample (Terrain and
+-- arena geometry; GroundMap as the fallback), lifted 0.6 studs so grass and
+-- decor never hide it. A bright camera-facing core + a wide soft glow; the
+-- tail fades with age; colour follows the chain tier (set via self.setTier).
+--
+-- Pure: age-based segment transparency (0 = opaque head .. tail end).
+function Ribbon.segmentAlpha(age, lifetime)
+	local k = math.clamp(age / math.max(0.01, lifetime), 0, 1)
+	return math.floor((0.05 + 0.75 * k * k) * 20 + 0.5) / 20 -- quantised so Beams update rarely
+end
+
+Ribbon.TIERS = {
+	{255, 236, 96},   -- x1 gold
+	{110, 236, 255},  -- x2 cyan
+	{255, 120, 210},  -- x3 pink
+	{170, 255, 120},  -- x4 (fever: cycles hue in the renderer)
+}
+
 -- ctx: {player, Loop, T (Loop tuning), GroundMap, groundMap() -> map, origin() -> Vector3,
 --       active() -> bool, viewClock() -> number, send(payload), onClose(poly, kind, claimId),
---       onSlip(claim), onPreview(near: boolean), fxFolder, camera (SparkCamera)}
+--       onSlip(claim), onPreview(near: boolean), onPreviewPolygon(poly?), fxFolder, camera (SparkCamera),
+--       reduced() -> bool}
 function Ribbon.new(ctx)
 	local RunService = game:GetService("RunService")
 	local Players = game:GetService("Players")
 	local Loop, T = ctx.Loop, ctx.T
-	local self = {ribbon = Loop.new(), claims = Ribbon.newClaims(T, ctx.rate), closures = 0}
-	local COLOR = Color3.fromRGB(Ribbon.RGB[1], Ribbon.RGB[2], Ribbon.RGB[3])
+	local self = {ribbon = Loop.new(), claims = Ribbon.newClaims(T, ctx.rate), closures = 0, tier = 1}
 	local folder = ctx.fxFolder
+	local POOL = 72
+	local function tierColor()
+		if self.tier >= 4 then return Color3.fromHSV((os.clock() * 0.35) % 1, 0.55, 1) end
+		local c = Ribbon.TIERS[math.clamp(self.tier, 1, 4)]
+		return Color3.fromRGB(c[1], c[2], c[3])
+	end
 
-	-- Ground-following host: an invisible anchored part the Trail rides on.
 	local host = Instance.new("Part")
 	host.Name = "RibbonHost"
 	host.Size = Vector3.new(0.2, 0.2, 0.2)
 	host.Transparency = 1
 	host.Anchored = true
-	host.CanCollide = false; host.CanQuery = false; host.CanTouch = false
+	host.CanCollide, host.CanQuery, host.CanTouch = false, false, false
 	host.CastShadow = false
+	host.CFrame = CFrame.new()
 	host.Parent = folder
-	local a0 = Instance.new("Attachment"); a0.Name = "RibbonLeft"; a0.Parent = host
-	local a1 = Instance.new("Attachment"); a1.Name = "RibbonRight"; a1.Parent = host
-	local width = (ctx.width or 1.2) / 2
-	a0.Position = Vector3.new(-width, 0, 0); a1.Position = Vector3.new(width, 0, 0)
-	local trail = Instance.new("Trail")
-	trail.Name = "Ribbon"
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.FaceCamera = false
-	trail.Lifetime = T.lifetime
-	trail.MaxLength = T.maxLength
-	trail.MinLength = 0.2
-	trail.LightEmission = 0.6
-	trail.Color = ColorSequence.new(COLOR)
-	-- Length is readable: opaque head, the tail thins to 30 %.
-	trail.WidthScale = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.3)})
-	trail.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.55)})
-	if ctx.texture and ctx.texture ~= "" then
-		trail.Texture = ctx.texture; trail.TextureMode = Enum.TextureMode.Wrap; trail.TextureLength = 8
+	local points, cores, glows = {}, {}, {}
+	for i = 1, POOL do
+		local a = Instance.new("Attachment"); a.Name = "P" .. i; a.Parent = host
+		points[i] = a
 	end
-	trail.Enabled = false
-	trail.Parent = host
-	self.trail = trail
+	local coreWidth = ctx.width or 1.2
+	for i = 1, POOL - 1 do
+		local core = Instance.new("Beam")
+		core.Name = "Core"; core.Attachment0, core.Attachment1 = points[i], points[i + 1]
+		core.FaceCamera = true; core.Segments = 1; core.LightEmission = 1; core.LightInfluence = 0
+		core.Width0, core.Width1 = coreWidth, coreWidth
+		core.Enabled = false; core.Parent = host
+		cores[i] = core
+		local glow = Instance.new("Beam")
+		glow.Name = "Glow"; glow.Attachment0, glow.Attachment1 = points[i], points[i + 1]
+		glow.FaceCamera = true; glow.Segments = 1; glow.LightEmission = 1; glow.LightInfluence = 0
+		glow.Width0, glow.Width1 = coreWidth * 2.6, coreWidth * 2.6
+		glow.Enabled = false; glow.Parent = host
+		glows[i] = glow
+	end
+	local alphaCache = {}
 
-	-- Snap preview: a dashed Beam from the head to the snap point + a ring marker.
+	-- Snap preview: a marker ring at the snap point, a dashed Beam to it, and the
+	-- outline of the ring that would close (the would-be catch region).
 	local marker = Instance.new("Part")
 	marker.Name = "SnapMarker"
 	marker.Shape = Enum.PartType.Cylinder
-	marker.Size = Vector3.new(0.1, 3, 3)
+	marker.Size = Vector3.new(0.15, 3.2, 3.2)
 	marker.Material = Enum.Material.Neon
-	marker.Color = COLOR
 	marker.Transparency = 1
 	marker.Anchored = true
-	marker.CanCollide = false; marker.CanQuery = false; marker.CanTouch = false
+	marker.CanCollide, marker.CanQuery, marker.CanTouch = false, false, false
 	marker.CastShadow = false
 	marker.Parent = folder
 	local markerAttachment = Instance.new("Attachment"); markerAttachment.Parent = marker
@@ -112,44 +138,101 @@ function Ribbon.new(ctx)
 	local preview = Instance.new("Beam")
 	preview.Name = "SnapPreview"
 	preview.Attachment0, preview.Attachment1 = headAttachment, markerAttachment
-	preview.Width0, preview.Width1 = 0.3, 0.3
+	preview.Width0, preview.Width1 = 0.45, 0.45
 	preview.FaceCamera = true
-	preview.Color = ColorSequence.new(Color3.new(1, 1, 1))
 	preview.LightEmission = 1
 	preview.Segments = 2
+	preview.Transparency = NumberSequence.new(0.15)
 	if ctx.previewTexture and ctx.previewTexture ~= "" then
-		preview.Texture = ctx.previewTexture; preview.TextureLength = 3; preview.Width0, preview.Width1 = 0.5, 0.5
+		preview.Texture = ctx.previewTexture; preview.TextureLength = 3; preview.TextureSpeed = 3
 	end
 	preview.Enabled = false
 	preview.Parent = host
 	local previewing = false
 
-	local wasActive = false
-	local lastHeading = 0
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Include
+	rayParams.IgnoreWater = false
+	local rayTargets = nil
+	local function refreshTargets()
+		local list = {}
+		local terrain = workspace:FindFirstChildOfClass("Terrain")
+		if terrain then table.insert(list, terrain) end
+		local world = workspace:FindFirstChild("SparkWorld")
+		if world then table.insert(list, world) end
+		rayParams.FilterDescendantsInstances = list
+		rayTargets = list
+	end
+	-- Real ground height (world Y) under arena-relative x, z near a reference height.
+	local function groundY(origin, x, z, nearY, fallback)
+		if not rayTargets or #rayTargets < 2 then refreshTargets() end
+		local start = origin + Vector3.new(x, nearY + 3, z)
+		local hit = workspace:Raycast(start, Vector3.new(0, -40, 0), rayParams)
+		if hit then return hit.Position.Y end
+		return origin.Y + fallback
+	end
+	Ribbon.groundY = groundY
 
+	local wasActive = false
+	local function hideAll()
+		for i = 1, POOL - 1 do cores[i].Enabled = false; glows[i].Enabled = false end
+		table.clear(alphaCache)
+	end
 	function self.reset()
 		self.ribbon = Loop.new()
-		trail:Clear()
+		hideAll()
 	end
 	-- Ribbon cut (server feedback): the ribbon behind the cut is lost; it regrows
-	-- from the feet at once. The slice has no cutters; this keeps the path working.
-	function self.cut()
-		self.reset()
-	end
+	-- from the feet at once.
+	function self.cut() self.reset() end
 	function self.length()
 		local r = self.ribbon
 		return if #r > 1 then r[#r].d - r[1].d else 0
 	end
-	function self.result(id)
-		return Ribbon.resolveClaim(self.claims, id)
-	end
-	function self.retune(newT)
-		T = newT
-		trail.Lifetime = T.lifetime
-		trail.MaxLength = T.maxLength
+	function self.result(id) return Ribbon.resolveClaim(self.claims, id) end
+	function self.retune(newT) T = newT end
+	function self.setTier(tier) self.tier = tier end
+
+	-- Draw: samples oldest -> newest, then the live head.
+	local function draw(now, headWorld)
+		local r = self.ribbon
+		local n = #r
+		local count = math.min(n, POOL - 1)
+		local first = n - count + 1
+		local color = ColorSequence.new(tierColor())
+		local glowColor = color
+		local k = 0
+		for i = first, n do
+			k += 1
+			local p = r[i]
+			points[k].WorldPosition = p.world
+		end
+		k += 1
+		points[k].WorldPosition = headWorld
+		local reduced = ctx.reduced and ctx.reduced()
+		for s = 1, POOL - 1 do
+			local on = s < k
+			local core, glow = cores[s], glows[s]
+			if on then
+				local p = r[first + s - 1]
+				local alpha = Ribbon.segmentAlpha(now - p.t, T.lifetime)
+				if alphaCache[s] ~= alpha then
+					alphaCache[s] = alpha
+					core.Transparency = NumberSequence.new(alpha)
+					glow.Transparency = NumberSequence.new(math.min(1, 0.55 + alpha * 0.6))
+				end
+				core.Color = color
+				glow.Color = glowColor
+				if not core.Enabled then core.Enabled = true end
+				if glow.Enabled == reduced then glow.Enabled = not reduced end
+			elseif core.Enabled then
+				core.Enabled = false; glow.Enabled = false
+			end
+		end
 	end
 
 	RunService.RenderStepped:Connect(function()
+		Perf.begin("Ribbon")
 		local now = os.clock()
 		for _, claim in ipairs(Ribbon.expireClaims(self.claims, now)) do
 			if ctx.onSlip then ctx.onSlip(claim) end
@@ -158,27 +241,29 @@ function Ribbon.new(ctx)
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local active = root ~= nil and ctx.active()
 		if not active then
-			if wasActive then self.reset(); trail.Enabled = false; preview.Enabled = false; marker.Transparency = 1 end
+			if wasActive then
+				self.reset(); preview.Enabled = false; marker.Transparency = 1
+				if ctx.onPreviewPolygon then ctx.onPreviewPolygon(nil) end
+			end
 			wasActive = false
+			Perf.finish("Ribbon")
 			return
 		end
 		local origin = ctx.origin()
 		local rel = root.Position - origin
 		local map = ctx.groundMap()
 		local g = ctx.GroundMap.height(map, rel.X, rel.Z, rel.Y - 2.5)
-		-- The host rides the ground under the player, oriented along travel.
-		local last = self.ribbon[#self.ribbon]
-		if last then
-			local dx, dz = rel.X - last.x, rel.Z - last.z
-			if dx * dx + dz * dz > 0.04 then lastHeading = math.atan2(dx, dz) end
-		end
-		host.CFrame = CFrame.new(origin + Vector3.new(rel.X, g + 0.25, rel.Z)) * CFrame.Angles(0, lastHeading, 0)
 		if not wasActive then
 			wasActive = true
 			self.reset()
-			trail.Enabled = true
+			refreshTargets()
 		end
-		Loop.push(self.ribbon, rel.X, rel.Z, now, T, g)
+		-- Head height: the real ground under the feet (bounces never lift the ribbon).
+		local headY = groundY(origin, rel.X, rel.Z, rel.Y - 2.5, g) + 0.6
+		local headWorld = Vector3.new(origin.X + rel.X, headY, origin.Z + rel.Z)
+		if Loop.push(self.ribbon, rel.X, rel.Z, now, T, g) then
+			self.ribbon[#self.ribbon].world = headWorld
+		end
 		if ctx.camera then ctx.camera.ribbonLength = self.length() end
 		local head = {x = rel.X, z = rel.Z, t = now, g = g}
 		local poly, kind = Loop.tryClose(self.ribbon, T, head)
@@ -191,16 +276,26 @@ function Ribbon.new(ctx)
 			if ctx.onClose then ctx.onClose(poly, kind, claimId) end
 			-- The ribbon restarts from the feet at once, so loops chain without a gap.
 			self.reset()
-			Loop.push(self.ribbon, rel.X, rel.Z, now, T, g)
+			if Loop.push(self.ribbon, rel.X, rel.Z, now, T, g) then self.ribbon[#self.ribbon].world = headWorld end
 			preview.Enabled = false; marker.Transparency = 1; previewing = false
+			if ctx.onPreviewPolygon then ctx.onPreviewPolygon(nil) end
+			Perf.finish("Ribbon")
 			return
 		end
-		-- Snap preview inside twice the snap radius, with a cue on entry.
-		local sx, sz = Loop.snapPoint(self.ribbon, T, head, T.snapRadius * Ribbon.PREVIEW_FACTOR)
-		if sx then
-			marker.CFrame = CFrame.new(origin + Vector3.new(sx, ctx.GroundMap.height(map, sx, sz, rel.Y - 2.5) + 0.2, sz)) * CFrame.Angles(0, 0, math.pi / 2)
-			marker.Transparency = 0.35
+		draw(now, headWorld)
+		headAttachment.WorldPosition = headWorld
+		-- Snap preview inside twice the snap radius: marker, dashed line, and the
+		-- would-be ring (its Sparks light up via onPreviewPolygon).
+		local ppoly, sx, sz = Loop.previewClose(self.ribbon, T, head, T.snapRadius * Ribbon.PREVIEW_FACTOR)
+		if ppoly then
+			local color = tierColor()
+			marker.Color = color
+			marker.CFrame = CFrame.new(origin + Vector3.new(sx, groundY(origin, sx, sz, rel.Y - 2.5, g) - origin.Y + 0.35, sz))
+				* CFrame.Angles(0, 0, math.pi / 2)
+			marker.Transparency = 0.15 + 0.2 * math.sin(now * 12) ^ 2
+			preview.Color = ColorSequence.new(color)
 			preview.Enabled = true
+			if ctx.onPreviewPolygon then ctx.onPreviewPolygon(ppoly) end
 			if not previewing then
 				previewing = true
 				if ctx.onPreview then ctx.onPreview(true) end
@@ -208,24 +303,26 @@ function Ribbon.new(ctx)
 		elseif previewing then
 			previewing = false
 			preview.Enabled = false; marker.Transparency = 1
+			if ctx.onPreviewPolygon then ctx.onPreviewPolygon(nil) end
 			if ctx.onPreview then ctx.onPreview(false) end
 		end
+		Perf.finish("Ribbon")
 	end)
 
-	-- Other players' ribbons: display-only Trails at 50 %, never interactive.
+	-- Other players' ribbons: display-only Trails at 50 %, lifted above the grass.
 	local others = {}
 	local function decorate(other)
 		if other == ctx.player then return end
 		local function attach(character)
 			local root = character:WaitForChild("HumanoidRootPart", 10)
 			if not root then return end
-			local b0 = Instance.new("Attachment"); b0.Name = "SparkRibbonL"; b0.Position = Vector3.new(-width, -2.7, 0); b0.Parent = root
-			local b1 = Instance.new("Attachment"); b1.Name = "SparkRibbonR"; b1.Position = Vector3.new(width, -2.7, 0); b1.Parent = root
+			local b0 = Instance.new("Attachment"); b0.Name = "SparkRibbonL"; b0.Position = Vector3.new(0, -2.2, 0); b0.Parent = root
+			local b1 = Instance.new("Attachment"); b1.Name = "SparkRibbonR"; b1.Position = Vector3.new(0, -1.6, 0); b1.Parent = root
 			local t = Instance.new("Trail")
 			t.Name = "SparkRibbonOther"; t.Attachment0, t.Attachment1 = b0, b1
-			t.FaceCamera = false; t.Lifetime = T.lifetime; t.MaxLength = T.maxLength
-			t.Color = ColorSequence.new(Color3.fromRGB(150, 220, 255)); t.LightEmission = 0.4
-			t.Transparency = NumberSequence.new(0.5, 0.85)
+			t.FaceCamera = true; t.Lifetime = T.lifetime; t.MaxLength = T.maxLength
+			t.Color = ColorSequence.new(Color3.fromRGB(150, 220, 255)); t.LightEmission = 0.8
+			t.Transparency = NumberSequence.new(0.45, 0.9)
 			t.Parent = root
 			others[other] = t
 		end

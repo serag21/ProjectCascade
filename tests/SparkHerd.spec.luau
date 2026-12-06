@@ -6,6 +6,7 @@ local Creatures=require("../game/ReplicatedStorage/Spark/Design/Creatures")
 local Tuning=require("../game/ReplicatedStorage/Spark/Design/Tuning")
 local Arenas=require("../game/ReplicatedStorage/Spark/Design/Arenas")
 local Habitat=require("../game/ServerScriptService/Spark/Habitat")
+local Loop=require("../game/ReplicatedStorage/Spark/Loop")
 local assertions=0
 local function check(c,m) assertions+=1; assert(c,m) end
 local function equal(a,b,m) check(a==b,(m or "Mismatch")..": "..tostring(a).." ~= "..tostring(b)) end
@@ -195,5 +196,37 @@ do
 	local d1=Habitat.delay(setmetatable({state=5},{__index=h}),{def=Creatures.byId.flutter},1)
 	local d4=Habitat.delay(setmetatable({state=5},{__index=h}),{def=Creatures.byId.flutter},4)
 	check(math.abs(d1-28)<1e-9 and math.abs(d4-28/2.2)<1e-9,"flutter 28 s, scaled by players")
+end
+-- Huddle (Build 2): a ribbon wrapped >= 55 % around a Pip makes it huddle toward
+-- the ring's middle instead of fleeing out; a short arc does not.
+do
+	local function arcPath(radius,fraction,cx,cz)
+		local path={}
+		for i=0,24 do
+			local a=i/24*fraction*math.pi*2
+			table.insert(path,{x=cx+math.cos(a)*radius,z=cz+math.sin(a)*radius})
+		end
+		return path
+	end
+	check(math.abs(Loop.enclosedFraction(arcPath(8,1,0,0),0,0)-1)<1e-9,"full circle = 1")
+	check(math.abs(Loop.enclosedFraction(arcPath(8,0.5,0,0),0,0)-0.5)<1e-9,"half circle = 0.5")
+	check(Loop.enclosedFraction(arcPath(8,1,0,0),30,0)<0.05,"a point outside the ring is not wrapped")
+	local pip=creature("pip",2,0)
+	local wrapped=Herd.encircle(pip,arcPath(8,0.75,0,0),10,Loop.enclosedFraction)
+	check(wrapped,"a 270 degree wrap makes a Pip huddle")
+	local ctx=ctxWith({{x=8,z=0,id=1}})
+	local startD=math.sqrt(pip.x^2+pip.z^2)
+	for i=0,5 do Herd.step(pip,ctx,DT,10+i*DT) end
+	equal(pip.state,"huddle"); check(pip.catchable,"huddling is catchable")
+	check(math.sqrt(pip.x^2+pip.z^2)<=startD+1e-6,"huddling never moves outward")
+	check(not Herd.encircle(creature("pip",2,0),arcPath(8,0.25,0,0),10,Loop.enclosedFraction),"a 90 degree arc does not")
+	-- Bunvolts keep their hop counterplay: encircle flags them but they do not huddle.
+	local bun=creature("bunvolt",2,0)
+	Herd.encircle(bun,arcPath(8,0.75,0,0),10,Loop.enclosedFraction)
+	Herd.step(bun,ctx,DT,10)
+	check(bun.state~="huddle","bunvolts do not huddle")
+	-- Grace: huddle releases 0.7 s after the wrap stops.
+	for i=6,20 do Herd.step(pip,ctxWith({{x=200,z=200,id=1}}),DT,10+i*DT) end
+	check(pip.state~="huddle","huddle releases after the grace period")
 end
 print("SparkHerd: "..assertions.." assertions passed")

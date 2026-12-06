@@ -32,6 +32,7 @@ function SparkCamera.new(ctx)
 	local RunService = game:GetService("RunService")
 	local UserInputService = game:GetService("UserInputService")
 	local ContextActionService = game:GetService("ContextActionService")
+local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Perf"))
 	local player = Players.LocalPlayer
 	local tuning = ctx.tuning.camera
 	local presets = tuning.pitchPresets
@@ -109,6 +110,11 @@ function SparkCamera.new(ctx)
 	end, false, Enum.KeyCode.LeftBracket, Enum.KeyCode.RightBracket)
 
 	RunService:BindToRenderStep("SparkCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
+		Perf.begin("Camera")
+		self.step(dt)
+		Perf.finish("Camera")
+	end)
+	function self.step(dt)
 		local camera = workspace.CurrentCamera
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -141,7 +147,7 @@ function SparkCamera.new(ctx)
 		camera.CFrame = CFrame.lookAt(position, self.focus)
 		local kick = if os.clock() < self.kickUntil and ctx.tuning.dash.fovKickDegrees then ctx.tuning.dash.fovKickDegrees else 0
 		camera.FieldOfView = self.fov + kick
-	end)
+	end
 	return self
 end
 

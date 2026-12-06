@@ -487,6 +487,10 @@ function CreatureView.new(ctx)
 		if not rec or not rec.ready or not rec.drawn then return nil end
 		return rec.drawn.x, rec.drawn.z, rec.drawn.state
 	end
+	function self.modelOf(id)
+		local rec = creatures[id]
+		return rec and rec.model
+	end
 	function self.ids()
 		local out = {}
 		for id, rec in pairs(creatures) do if rec.ready and rec.model then table.insert(out, id) end end
@@ -618,7 +622,12 @@ function CreatureView.new(ctx)
 		-- a Cubloom lean (7) tilts, a perched Flutterwink (5) holds still.
 		if e.state == 3 then squash, bob = 0.72, 0
 		elseif e.state == 7 then lean = 0.18
-		elseif e.state == 5 then bob, spin = 0, 0 end
+		elseif e.state == 5 then bob, spin = 0, 0
+		elseif e.state == 13 then
+			-- Huddle: crouched and shivering in place (encircled by a ribbon).
+			squash, bob = 0.86, 0
+			if not reduced then lean = math.sin(now * 38 + rec.seed) * 0.07 end
+		end
 		if not reduced then
 			lean = clamp(lean + clamp(rec.turn * BANK[rec.family], -0.25, 0.25), -0.35, 0.35)
 		end

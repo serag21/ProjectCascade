@@ -60,6 +60,7 @@ end
 function LoopFx.new(ctx)
 	local RunService = game:GetService("RunService")
 	local C = ctx.cinch
+local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Perf"))
 	local self = {active = nil}
 	local folder = ctx.fxFolder
 	local function hostPart(name, size, shape)
@@ -252,6 +253,11 @@ function LoopFx.new(ctx)
 	end
 
 	RunService.RenderStepped:Connect(function()
+		Perf.begin("LoopFx")
+		self.frame()
+		Perf.finish("LoopFx")
+	end)
+	function self.frame()
 		local now = os.clock()
 		for _, t in ipairs(telegraphs) do
 			if now >= t.untilT then
@@ -352,7 +358,7 @@ function LoopFx.new(ctx)
 		end
 		local tint = if t < 0.06 then Color3.new(1, 1, 1):Lerp(color, t / 0.06) else color
 		setRing(a.points, a.centroid, scale, a.y, width, tint)
-	end)
+	end
 	return self
 end
 

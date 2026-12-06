@@ -275,6 +275,7 @@ end
 -- Start everything for the local player. `getPhase` returns the HUD phase name.
 function Decor.start(options)
 	local def, origin, GroundMap = options.def, options.origin, options.GroundMap
+local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Perf"))
 	local arenaModel = options.arenaModel
 	local folder = workspace:FindFirstChild("SparkDecor") or Instance.new("Folder")
 	folder.Name = "SparkDecor"
@@ -325,6 +326,7 @@ function Decor.start(options)
 	local faded = {}
 	local angle, fadeAt = 0, 0
 	state.connection = RunService.RenderStepped:Connect(function(dt)
+		Perf.begin("Decor")
 		if sails and sailPivot then
 			local fast = options.getPhase and options.getPhase() == "STAMPEDE"
 			angle += dt * (if fast then 1.6 else 0.63) -- 6 rpm, faster during STAMPEDE
@@ -348,6 +350,7 @@ function Decor.start(options)
 			local target = options.getTarget and options.getTarget()
 			if camera and target then Decor.fadeStep(occluders, faded, camera.CFrame.Position, target) end
 		end
+		Perf.finish("Decor")
 	end)
 	return state
 end

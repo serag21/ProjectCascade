@@ -101,6 +101,8 @@ local persistence = Persistence.new(store, os.time, {
 	sessionId = game.JobId..":"..HttpService:GenerateGUID(false), wait = task.wait,
 })
 local sessions, herd = {}, {}
+-- Server heartbeat cost, averaged per second (F8 overlay; Studio only).
+local heartbeatCost={sum=0,count=0,max=0,avg=0,peak=0,windowAt=os.clock()}
 -- BEGIN PURE LIFECYCLE
 -- This exact block is exercised by tests/test_spark_lifecycle.py using the Luau runtime.
 local Lifecycle={}
@@ -561,6 +563,7 @@ local function send(player,s)
 		-- Slice HUD: round beat name (events.json), claim deviation p99 (F8), starter ghost ring.
 		phaseName=if roundPlaying(s,now) then (beatAt(clockNow)).name else nil,
 		claimP99=if s.loop then LoopService.p99(s.loop.deviations) else 0,
+		serverMs=if RunService:IsStudio() then heartbeatCost.avg else nil,serverMsMax=if RunService:IsStudio() then heartbeatCost.peak else nil,
 		starterCenter=if (s.starterRemaining or 0)>0 then STARTER_HOME else nil,
 		dashNextIn=if s.dash.nextAt then math.max(0,s.dash.nextAt-now) else 0,
 		captureCooldown=st.captureCooldown,dashCooldown=dashCooldown(s),
@@ -1693,9 +1696,29 @@ function stepHerd(step,herdNow,_now)
 		for _,p in ipairs(players) do
 			owners[p.id]={players={p},blockers=ctx.blockers,boundary=ctx.boundary,clampInside=ctx.clampInside,pods=pods,speedScale=1}
 		end
+		-- Huddle: each player's live server path (since their ribbon start, within the
+		-- ribbon lifetime) is tested against nearby creatures; wrapped Pips and
+		-- Cublooms huddle instead of fleeing (Herd.encircle). Server data only.
+		local wraps={}
+		for player,s in pairs(sessions) do
+			if s.ready and s.biome==biome and s.loop and roundPlaying(s,_now) then
+				local since=math.max(s.loop.ribbonStart,_now-LOOP_T.lifetime)
+				local path={}
+				for _,sample in ipairs(s.loop.path) do if sample.t>=since then table.insert(path,sample) end end
+				if #path>=4 then
+					local last=path[#path]
+					table.insert(wraps,{userId=player.UserId,path=path,x=last.x,z=last.z})
+				end
+			end
+		end
 		local glow={}
 		for _,c in pairs(herd) do
 			if c.biome~=biome or c.claimed then continue end
+			for _,w in ipairs(wraps) do
+				if (not c.starterOwner or c.starterOwner==w.userId) and (c.x-w.x)^2+(c.z-w.z)^2<=24*24 then
+					if Herd.encircle(c,w.path,herdNow,Loop.enclosedFraction) then break end
+				end
+			end
 			if (c.expiresAt and herdNow>c.expiresAt) or c.finished then removeCreature(c); continue end
 			local cctx=shared
 			if c.starterOwner then cctx=owners[c.starterOwner] or {players={},blockers=ctx.blockers,boundary=ctx.boundary,
@@ -1752,7 +1775,20 @@ function broadcastHerd(herdNow)
 	end
 end
 local podiumCycle={}
+-- Server heartbeat cost (Build 2 performance pass): averaged per second and sent
+-- to clients for the Studio-only F8 overlay.
+local heartbeatTick
 RunService.Heartbeat:Connect(function(dt)
+	local t0=os.clock()
+	heartbeatTick(dt)
+	local cost=(os.clock()-t0)*1000
+	heartbeatCost.sum+=cost; heartbeatCost.count+=1; heartbeatCost.max=math.max(heartbeatCost.max,cost)
+	if t0-heartbeatCost.windowAt>=1 then
+		heartbeatCost.avg=heartbeatCost.sum/math.max(1,heartbeatCost.count); heartbeatCost.peak=heartbeatCost.max
+		heartbeatCost.sum,heartbeatCost.count,heartbeatCost.max,heartbeatCost.windowAt=0,0,0,t0
+	end
+end)
+heartbeatTick=function(dt)
 	if lifecycle.closing then return end
 	accumulator+=dt
 	if accumulator<0.1 then return end
@@ -1864,7 +1900,7 @@ RunService.Heartbeat:Connect(function(dt)
 		networkAt=now
 		for player,s in pairs(sessions) do send(player,s) end
 	end
-end)
+end
 
 task.spawn(function()
 	while task.wait(30) and not lifecycle.closing do

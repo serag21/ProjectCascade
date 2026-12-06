@@ -15,7 +15,7 @@ local function equal(a,b,message) check(a==b,(message or "Mismatch")..": "..tost
 -- Tuning entries collapse to their value; ranges live beside them.
 equal(Tuning.movement.walkSpeed,24,"walk speed")
 equal(Tuning.dash.charges,2); equal(#Tuning.dash.speedCurve,4)
-equal(Tuning.ribbon.snapRadius,4.5); equal(Tuning.ribbon.maxVertices,56)
+equal(Tuning.ribbon.snapRadius,5.5); equal(Tuning.ribbon.maxVertices,56) -- Build 2 tuning (decision B2-03)
 equal(Tuning.scoring.sizeMultiplier[8],3,"digit keys become integer keys")
 equal(Tuning.scoring.sizeMultiplier[2],1.3)
 equal(Tuning.Ranges.ribbon.lifetime[1],3.4); equal(Tuning.Ranges.ribbon.lifetime[2],5)

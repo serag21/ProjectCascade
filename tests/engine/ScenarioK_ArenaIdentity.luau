@@ -17,14 +17,11 @@ for _, arena in ipairs(h.world:GetChildren()) do
 		end
 	end
 end
--- WP-05: the Meadow is built from design data (ScenarioM checks its features);
--- Canyon, Aurora and the Trial Grounds keep the legacy layouts (worldLegacy).
+-- WP-05: the Meadow is built from design data (ScenarioM checks its features).
+-- Build 2: Canyon, Aurora and the Trial Grounds are not built while unreachable
+-- (their stage-2 data-driven builds come with WP-09/WP-11).
 check(h.world.meadow:GetAttribute("DataDriven") == true and (counts.meadow.SteeringIsland or 0) == 0, "Meadow is data-driven")
-check(layouts.canyon == "pillar" and layouts.aurora == "crystal" and layouts.trials == "island",
-	"Layouts: canyon pillars, aurora crystals, Trial Grounds islands")
-check(counts.canyon.RockPillar == 6 and counts.aurora.CrystalPillar == 5 and counts.trials.SteeringIsland == 4,
-	"Obstacle counts 6 / 5 / 4")
-check((counts.canyon.SteeringIsland or 0) == 0 and (counts.aurora.SteeringIsland or 0) == 0, "Old islands removed from canyon and aurora")
+check(layouts.canyon == nil and layouts.aurora == nil and layouts.trials == nil, "Unreachable arenas are not built")
 
 -- Checkpoint 1 slice (Design.Slice "arena_travel" off): Canyon and Aurora keep
 -- their legacy layouts (worldLegacy) but are unreachable; the live Starfall
