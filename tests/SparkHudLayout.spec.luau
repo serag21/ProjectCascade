@@ -90,4 +90,10 @@ for _,line in pairs(Coach.LINES) do check(#line<=40,"hint <= 40 chars") end
 local ring=LoopFx.resample({{x=0,z=0},{x=10,z=0},{x=10,z=10},{x=0,z=10}},24)
 equal(#ring,24); check(math.abs(ring[7].x-10)<1e-9 and math.abs(ring[7].z)<1e-9,"arc-length resample")
 equal(LoopFx.sizeTier(5),"5-7"); equal(LoopFx.sizeTier(9),"8+")
+-- Best Loop card (B2-14): fitting keeps the ring inside the card with padding.
+local fit=Hud.fitPoints({{x=100,z=100},{x=140,z=100},{x=140,z=120},{x=100,z=120}},{{x=120,z=110}},240,120,10)
+local x0,y0=fit({x=100,z=100}); local x1,y1=fit({x=140,z=120}); local cx,cy=fit({x=120,z=110})
+check(x0>=10-1e-9 and x1<=230+1e-9 and y0>=10-1e-9 and y1<=110+1e-9,"card points inside the padded box")
+check(math.abs(cx-120)<1e-9 and math.abs(cy-60)<1e-9,"card centred")
+check(math.abs((x1-x0)/(y1-y0)-2)<1e-9,"aspect kept")
 print("SparkHudLayout: "..assertions.." assertions passed")

@@ -44,16 +44,18 @@ local Config = {
 		{id="aurora", name="Aurora Arcade", color={126,118,220}, accent={244,146,226}, unlock=90, description="Read the turns of the brightest stampede."},
 	},
 	Upgrades = {
-		boots={name="Dash Boots", costs={40,160,450}, description="Recover your dash sooner.", cooldownReduction=0.35},
-		magnet={name="Herd Halo", costs={50,180,500}, description="Reach sparks from farther away.", radiusPerLevel=1.5},
-		basket={name="Parade Pack", costs={40,150,420}, description="Bring two more sparks to every bank.", capacityPerLevel=2},
+		-- Build 2 (decision B2-11): re-keyed to the loop. rechargePerLevel / snapPerLevel /
+		-- carryPerLevel apply on top of Design.Tuning; the older fields stay for Loadout.
+		boots={name="Dash Boots", costs={40,160,450}, description="Dash charges refill 0.3 s faster per level.", cooldownReduction=0.35, rechargePerLevel=0.3},
+		magnet={name="Herd Halo", costs={50,180,500}, description="Your ribbon snaps shut from 0.5 studs farther per level.", radiusPerLevel=1.5, snapPerLevel=0.5},
+		basket={name="Parade Pack", costs={40,150,420}, description="Carry 3 more Sparks in your parade per level.", capacityPerLevel=2, carryPerLevel=3},
 	},
 	Quests = {
 		{id="first_haul", name="A parade begins", metric="totalBanked", target=3, reward=10},
 		{id="first_round", name="Take a victory lap", metric="rounds", target=1, reward=15},
-		{id="precision_path", name="Precision path", description="Finish rounds with 6 close, facing catches total.", metric="precision", target=6, reward=20},
-		{id="dash_rhythm", name="Dash rhythm", description="Finish rounds with 3 dash catches total.", metric="dashCatches", target=3, reward=20},
-		{id="chain_artist", name="Chain artist", description="Chain 6 catches within 6 seconds each; finish the round.", metric="bestChain", target=6, reward=30},
+		{id="precision_path", name="Precision path", description="Close 6 TIGHT loops (a snug ring with nothing wasted).", metric="precision", target=6, reward=20},
+		{id="dash_rhythm", name="Dash rhythm", description="Snap 3 loops shut with a dash (SNAP).", metric="dashCatches", target=3, reward=20},
+		{id="chain_artist", name="Chain artist", description="Keep a 6-link chain: loop again before the chain timer runs out.", metric="bestChain", target=6, reward=30},
 		{id="challenge_trio", name="Challenge trio", description="Bank the goal in 3 completed rounds.", metric="challenges", target=3, reward=35},
 		{id="arena_medalist", name="Arena medalist", description="Earn Bronze (300 skill) in each arena.", metric="bronzeArenas", target=3, reward=50},
 		{id="meadow_album", name="Meet the meadow", metric="species", target=4, reward=30},

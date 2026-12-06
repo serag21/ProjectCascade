@@ -16,10 +16,29 @@ local Trial = require(Shared:WaitForChild("Trial"))
 local Ui = require(script.Parent.Ui)
 -- Checkpoint 1 slice scope (outside the pure block): hidden tabs.
 local Slice = require(Shared:WaitForChild("Design"):WaitForChild("Slice"))
+local DesignTuning = require(Shared:WaitForChild("Design"):WaitForChild("Tuning"))
 local SLICE_HIDDEN = {Upgrades = not Slice.on("upgrades"), Play = not Slice.on("heat_and_perks")}
 local palette, make, round, label, button = Ui.palette, Ui.make, Ui.round, Ui.label, Ui.button
 
 local Menu = {}
+
+-- Pure (B2-13): milestones a slice player can actually reach. Other arenas and
+-- their species are locked, so "each arena" and 8/12-species goals stay hidden.
+function Menu.questVisible(quest)
+	if quest.metric == "bronzeArenas" and not Slice.on("arena_travel") then return false end
+	if quest.metric == "species" and not Slice.on("arena_travel") and quest.target > #Slice.species then return false end
+	return true
+end
+
+-- Pure (B2-11): what an upgrade does at a level, e.g. "Dash recharge 2.4 s". The
+-- server applies the same formula (Main loopStats).
+function Menu.upgradeEffect(key, level)
+	local U = Config.Upgrades[key]
+	if key == "boots" then return string.format("Dash recharge %.1f s", DesignTuning.dash.rechargeSeconds - level * U.rechargePerLevel) end
+	if key == "magnet" then return string.format("Snap reach %.1f studs", DesignTuning.ribbon.snapRadius + level * U.snapPerLevel) end
+	if key == "basket" then return string.format("Parade carries %d", DesignTuning.parade.capacity + level * U.carryPerLevel) end
+	return ""
+end
 
 -- BEGIN PURE MENU (tests/test_spark_menu.py runs this block in the Luau CLI; it must
 -- only use Config/Profile/Loadout/Progression/Cosmetics/Trial/Menu and Luau builtins.)
@@ -817,6 +836,7 @@ function Menu.new(ctx)
 		end
 		header("MILESTONES")
 		for _, quest in ipairs(Config.Quests) do
+			if not Menu.questVisible(quest) then continue end
 			local progress = Profile.questProgress(p, quest)
 			local claimed = p.quests[quest.id]
 			local r = row(if quest.description then 136 else 104, "Quest_"..quest.id)
@@ -905,12 +925,14 @@ function Menu.new(ctx)
 	renderers.Upgrades = function(_, p)
 		for _, key in ipairs({"boots","magnet","basket"}) do
 			local upgrade = Config.Upgrades[key]; local level = p.upgrades[key]; local price = upgrade.costs[level+1]
-			local r = row(130, "Upgrade_"..key); rowText(r, upgrade.name.." • Level "..level, 18, 6); rowText(r, upgrade.description, 14, 37)
+			local r = row(130, "Upgrade_"..key); rowText(r, upgrade.name.." • Level "..level, 18, 6)
+			local effect = Menu.upgradeEffect(key, level)..(if price then "  →  "..Menu.upgradeEffect(key, level + 1) else "  (max)")
+			rowText(r, upgrade.description.."  "..effect, 14, 37)
 			local b = button(r, if price then "UPGRADE • "..price.." GLOW" else "FULLY UPGRADED", UDim2.fromOffset(14,80), UDim2.new(1,-28,0,38),
 				palette.gold, function() if price then ctx.fire("Upgrade", key) end end)
 			b.ZIndex = 9; b.Name = "UpgradeButton"
 		end
-		local tip = row(60, "UpgradeTip"); rowText(tip, "Upgrades are permanent. Perks (Play tab) are swappable side-grades.", 13, 8)
+		local tip = row(60, "UpgradeTip"); rowText(tip, "Upgrades are permanent. Earn GLOW by banking Sparks; a round's results show when you can afford the next one.", 13, 8)
 	end
 
 	-- Style ------------------------------------------------------------------------

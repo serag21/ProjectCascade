@@ -23,6 +23,7 @@ local DesignEvents = require(Shared.Design.Events)
 local Cosmetics = require(Shared.Cosmetics)
 local Trial = require(Shared.Trial)
 local Remix = require(Shared.Remix)
+local RoundRecap = require(Shared.RoundRecap)
 local Design = Shared:WaitForChild("Design")
 local DesignTuning = require(Design.Tuning)
 local Slice = require(Design.Slice)
@@ -248,15 +249,26 @@ local currentRemix=Remix.current(os.time())
 local remixCycle=-1
 -- Checkpoint 1 slice (Design.Slice): upgrades, perks, Heat and the weekly remix are
 -- off, so the feel under test is identical for everyone: fixed tuning values.
-local SLICE_FIXED=not Slice.on("upgrades")
+-- Build 2 (B2-11): upgrades are back on, re-keyed to the loop (dash recharge, snap
+-- reach, parade carry) on top of Design.Tuning; perks, Heat and the remix stay off.
+local SLICE_FIXED=not Slice.on("heat_and_perks")
+local UPGRADES_ON=Slice.on("upgrades")
+local function upgradeLevel(s,id)
+	if not UPGRADES_ON then return 0 end
+	local v=tonumber(s.profile and s.profile.upgrades and s.profile.upgrades[id]) or 0
+	return math.clamp(math.floor(v),0,#Config.Upgrades[id].costs)
+end
+local function loopStats(s,st)
+	local U=Config.Upgrades
+	st.capacity=DesignTuning.parade.capacity+upgradeLevel(s,"basket")*U.basket.carryPerLevel
+	st.dashRecharge=DesignTuning.dash.rechargeSeconds-upgradeLevel(s,"boots")*U.boots.rechargePerLevel
+	st.snapRadius=DesignTuning.ribbon.snapRadius+upgradeLevel(s,"magnet")*U.magnet.snapPerLevel
+	st.medals=DesignTuning.scoring.medalsProvisional
+	return st
+end
 local function statsFor(s)
-	if SLICE_FIXED then
-		local st=Loadout.stats({},{},0)
-		st.capacity=DesignTuning.parade.capacity
-		st.medals=DesignTuning.scoring.medalsProvisional
-		return st
-	end
-	return Remix.apply(Loadout.stats(s.profile.upgrades,s.profile.loadout,s.profile.heat),currentRemix)
+	if SLICE_FIXED then return loopStats(s,Loadout.stats({},{},0)) end
+	return loopStats(s,Remix.apply(Loadout.stats(s.profile.upgrades,s.profile.loadout,s.profile.heat),currentRemix))
 end
 local function stats(s)
 	if not s.stats then s.stats=statsFor(s) end
@@ -546,10 +558,11 @@ local function send(player,s)
 			elseif trialMode then starfallDescriptor(s.trial and s.trial.starfall,now,TRIAL_ARENA)
 			else starfallDescriptor(starfalls[s.biome],now,s.biome),
 		stats=if changed(s,"stats",statsPrint,now) then {captureRadius=st.captureRadius,capacity=st.capacity,chainSeconds=st.chainSeconds,heat=st.heat,
+			dashRecharge=st.dashRecharge,snapRadius=st.snapRadius,
 			scoreMultiplier=st.scoreMultiplier,perks=st.perks,goldenCompass=st.goldenCompass,maxMultiplier=st.maxMultiplier,
 			staticCap=st.staticCap} else nil,
 		rank=Progression.rankProgress(s.profile.xp),heatUnlocked=Loadout.heatUnlocked(s.profile.records),
-		perkSlots=Loadout.slots(Progression.rank(s.profile.xp)),lastResult=s.lastResult,
+		perkSlots=Loadout.slots(Progression.rank(s.profile.xp)),lastResult=s.lastResult,recap=if s.phase=="Results" then s.recap else nil,
 		finale=scoredRound(s,now) and s.endsAt-now<=Cycle.FinaleSeconds,
 		statics=s.statics and s.staticCount or 0,
 		boards=if boardsChanged then leaderboard.boards else nil,boardsVersion=leaderboard.version,
@@ -672,6 +685,7 @@ local function bank(player,s,automatic)
 		return
 	end
 	local reward,newSpecies=Profile.bank(s.profile,catches)
+	s.roundNewSpecies=(s.roundNewSpecies or 0)+newSpecies
 	if s.profile.totalBanked>=3 then clearStarters(player.UserId) end
 	s.score+=reward
 	if not automatic then s.active=true end
@@ -751,6 +765,17 @@ local function settleRound(player,s,now)
 			xp=0,rankBefore=Progression.rank(s.profile.xp),rankAfter=Progression.rank(s.profile.xp),unlocks={},achievements={},titles={},
 			full=not partial,catches=catches}
 	end
+	-- Build 2 recap (B2-12): XP, rank, PB, new species, glow and one next goal.
+	local recapSpecies={}
+	for _,id in ipairs(Slice.species) do
+		local def=DesignCreatures.byId[id]
+		table.insert(recapSpecies,{id=id,name=def and def.name or id})
+	end
+	local previousBest=if s.lastResult and type(s.lastResult.previousRecord)=="number" then s.lastResult.previousRecord
+		else (s.profile.mastery.bestByBiome[biomeId] or 0)
+	s.recap=RoundRecap.build({upgrades=Config.Upgrades,medals=DesignTuning.scoring.medalsProvisional,species=recapSpecies,
+		profile=s.profile,score=summary.score,best=previousBest},s.lastResult,Progression.rankProgress(s.profile.xp),
+		{personalBest=s.newPersonalBest,newSpecies=s.roundNewSpecies or 0,glow=s.score})
 	Lifecycle.markDirty(s)
 	feedback(player,"Results",if not completed then string.format("Catch %d+ Sparks in a round to earn round credit",Cycle.CompletionCatches)
 		elseif forfeited>0 then string.format("BUZZER! %d style bonus unbanked • Round complete",forfeited)
@@ -767,7 +792,7 @@ beginRound=function(player,s,plan)
 	if not warm and s.profile.rounds>=1 then metric(player,s,"second_round_start") end
 	s.phase=if warm then "Warmup" else "Playing"
 	s.started=now; s.endsAt=arenaEpoch+plan.endsAt; s.fullRound=plan.full==true; s.cycleIndex=plan.cycle
-	s.carry={}; s.score=0; s.buckets={}; s.roundCatches=0; s.active=false
+	s.carry={}; s.score=0; s.buckets={}; s.roundCatches=0; s.active=false; s.roundNewSpecies=0
 	s.roundsAtStart=s.profile.rounds
 	s.loop=s.loop or LoopService.session(); LoopService.reset(loops,s.loop,now)
 	s.lastDashAt=nil; s.bestLoopSize=0; s.lastLoopSize=0; s.bloomIds=nil
@@ -1343,7 +1368,7 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 		s.active=true
 		local root,humanoid=rootOf(player)
 		local now=os.clock()
-		if root and humanoid and humanoid.Health>0 and s.motion and DashBucket.take(s.dash,now) then
+		if root and humanoid and humanoid.Health>0 and s.motion and (function() s.dash.recharge=stats(s).dashRecharge or s.dash.recharge; return DashBucket.take(s.dash,now) end)() then
 			s.motion.dashStarted=now; s.motion.dashUntil=now+DesignTuning.dash.duration+0.12
 			s.lastDashAt=now
 			-- Boop (01 section 3): creatures within boopRadius of the dash line are shoved

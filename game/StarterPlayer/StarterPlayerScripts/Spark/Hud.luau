@@ -76,6 +76,18 @@ end
 ---------------------------------------------------------------- Roblox side
 local function rgb(v) return Color3.fromRGB(v[1], v[2], v[3]) end
 
+-- Pure: fit world points into a box of w x h pixels (pad px), keeping aspect.
+function Hud.fitPoints(poly, extraPoints, w, h, pad)
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	local function grow(p) minX, maxX = math.min(minX, p.x), math.max(maxX, p.x); minZ, maxZ = math.min(minZ, p.z), math.max(maxZ, p.z) end
+	for _, p in ipairs(poly) do grow(p) end
+	for _, p in ipairs(extraPoints or {}) do grow(p) end
+	local span = math.max(maxX - minX, maxZ - minZ, 1)
+	local scale = math.min(w - 2 * pad, h - 2 * pad) / span
+	local cx, cz = (minX + maxX) / 2, (minZ + maxZ) / 2
+	return function(p) return w / 2 + (p.x - cx) * scale, h / 2 + (p.z - cz) * scale end
+end
+
 function Hud.new(ctx)
 	local UserInputService = game:GetService("UserInputService")
 	local TweenService = game:GetService("TweenService")
@@ -300,14 +312,74 @@ function Hud.new(ctx)
 	local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(0, 14); sc.Parent = sheet
 	sheet.Visible = false
 	sheet.Parent = gui
-	local sheetScore = text(sheet, 40, Enum.Font.GothamBlack); sheetScore.Name = "Score"
-	sheetScore.Size = UDim2.new(0.34, 0, 0.6, 0); sheetScore.Position = UDim2.fromScale(0.02, 0.08)
-	local sheetMedal = text(sheet, 20, Enum.Font.GothamBold, GOLD); sheetMedal.Name = "Medal"
-	sheetMedal.Size = UDim2.new(0.34, 0, 0.25, 0); sheetMedal.Position = UDim2.fromScale(0.02, 0.66)
-	local sheetLoop = text(sheet, 18, Enum.Font.GothamBold); sheetLoop.Name = "BestLoop"
-	sheetLoop.Size = UDim2.new(0.3, 0, 0.8, 0); sheetLoop.Position = UDim2.fromScale(0.36, 0.1)
-	local sheetNext = text(sheet, 16, Enum.Font.GothamMedium); sheetNext.Name = "Next"
-	sheetNext.Size = UDim2.new(0.3, 0, 0.8, 0); sheetNext.Position = UDim2.fromScale(0.68, 0.1)
+	-- Build 2 (B2-12): three columns. Left: score, medal, personal best. Middle: best
+	-- loop, XP and rank bar, new species and glow. Right: one next goal + countdown.
+	local function cell(size, font, color, x, y, w, hgt, name)
+		local l = text(sheet, size, font, color); l.Name = name
+		l.Position = UDim2.fromScale(x, y); l.Size = UDim2.fromScale(w, hgt)
+		l.TextWrapped = true
+		return l
+	end
+	local sheetScore = cell(40, Enum.Font.GothamBlack, nil, 0.02, 0.06, 0.32, 0.42, "Score")
+	local sheetMedal = cell(20, Enum.Font.GothamBold, GOLD, 0.02, 0.5, 0.32, 0.2, "Medal")
+	local sheetBest = cell(14, Enum.Font.GothamBold, nil, 0.02, 0.72, 0.32, 0.2, "Best")
+	-- Best Loop card (B2-14): a top-down drawing of the round's biggest ring.
+	local card = Instance.new("Frame")
+	card.Name = "BestLoopCard"; card.BackgroundColor3 = PAPER; card.BackgroundTransparency = 0.9; card.BorderSizePixel = 0
+	card.Position = UDim2.fromScale(0.36, 0.04); card.Size = UDim2.fromScale(0.3, 0.44); card.ClipsDescendants = true; card.Parent = sheet
+	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 10); cc.Parent = card
+	local cardLines, cardDots = {}, {}
+	for i = 1, 56 do
+		local l = Instance.new("Frame"); l.Name = "Edge"; l.AnchorPoint = Vector2.new(0.5, 0.5); l.BorderSizePixel = 0
+		l.BackgroundColor3 = GOLD; l.Visible = false; l.Parent = card; cardLines[i] = l
+	end
+	for i = 1, 24 do
+		local d = Instance.new("Frame"); d.Name = "Spark"; d.AnchorPoint = Vector2.new(0.5, 0.5); d.BorderSizePixel = 0
+		d.Size = UDim2.fromOffset(9, 9); d.Visible = false; d.Parent = card
+		local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(1, 0); dc.Parent = d
+		cardDots[i] = d
+	end
+	local sheetLoop = text(card, 14, Enum.Font.GothamBold); sheetLoop.Name = "BestLoop"
+	sheetLoop.Position = UDim2.fromScale(0, 0.74); sheetLoop.Size = UDim2.fromScale(1, 0.26); sheetLoop.ZIndex = 3
+	local drawnCard = nil
+	local function drawCard(c)
+		if c == drawnCard then return end
+		drawnCard = c
+		for _, l in ipairs(cardLines) do l.Visible = false end
+		for _, d in ipairs(cardDots) do d.Visible = false end
+		if not c or not c.poly or #c.poly < 3 then return end
+		local w, h = card.AbsoluteSize.X, card.AbsoluteSize.Y
+		if w < 10 or h < 10 then w, h = 240, 118 end
+		local map = Hud.fitPoints(c.poly, c.dots, w, h * 0.74, 10)
+		local n = math.min(#c.poly, #cardLines)
+		for i = 1, n do
+			local a, b = c.poly[i], c.poly[i % n + 1]
+			local ax, ay = map(a); local bx, by = map(b)
+			local l = cardLines[i]
+			local len = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+			l.Position = UDim2.fromOffset((ax + bx) / 2, (ay + by) / 2)
+			l.Size = UDim2.fromOffset(len + 2, 3)
+			l.Rotation = math.deg(math.atan2(by - ay, bx - ax))
+			l.Visible = true
+		end
+		for i, dot in ipairs(c.dots or {}) do
+			if i > #cardDots then break end
+			local x, y = map(dot)
+			local d = cardDots[i]
+			d.Position = UDim2.fromOffset(x, y); d.BackgroundColor3 = Color3.fromRGB(dot.rgb[1], dot.rgb[2], dot.rgb[3]); d.Visible = true
+		end
+	end
+	local sheetXp = cell(14, Enum.Font.GothamBold, GOLD, 0.36, 0.5, 0.3, 0.14, "Xp")
+	local rankBar = Instance.new("Frame")
+	rankBar.Name = "RankBar"; rankBar.BackgroundColor3 = PAPER; rankBar.BackgroundTransparency = 0.75; rankBar.BorderSizePixel = 0
+	rankBar.Position = UDim2.fromScale(0.39, 0.65); rankBar.Size = UDim2.fromScale(0.24, 0.04); rankBar.Parent = sheet
+	local rbc = Instance.new("UICorner"); rbc.CornerRadius = UDim.new(1, 0); rbc.Parent = rankBar
+	local rankFill = Instance.new("Frame")
+	rankFill.Name = "Fill"; rankFill.BackgroundColor3 = GOLD; rankFill.BorderSizePixel = 0; rankFill.Size = UDim2.fromScale(0, 1); rankFill.Parent = rankBar
+	local rfc = Instance.new("UICorner"); rfc.CornerRadius = UDim.new(1, 0); rfc.Parent = rankFill
+	local sheetAlbum = cell(14, Enum.Font.GothamBold, nil, 0.36, 0.71, 0.3, 0.26, "Album")
+	local sheetGoal = cell(16, Enum.Font.GothamBlack, GOLD, 0.68, 0.06, 0.3, 0.56, "Goal")
+	local sheetNext = cell(14, Enum.Font.GothamMedium, nil, 0.68, 0.66, 0.3, 0.28, "Next")
 	self.sheet = sheet
 	function self.results(r)
 		local small = self.viewport == "phone_756x354"
@@ -315,12 +387,26 @@ function Hud.new(ctx)
 		local vp = layout.viewports[self.viewport]
 		sheet.Position = UDim2.new(0.5, rect[1] - vp.size[1] / 2, 1, rect[2] - vp.size[2])
 		sheet.Size = UDim2.fromOffset(rect[3], rect[4])
-		if not r then sheet.Visible = false; return end
+		if not r then sheet.Visible = false; drawCard(nil); return end
 		sheet.Visible = true
-		sheetScore.Text = tostring(r.score or 0)
-		sheetMedal.Text = if r.medal and r.medal ~= "Unranked" then string.upper(r.medal) else "KEEP GOING"
-		sheetLoop.Text = string.format("BEST LOOP\n%d Spark%s", r.bestLoop or 0, if (r.bestLoop or 0) == 1 then "" else "s")
-		sheetNext.Text = if r.nextIn then string.format("NEXT ROUND\nin %ds", math.max(0, math.ceil(r.nextIn))) else "NEXT ROUND\nsoon"
+		local recap = r.recap or {}
+		set(sheetScore, "Text", tostring(r.score or 0))
+		set(sheetMedal, "Text", if r.medal and r.medal ~= "Unranked" then string.upper(r.medal) else "KEEP GOING")
+		set(sheetBest, "Text", if recap.personalBest then "NEW PERSONAL BEST!"
+			elseif (recap.previousBest or 0) > 0 then "Best " .. tostring(recap.previousBest) else "")
+		set(sheetBest, "TextColor3", if recap.personalBest then GOLD else PAPER)
+		local techs = if r.card and #r.card.techs > 0 then "  " .. table.concat(r.card.techs, " ") else ""
+		set(sheetLoop, "Text", string.format("BEST LOOP  %d Spark%s%s", r.bestLoop or 0, if (r.bestLoop or 0) == 1 then "" else "s", techs))
+		drawCard(r.card)
+		set(sheetXp, "Text", if recap.rank then string.format("+%d XP  •  RANK %d%s", recap.xp or 0, recap.rank, if recap.rankUp then "  UP!" else "") else "")
+		rankBar.Visible = recap.rank ~= nil
+		set(rankFill, "Size", UDim2.fromScale(math.clamp(recap.rankFraction or 0, 0, 1), 1))
+		local album = if recap.speciesTotal then string.format("Album %d/%d", recap.speciesFound or 0, recap.speciesTotal) else ""
+		if (recap.newSpecies or 0) > 0 then album = "NEW SPARK!  " .. album end
+		if (recap.glow or 0) > 0 then album = album .. string.format("\n+%d glow", recap.glow) end
+		set(sheetAlbum, "Text", album)
+		set(sheetGoal, "Text", if recap.goal then "NEXT\n" .. recap.goal.text else "")
+		set(sheetNext, "Text", if r.nextIn then string.format("NEXT ROUND in %ds", math.max(0, math.ceil(r.nextIn))) else "NEXT ROUND soon")
 	end
 	self.tween = TweenService
 	return self

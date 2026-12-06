@@ -52,3 +52,32 @@ The round model's ordering still holds (validate.py: singles farming < competent
 - **Two wraps:** it needs two wraps (rings around it within 8 s), shared across players. The finisher banks it at 3× value with the Gilded album mark, and every other contributor gets an ASSIST ("contribution = reward", per `events.json`).
 - **Scope:** `slice.json` moves `golden_runaway` from stubbed to in.
 - *Offline:* a production-function test covers wrap 1 (no catch), wrap 2 by another player (caught at 3×), the shared credit, and the 8 s lapse. ScenarioO asserts the 82 s telegraph and that a golden Spark appears.
+
+## Gate C — progression and replayability
+
+**B2-11 Upgrades are back, re-keyed to the loop.** Checkpoint 1 hid the Upgrades tab so everyone tested the same feel. Build 2 turns it on (`slice.json` gains a `progression` list), but every upgrade now improves the loop itself, not the retired proximity catch. The values add to `Design.Tuning`:
+
+| Upgrade | Per level | Level 0 → 3 |
+| --- | --- | --- |
+| Dash Boots | dash recharge −0.3 s | 2.4 → 1.5 s |
+| Herd Halo | snap radius +0.5 studs | 5.5 → 7.0 |
+| Parade Pack | parade carry +3 | 12 → 21 |
+
+- **Server enforcement:** the server's dash bucket uses the per-player recharge, and the new values reach the client in the `stats` payload, which retunes the dash and the ribbon's snap. In Studio, F9 overrides still win.
+- **Herd Halo +0.5, not the contract's +1.0:** B2-04 already raised the base snap from 4.5 to 5.5, and +1.0 per level would reach 8.5, far outside the 3.5–6 design range. +0.5 keeps the top level (7.0) inside the server's perimeter slack (snap + 6). `SparkRoundRecap.spec` asserts that.
+- **Menu:** each row shows its current and next effect, for example "Dash recharge 2.4 s → 2.1 s".
+- **Still off:** perks, Heat and the weekly remix.
+- **Pacing (offline bot):** one bot round banks 8–35 Sparks for 36–156 glow, so the first upgrade (40) lands in round 1–2.
+- *Offline:* ScenarioO plays two rounds, buys Dash Boots, and checks the `dashRecharge` that is sent.
+
+**B2-12 Results recap and one next goal.** The results sheet was a score and a countdown. It now has three columns:
+- **Left:** score, medal, and either NEW PERSONAL BEST or your previous best.
+- **Middle:** the Best Loop card (B2-14), +XP with the rank and a rank bar ("UP!" on rank-up), NEW SPARK!, album x/4, and glow earned.
+- **Right:** one NEXT goal, plus the round countdown.
+
+`RoundRecap.nextGoal` picks the single most actionable goal: an affordable upgrade first, then an undiscovered slice species, then the next medal with the exact gap, then beat your best. The recap is built on the server from its own profile and round summary.
+- *Offline:* `SparkRoundRecap.spec` (35 assertions), ScenarioO (recap XP 142, rank 2, album 2/4, goal "FIND A BUNVOLT").
+
+**B2-13 Goals speak the loop.** Milestone text now names loop techniques: "Close 6 TIGHT loops", "Snap 3 loops shut with a dash (SNAP)", "Keep a 6-link chain". The counters are unchanged, per the `slice.json` profile note. Milestones a slice player can't reach (Bronze in each arena; 8 or 12 species) are hidden while arena travel is off.
+
+**B2-14 Best Loop card.** The results sheet draws the round's largest server-confirmed ring: the client's own closed polygon, fitted top-down into the card (`Hud.fitPoints`, tested), with the caught Sparks as dots in their species colours (gold for a golden one) and the ring's technique tags. This was the `slice.json` stub "no Best Loop card drawing". It makes a great ring something you look at and want to beat.

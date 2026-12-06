@@ -167,11 +167,18 @@ local Slice: any = {
 			"hint: Dash to snap a ring shut (after the first Bunvolt escape)",
 		},
 		parade = {
-			"capacity 12",
+			"capacity 12 (+3 per Parade Pack level)",
 			"overflow",
 			"two run-through bank rings",
 			"bank multiplier",
 			"auto-bank at the buzzer",
+		},
+		progression = {
+			"upgrades",
+			"rank and XP on the results sheet",
+			"personal best",
+			"new species reveal",
+			"next goal line",
 		},
 		round = {
 			"shared 110 s clock and 10 s intermission (existing Cycle)",
@@ -188,7 +195,6 @@ local Slice: any = {
 		legend = "disabled",
 		profile_changes = "profile stays v3; glow and XP still accrue through the existing bank/round paths; quests keyed to old counters keep counting TIGHT as precision and SNAP as dashCatches",
 		static_puff = "hazard disabled",
-		upgrades = "Upgrades tab hidden; boots/magnet/basket levels ignored (fixed tuning values) so the feel under test is the same for everyone",
 		weekly_remix = "forced to none",
 	},
 	players = "built for 1-4 (shared clock, atomic claims) but ACCEPTED solo only",
@@ -197,7 +203,7 @@ local Slice: any = {
 	stubbed = {
 		PINCH = "walls block creatures and are built, but ribbon-to-wall closure is stage 2 (WP-13). No pinch hint in the slice",
 		audio = "see cues below: existing WAVs via built-in fallbacks unless the owner uploads; music = existing music_meadow + finale layer",
-		results = "no Best Loop card drawing, no next-goal line, no CLAIM button",
+		results = "no Best Loop card drawing, no CLAIM button (Build 2 adds XP, rank, personal best, new species and a next-goal line)",
 	},
 	visualCues = {
 		{

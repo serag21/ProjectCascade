@@ -7,7 +7,8 @@
 --   Phase names GRAZE -> GATHER -> STAMPEDE -> GOLDEN FINALE; results sheet data
 --   (score, provisional medal, best loop size, next-round countdown).
 --   T-S0  everything 'off' in slice.json is unreachable (Daily Stampede,
---         perks/Heat, arena travel, Static Puff, sweeps). Build 2: Golden Runaway on.
+--         perks/Heat, arena travel, Static Puff, sweeps). Build 2: Golden Runaway,
+--         upgrades and the results recap are on.
 -- Scripted bots, virtual time: proves rules and timing, not feel.
 local Harness = require("./Harness")
 local check = Harness.check
@@ -17,6 +18,7 @@ local e = h.engine
 local Events = e.requireSource("ReplicatedStorage/Spark/Design/Events.luau")
 local Tuning = e.requireSource("ReplicatedStorage/Spark/Design/Tuning.luau")
 local Arenas = e.requireSource("ReplicatedStorage/Spark/Design/Arenas.luau")
+local Config = e.requireSource("ReplicatedStorage/Spark/Config.luau")
 local p = h:join(7701)
 check(h:awaitPlaying({p}, 130) and h:state(p).fullRound, "a full round starts")
 local function cycleT() return (h:viewClock(1) + 0.1) % 120 end
@@ -27,8 +29,9 @@ h:send(p, "Trial", "start"); e.step(0.3)
 check(h:state(p).mode ~= "trial", "Daily Stampede refused")
 h:send(p, "Biome", 2); e.step(0.3)
 check(h:state(p).biome == 1, "arena travel refused")
+-- Build 2: upgrades are on, but still cost glow (none banked yet).
 h:send(p, "Upgrade", "boots"); e.step(0.3)
-check((h:state(p).profile.upgrades.boots or 0) == (before.profile.upgrades.boots or 0), "upgrades refused")
+check((h:state(p).profile.upgrades.boots or 0) == (before.profile.upgrades.boots or 0), "an unaffordable upgrade is refused")
 h:send(p, "Heat", 1); e.step(0.3)
 check((h:state(p).profile.heat or 0) == 0, "Heat refused")
 
@@ -122,6 +125,35 @@ check(s.lastResult ~= nil and type(s.lastResult.score) == "number", "results sco
 check(s.mastery and type(s.mastery.medal) == "string", "provisional medal")
 check(s.mastery and (s.mastery.bestLoop or 0) >= 8, "best loop size recorded (" .. tostring(s.mastery and s.mastery.bestLoop) .. ")")
 check(type(s.nextRoundIn) == "number" and s.nextRoundIn > 0, "next round countdown")
+-- Build 2 recap (B2-12): XP, rank, album and one next goal from the server.
+check(type(s.recap) == "table", "results recap sent")
+if s.recap then
+	check(type(s.recap.xp) == "number" and s.recap.xp > 0, "recap XP (" .. tostring(s.recap.xp) .. ")")
+	check(type(s.recap.rank) == "number", "recap rank")
+	check(s.recap.speciesTotal == 4 and s.recap.speciesFound >= 1, "recap album count")
+	check(type(s.recap.goal) == "table" and type(s.recap.goal.text) == "string", "recap next goal")
+	print("INFO recap: xp=" .. s.recap.xp .. " rank=" .. s.recap.rank .. " album=" .. s.recap.speciesFound .. "/4 goal=" .. s.recap.goal.text)
+end
+-- B2-11: a bought Dash Boots level shortens the dash recharge the server enforces.
+local coins = s.profile.coins or 0
+if coins < Config.Upgrades.boots.costs[1] then
+	-- One more bot round to earn the first upgrade (pacing: round 2).
+	print("INFO coins after round 1: " .. coins .. " banked=" .. tostring(s.profile.totalBanked) .. " t=" .. e.now)
+	check(h:awaitPlaying({p}, 40), "round 2 starts")
+	h:playRounds({p}, {timeout = 125, bankAt = 6})
+	e.advance(1)
+	coins = h:state(p).profile.coins or 0
+	print("INFO coins after round 2: " .. coins .. " phase=" .. tostring(h:state(p).phase) .. " score=" .. tostring(h:state(p).lastResult and h:state(p).lastResult.score) .. " banked=" .. tostring(h:state(p).profile.totalBanked) .. " t=" .. e.now)
+end
+if coins >= Config.Upgrades.boots.costs[1] then
+	h:send(p, "Upgrade", "boots"); e.step(0.3)
+	local after = h:state(p)
+	check((after.profile.upgrades.boots or 0) == 1, "Dash Boots bought with banked glow")
+	check(after.stats and math.abs(after.stats.dashRecharge - (Tuning.dash.rechargeSeconds - Config.Upgrades.boots.rechargePerLevel)) < 1e-6,
+		"dash recharge sent to the client after the upgrade")
+else
+	check(false, "two bot rounds earn the first upgrade (coins " .. coins .. ")")
+end
 local medals = Tuning.scoring.medalsProvisional
 local expected = if s.mastery.score >= medals.Radiant then "Radiant" elseif s.mastery.score >= medals.Gold then "Gold"
 	elseif s.mastery.score >= medals.Silver then "Silver" elseif s.mastery.score >= medals.Bronze then "Bronze" else "Unranked"

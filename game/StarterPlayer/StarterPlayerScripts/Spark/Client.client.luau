@@ -180,6 +180,11 @@ movement = Movement.new({player = player, tuning = DesignTuning, GroundMap = Gro
 		end
 	end})
 local loopT = Loop.tuning(DesignTuning)
+local upgradeSnap = nil -- Herd Halo snap radius from the server (B2-11)
+-- Best Loop card (B2-14): the round's largest server-confirmed ring, drawn on the
+-- results sheet from the client's own polygon and the caught Sparks' positions.
+local lastClosedPoly = nil
+local bestCard = nil
 local loopFx = LoopFx.new({fxFolder = fxFolder, cinch = DesignModels.cinch_effect, sfx = sfx, reduced = reduced,
 	color = Color3.fromRGB(255, 236, 96), popStagger = DesignTuning.ribbon.popStagger, resultTimeout = DesignTuning.ribbon.resultTimeout,
 	groundY = function(x, z) return GroundMap.height(mapFor(arenaIndex()), x, z) end,
@@ -226,7 +231,7 @@ local ribbon = Ribbon.new({player = player, Loop = Loop, T = loopT, GroundMap = 
 	active = function() return inRound() end,
 	viewClock = function() return if creatureView then creatureView.renderClock() else 0 end,
 	send = function(payload) Action:FireServer("Loop", payload) end,
-	onClose = function(poly) loopFx.close(poly, predict(poly), os.clock()); if coach then coach.loopClosed() end end,
+	onClose = function(poly) lastClosedPoly = poly; loopFx.close(poly, predict(poly), os.clock()); if coach then coach.loopClosed() end end,
 	onSlip = function() end,
 	onPreview = function(near) if near then sfx.play("ribbon_near_close") end end,
 	onPreviewPolygon = showPreview, reduced = reduced})
@@ -327,6 +332,18 @@ State.OnClientEvent:Connect(function(data)
 	latest = data
 	stateAt = os.clock()
 	if previous ~= nil and previous.phase ~= data.phase and data.phase == "Results" then sfx.play("round_time") end
+	if previous ~= nil and previous.phase ~= data.phase and data.phase == "Playing" then bestCard = nil end
+	-- Upgrades (B2-11): the server's per-player loop stats retune the dash and ribbon.
+	-- F9 overrides (Studio) still win over upgrade values.
+	if type(data.stats) == "table" then
+		local st = data.stats
+		if type(st.dashRecharge) == "number" and overrides.recharge == nil then movement.retune({recharge = st.dashRecharge}) end
+		if type(st.snapRadius) == "number" and overrides.snapRadius == nil then
+			upgradeSnap = st.snapRadius
+			loopT = Loop.tuning(DesignTuning, {lifetime = overrides.lifetime, snapRadius = st.snapRadius})
+			ribbon.retune(loopT)
+		end
+	end
 	hud.setScore(data.mastery and data.mastery.score or 0, os.clock())
 	-- Chain tier intensity: ribbon colour follows the multiplier; a tier-up chimes
 	-- (rising pitch) and calls out; x4 is FEVER (rainbow ribbon, finale music layer).
@@ -346,7 +363,7 @@ State.OnClientEvent:Connect(function(data)
 	if data.phase == "Results" then
 		local r = data.lastResult or {}
 		hud.results({score = r.score or (data.mastery and data.mastery.score) or 0, medal = r.medal or (data.mastery and data.mastery.medal),
-			bestLoop = data.mastery and data.mastery.bestLoop or 0, nextIn = data.nextRoundIn})
+			bestLoop = data.mastery and data.mastery.bestLoop or 0, nextIn = data.nextRoundIn, recap = data.recap, card = bestCard})
 	else
 		hud.results(nil)
 	end
@@ -360,7 +377,20 @@ Feedback.OnClientEvent:Connect(function(data)
 	if data.kind == "Loop" then
 		ribbon.result(nil)
 		loopFx.result(extra, now)
-		for _, c in ipairs(extra.caught or {}) do
+		local caughtList = extra.caught or {}
+		if lastClosedPoly and #caughtList > 0 and (bestCard == nil or #caughtList > bestCard.count) then
+			local dots = {}
+			for _, c in ipairs(caughtList) do
+				if type(c) == "table" and c.creatureId then
+					local x, z = creatureView.position(c.creatureId)
+					local def = DesignCreatures.byId[c.species]
+					if x and def then table.insert(dots, {x = x, z = z, rgb = if c.golden then {255, 217, 90} else def.palette.body}) end
+				end
+			end
+			bestCard = {count = #caughtList, poly = lastClosedPoly, dots = dots, techs = extra.techs or {}}
+		end
+		lastClosedPoly = nil
+		for _, c in ipairs(caughtList) do
 			if type(c) == "table" and c.creatureId then creatureView.remove(c.creatureId) end
 		end
 		if coach then coach.loopResult(extra) end
@@ -443,7 +473,7 @@ if RunService:IsStudio() then
 		apply = function(key, value)
 			overrides[key] = value
 			if key == "lifetime" or key == "snapRadius" then
-				loopT = Loop.tuning(DesignTuning, {lifetime = overrides.lifetime, snapRadius = overrides.snapRadius})
+				loopT = Loop.tuning(DesignTuning, {lifetime = overrides.lifetime, snapRadius = overrides.snapRadius or upgradeSnap})
 				ribbon.retune(loopT)
 			elseif key == "dashDistance" then movement.retune({distance = value})
 			elseif key == "walkSpeed" then movement.retune({walk = value})

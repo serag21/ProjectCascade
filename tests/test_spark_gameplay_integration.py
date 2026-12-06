@@ -29,6 +29,7 @@ local Progression=require("./Progression")
 local Cycle=require("./Cycle")
 local Cosmetics=require("./Cosmetics")
 local Remix=require("./Remix")
+local RoundRecap=require("./RoundRecap")
 local Loop=require("./Loop")
 local GroundMap=require("./GroundMap")
 local LoopService=require("./LoopService")
@@ -318,7 +319,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="spark-gameplay-") as directory:
         folder = Path(directory)
         for name in ("Config", "Profile", "Challenge", "Rules", "ArenaRally", "ArenaEvents", "Loadout", "Encounters",
-                     "Progression", "Cycle", "Cosmetics", "Remix", "Trial", "Loop", "GroundMap"):
+                     "Progression", "Cycle", "Cosmetics", "Remix", "Trial", "Loop", "GroundMap", "RoundRecap"):
             shutil.copyfile(ROOT / f"game/ReplicatedStorage/Spark/{name}.luau", folder / f"{name}.luau")
         shutil.copyfile(ROOT / "game/ServerScriptService/Spark/LoopService.luau", folder / "LoopService.luau")
         shutil.copytree(ROOT / "game/ReplicatedStorage/Spark/Design", folder / "Design")
