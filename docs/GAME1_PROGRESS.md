@@ -1,5 +1,23 @@
 # Game #1 — durable production log
 
+## Build 2: response to the owner's Checkpoint 1 playtest (2026-12-06)
+
+Same branch, `claude/meadow-stage1-checkpoint1`. The owner reported an invisible ribbon, hard and unclear catching, poor performance, and too little personality, intensity and progression. Build 2 was organised as four internal verification gates, each committed with the full offline suite green:
+
+| Gate | Commit | Content |
+| --- | --- | --- |
+| A, fundamentals | `a99bdb5` | visible Beam ribbon, catch preview, huddle, guided first catch, tuning, performance pass and instrumentation |
+| B, personality and intensity | `5ab4597` | chain-tier ribbon colours and FEVER, creature voices, idle emotes, Golden Runaway finale |
+| C, progression | `847ef36` | loop-keyed upgrades, results recap with one next goal, Best Loop card, loop-worded goals |
+| D, handoff | — | asset kit, playtest guide, checks, installer |
+
+- Decisions with reasons and verification: [GAME1_BUILD2_DECISIONS.md](GAME1_BUILD2_DECISIONS.md).
+- Owner guide: [GAME1_BUILD2_PLAYTEST.md](GAME1_BUILD2_PLAYTEST.md).
+- Uploads: [GAME1_BUILD2_ASSET_KIT.md](GAME1_BUILD2_ASSET_KIT.md).
+- Evidence: `docs/qa/latest-checks.json`.
+
+**Offline only; nothing has been run in Studio and nothing was published.**
+
 ## Fable route stage 1: Meadow core-feel slice, Checkpoint 1 (2026-11-21)
 
 Branch `claude/meadow-stage1-checkpoint1` from `34780fb`. All eight stage-1 packages are implemented offline and committed: WP-01 `ef8b0dd`, WP-02 `a43812a`, WP-05 `40937b5`, WP-03 + WP-04 `b6dc2a6`, WP-06 `201e12f` (first integrated slice), WP-07 `e4b0db6`, WP-08 `3315f01`. Handoff, test ports and coverage changes: [GAME1_CHECKPOINT1.md](GAME1_CHECKPOINT1.md). Evidence: `docs/qa/latest-checks.json`. **Not run in Studio.** The next step is the owner's Checkpoint 1 playtest; stage 2 waits for it.

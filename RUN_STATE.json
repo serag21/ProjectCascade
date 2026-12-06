@@ -1,8 +1,8 @@
 {
-  "updated_utc": "2026-11-21",
-  "session": "cloud implementation session: Fable route stage 1 (claude/meadow-stage1-checkpoint1)",
+  "updated_utc": "2026-12-06",
+  "session": "cloud implementation session: Build 2 after the owner Checkpoint 1 playtest (claude/meadow-stage1-checkpoint1)",
   "branch": "claude/meadow-stage1-checkpoint1",
-  "push_status": "pushed; see the handoff message for the verified remote tip SHA",
+  "push_status": "pushed; see the Build 2 handoff message for the verified remote tip SHA and build ID",
   "mode": "offline-only; no Studio; scheduling paused by owner; unattended tests disabled",
   "protected": {
     "archive_branch": "archive/cascade-pre-game1-pivot-20261024",
@@ -32,7 +32,11 @@
     "P5_progression_density": "done offline (49401cb)",
     "P6_signatures_starfall_layouts": "done offline (055eda4)",
     "P7_weekly_remix": "done offline (055eda4)",
-    "P8_hardening_launch_prep": "done offline (Phase 8 commit): telemetry, frozen funnel, soak 4x20 with budgets, perf overlay, competitor pass, docs, RC package"
+    "P8_hardening_launch_prep": "done offline (Phase 8 commit): telemetry, frozen funnel, soak 4x20 with budgets, perf overlay, competitor pass, docs, RC package",
+    "B2_gate_A_fundamentals": "done offline (a99bdb5): Beam ribbon, catch preview, huddle, guided first catch, tuning, perf pass",
+    "B2_gate_B_personality": "done offline (5ab4597): chain-tier ribbon + FEVER, creature voices, idle emotes, Golden Runaway",
+    "B2_gate_C_progression": "done offline (847ef36): loop-keyed upgrades, results recap + next goal, Best Loop card, loop goals",
+    "B2_gate_D_handoff": "done offline: asset kit, Build 2 playtest guide, full checks, installer; Studio validation pending (owner playtest)"
   },
   "commands": {
     "all_checks": "python3 tools/run_checks.py",
@@ -69,5 +73,6 @@
     "status": "awaiting owner Checkpoint 1 playtest (design/fable/09 section 3); stage 2 not started",
     "handoff": "docs/GAME1_CHECKPOINT1.md",
     "build_id": "printed by tools/build_studio_install.py and shown first in the Studio-only F8 overlay"
-  }
+  },
+  "next_step": "Owner Build 2 playtest (docs/GAME1_BUILD2_PLAYTEST.md); stage 2 of the Fable route waits for it"
 }
