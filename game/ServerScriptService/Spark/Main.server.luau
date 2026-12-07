@@ -24,6 +24,8 @@ local Cosmetics = require(Shared.Cosmetics)
 local Trial = require(Shared.Trial)
 local Remix = require(Shared.Remix)
 local RoundRecap = require(Shared.RoundRecap)
+local Traits = require(Shared.Traits)
+local Tycoon = require(Shared.Tycoon)
 local Design = Shared:WaitForChild("Design")
 local DesignTuning = require(Design.Tuning)
 local Slice = require(Design.Slice)
@@ -31,6 +33,7 @@ local DesignCreatures = require(Design.Creatures)
 local DesignArenas = require(Design.Arenas)
 local LoopService = require(script.Parent.LoopService)
 local Habitat = require(script.Parent.Habitat)
+local PenService = require(script.Parent.PenService)
 local LOOP_T = Loop.tuning(DesignTuning)
 local loops = LoopService.new(Loop, LOOP_T, {rate = DesignTuning.ribbon.claimRateLimitPerSecond})
 local World = require(script.Parent.World)
@@ -58,6 +61,16 @@ local Action, State, Feedback = remote("Action"), remote("State"), remote("Feedb
 local HerdFeed = Instance.new("UnreliableRemoteEvent")
 HerdFeed.Name = "HerdNet"; HerdFeed.Parent = remotes
 local world = World.build(Config)
+-- Hype release (H1): the Pen Plaza on the Meadow (arena 1).
+local pens=nil
+do
+	local meadow=world.arenas[1]
+	if meadow and meadow.dataDriven and meadow.def and meadow.def.penPlaza then
+		pens=PenService.new({def=meadow.def,origin=meadow.origin,parent=meadow.model,
+			ground=function(x,z) return GroundMap.height(meadow.ground,x,z) end})
+		pens:build()
+	end
+end
 if RunService:IsStudio() then
 	-- WP-05 evidence: compare GroundMap with real raycasts once, after Terrain settles.
 	task.delay(3,function()
@@ -488,6 +501,43 @@ local function beatAt(clock)
 	return beat,c
 end
 local STARTER_HOME={x=-12,z=48} -- private starter trio home (south lawn)
+-- BEGIN TYCOON (hype release H1: pen, income, traits)
+-- Species income catalog: design value and home zone (biome).
+local TYCOON_CATALOG={}
+for _,def in ipairs(DesignCreatures.species) do TYCOON_CATALOG[def.id]={value=def.value,zone=def.biome or 1} end
+local traitRandom=Random.new(4242)
+local function traitNext() return traitRandom:NextNumber() end
+local stormModes={} -- [biome]=nil|"storm"|"mega" (H3)
+local loadPasses=nil -- assigned by the Marketplace block (H2)
+local function incomeContext(_player,s)
+	return {double=s.passes and s.passes.double==true,vip=s.passes and s.passes.vip==true,friends=s.friendCount or 0,mega=stormModes[s.biome]=="mega"}
+end
+-- Friends in the server (+10 % income each, max +30 %). IsFriendsWith yields, so
+-- this runs in its own thread on join/leave and only marks income dirty.
+local function refreshFriends()
+	task.spawn(function()
+		for player,s in pairs(sessions) do
+			local friends=0
+			for other in pairs(sessions) do
+				if other~=player and other.Parent==Players then
+					local ok,isFriend=pcall(function() return player:IsFriendsWith(other.UserId) end)
+					if ok and isFriend then friends+=1 end
+				end
+			end
+			if s.friendCount~=friends then s.friendCount=friends; s.incomeDirty=true end
+		end
+	end)
+end
+-- Base pen rate (no multipliers) and the full rate; cached until the pen changes.
+local function incomeRate(player,s)
+	local t=s.profile.tycoon
+	if s.incomeDirty~=false or not s.incomeBase then
+		s.incomeBase=Tycoon.penRate(t,TYCOON_CATALOG); s.incomeDirty=false
+		s.incomeCtx=incomeContext(player,s)
+	end
+	return s.incomeBase*Tycoon.multiplier(t,s.incomeCtx)
+end
+-- END TYCOON
 local function send(player,s)
 	if not s.profile or player.Parent~=Players then return end
 	local now=os.clock()
@@ -568,6 +618,14 @@ local function send(player,s)
 		boards=if boardsChanged then leaderboard.boards else nil,boardsVersion=leaderboard.version,
 		mastery=if mastery and roundPlaying(s,now) then leanMastery(mastery) else mastery,personalBest=s.newPersonalBest or false,arenaBest=s.newArenaBest or false,ranking=ranking,
 		startersRemaining=s.starterRemaining or 0,
+		tycoon=(function()
+			local t=s.profile.tycoon
+			return {cash=t.cash,rate=incomeRate(player,s),slots=t.slots,count=#t.pen,rebirths=t.rebirths,zone=t.zone,
+				slotCost=Tycoon.slotCost(t.slots),zoneCost=Tycoon.zoneCost(t.zone+1),rebirthCost=Tycoon.rebirthCost(t.rebirths),
+				giftReady=Tycoon.giftReady(t,math.floor(os.time()/86400)),giftAmount=(Tycoon.giftAmount(t,incomeRate(player,s))),
+				friends=s.friendCount or 0,mult=Tycoon.multiplier(t,s.incomeCtx),storm=stormModes[s.biome],
+				passes=s.passes,plot=player:GetAttribute("SparkPlot") or 0,welcome=(function() local w=s.welcomeBack; s.welcomeBack=nil; return w end)()}
+		end)(),
 		hazard=hazard,
 		rally=if trialMode then nil else ArenaRally.snapshot(rallies[s.biome],now,player.UserId),
 		remix=if changed(s,"remix",remixPrint,now) then Remix.describe(currentRemix,os.time()) else nil,
@@ -612,7 +670,11 @@ local function teleport(player,s)
 	local root,humanoid = rootOf(player)
 	if root then
 		local arena=world.arenas[s.biome]
-		root.CFrame=CFrame.lookAt(arena.spawn,arena.spawnLook or arena.origin+Vector3.new(0,3,0))
+		-- New players (nothing banked) start beside their starter trio for the
+		-- fastest first catch; anyone with a pen starts at home in the plaza.
+		local hasPen=s.profile and (s.profile.totalBanked or 0)>0
+		local penSpawn=s.biome==1 and hasPen and pens and pens:spawnFor(player)
+		root.CFrame=penSpawn or CFrame.lookAt(arena.spawn,arena.spawnLook or arena.origin+Vector3.new(0,3,0))
 		root.AssemblyLinearVelocity=Vector3.zero
 		s.motion={position=xyz(root.Position),at=os.clock(),credit=10,blockedUntil=0}
 		-- A server-authorised teleport is a path discontinuity: nothing before it can be claimed.
@@ -661,6 +723,7 @@ local function bank(player,s,automatic)
 	if not automatic and not roundPlaying(s,now) then return end
 	-- Clear ownership before any callback; no yields in reward transaction.
 	local catches=s.carry; s.carry={}
+	local caughtTraits=s.carryTraits or {}; s.carryTraits={}
 	parade(player,s)
 	local values={}
 	for _,entry in ipairs(catches) do
@@ -686,6 +749,11 @@ local function bank(player,s,automatic)
 	end
 	local reward,newSpecies=Profile.bank(s.profile,catches)
 	s.roundNewSpecies=(s.roundNewSpecies or 0)+newSpecies
+	-- Hype release: the parade moves into the pen (auto-keep-best, overflow sold).
+	local penEntries=if #caughtTraits==#catches then caughtTraits else catches
+	local deposit=Tycoon.deposit(s.profile.tycoon,TYCOON_CATALOG,penEntries)
+	s.incomeDirty=true; s.penDirty=true
+	if deposit.soldCash>0 then economy(player,s,"source",deposit.soldCash,"sell") end
 	if s.profile.totalBanked>=3 then clearStarters(player.UserId) end
 	s.score+=reward
 	if not automatic then s.active=true end
@@ -694,7 +762,8 @@ local function bank(player,s,automatic)
 	feedback(player,"Bank",if warm then string.format("+%d glow banked%s • warm-up",reward,if newSpecies>0 then " • NEW SPARK!" else "")
 		else string.format("+%d • x%s bank%s",points,tostring(mult),if newSpecies>0 then " • NEW SPARK!" else ""),nil,ringPosition,
 		{count=#catches,skill=points,points=points,glow=reward,newSpecies=newSpecies,position=ringPosition,ring=ring,multiplier=mult,
-			automatic=automatic==true})
+			automatic=automatic==true,pen={placed=deposit.placed,replaced=deposit.replaced,sold=deposit.sold,soldCash=deposit.soldCash,
+				best=deposit.best,bestRate=deposit.bestRate}})
 	Lifecycle.markDirty(s)
 	if not automatic and #catches>0 then
 		-- Everyone in the arena sees this player's Bank Burst celebration.
@@ -792,7 +861,7 @@ beginRound=function(player,s,plan)
 	if not warm and s.profile.rounds>=1 then metric(player,s,"second_round_start") end
 	s.phase=if warm then "Warmup" else "Playing"
 	s.started=now; s.endsAt=arenaEpoch+plan.endsAt; s.fullRound=plan.full==true; s.cycleIndex=plan.cycle
-	s.carry={}; s.score=0; s.buckets={}; s.roundCatches=0; s.active=false; s.roundNewSpecies=0
+	s.carry={}; s.carryTraits={}; s.score=0; s.buckets={}; s.roundCatches=0; s.active=false; s.roundNewSpecies=0
 	s.roundsAtStart=s.profile.rounds
 	s.loop=s.loop or LoopService.session(); LoopService.reset(loops,s.loop,now)
 	s.lastDashAt=nil; s.bestLoopSize=0; s.lastLoopSize=0; s.bloomIds=nil
@@ -811,7 +880,9 @@ beginRound=function(player,s,plan)
 	s.hazardUntil=0; s.hazardNext=0
 	s.hazardStarted=if not warm and s.profile.totalBanked>=3 then now else nil
 	parade(player,s)
-	teleport(player,s)
+	-- Hype release: rounds flow continuously; only the first round (or a travel)
+	-- places the player at their pen. Later rounds start where they stand.
+	if not s.placed or s.placedBiome~=s.biome then teleport(player,s); s.placed=true; s.placedBiome=s.biome end
 	issueStarters(player,s)
 	local left=math.max(0,math.ceil(s.endsAt-now))
 	feedback(player,"Round",if warm then string.format("WARM-UP • catch freely • stampede starts in %ds",left)
@@ -855,7 +926,7 @@ startTrial=function(player,s)
 	s.trial={day=day,plan=plan,rng=Random.new(plan.seed),serial=0,rejections=0,startedAt=now,
 		goldenSpawned=false,runSpawned=false,runWarned=false,gateWarned=false}
 	s.phase="Playing"; s.started=now; s.endsAt=now+Trial.RunSeconds; s.fullRound=false; s.cycleIndex=nil
-	s.carry={}; s.score=0; s.buckets={}; s.roundCatches=0; s.active=true; s.lastSummary=nil; s.sitOut=false
+	s.carry={}; s.carryTraits={}; s.score=0; s.buckets={}; s.roundCatches=0; s.active=true; s.lastSummary=nil; s.sitOut=false
 	s.stats=Trial.stats(); s.roundHeat=0; s.lastResult=nil; s.newPersonalBest=false; s.newArenaBest=false
 	-- Fixed difficulty for everyone; the round goal rotates by day. Ghost splits vs today's best.
 	s.challenge=Challenge.new(7+day%12,if t.day==day then t.bestRun else nil,s.stats)
@@ -876,7 +947,7 @@ leaveTrial=function(player,s)
 	if s.mode~="trial" then send(player,s); return end
 	clearTrial(player.UserId); clearPersonal(player,s)
 	-- Trial catches never pay glow, so dropping an unbanked trial parade loses nothing saved.
-	s.carry={}; parade(player,s)
+	s.carry={}; s.carryTraits={}; parade(player,s)
 	s.mode=nil; s.trial=nil
 	s.biome=s.trialReturnBiome or 1; s.challengeBiome=s.biome; s.trialReturnBiome=nil
 	s.stats=statsFor(s)
@@ -990,6 +1061,10 @@ local function makeCreature(biome,def,x,z,extras)
 		starter=extras.starterOwner~=nil,starterOwner=extras.starterOwner,expiresAt=extras.expiresAt,
 		behavior=extras.behavior,feedUntil=extras.feedUntil,behaviorAfter=extras.behaviorAfter,
 		route=extras.route,routeSpeed=extras.routeSpeed,lane=extras.lane,lag=extras.lag,event=extras.event}
+	-- Hype release: earned rarity/size/mutation, rolled by the server (starters are plain).
+	c.traits=if extras.starterOwner or extras.plain then Traits.PLAIN else Traits.roll(traitNext,extras.traitMode or stormModes[biome])
+	if extras.traits then c.traits=Traits.clean(extras.traits) end
+	c.rarityFlee=Traits.RARITIES[c.traits.r].flee
 	c.position=arena.origin+Vector3.new(x,GroundMap.height(arena.ground,x,z),z)
 	herd[c.id]=c
 	return c
@@ -1019,7 +1094,7 @@ issueStarters=function(player,s)
 end
 for biome,arena in ipairs(world.arenas) do
 	if arena.dataDriven and biome<=SHARED_ARENAS then
-		local boundary,clampInside=Herd.boundsTools(arena.bounds)
+		local boundary,clampInside=Herd.boundsTools(arena.def.fieldBounds or arena.bounds)
 		local ctx={def=arena.def,blockers=arena.obstacles,boundary=boundary,clampInside=clampInside,
 			habitat=Habitat.new(arena.def,DesignCreatures,DesignTuning.density,biome*7919)}
 		herdCtx[biome]=ctx
@@ -1039,7 +1114,11 @@ local function take(player,s,creature,kept)
 	creature.claimed=true
 	s.roundCatches=(s.roundCatches or 0)+1; s.active=true
 	if creature.starterOwner then s.starterRemaining=math.max(0,(s.starterRemaining or 0)-1) end
-	if kept then table.insert(s.carry,if creature.golden then "*"..creature.def.id else creature.def.id) end
+	if kept then
+		table.insert(s.carry,if creature.golden then "*"..creature.def.id else creature.def.id)
+		s.carryTraits=s.carryTraits or {}
+		table.insert(s.carryTraits,Traits.encode(creature.def.id,creature.traits,creature.golden))
+	end
 	creature.gone=true
 	herd[creature.id]=nil
 	metric(player,s,"first_catch")
@@ -1186,7 +1265,7 @@ end
 local function scatter(player,s,count,at)
 	if #s.carry==0 or count<=0 then return 0 end
 	local removed={}
-	for _=1,math.min(count,#s.carry) do table.insert(removed,table.remove(s.carry)) end
+	for _=1,math.min(count,#s.carry) do table.insert(removed,table.remove(s.carry)); if s.carryTraits then table.remove(s.carryTraits) end end
 	local bases={}
 	for _,entry in ipairs(removed) do table.insert(bases,creatureBase(entry)) end
 	Challenge.scatter(s.challenge,os.clock(),bases)
@@ -1328,6 +1407,28 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 			clearPersonal(player,s); if #s.carry>0 then bank(player,s,true) end
 			s.phase="SitOut"
 		end
+		send(player,s)
+	elseif action=="Tycoon" and type(payload)=="table" and type(payload.op)=="string" then
+		local t=s.profile.tycoon
+		local ok,message=false,"Unknown action"
+		local op=payload.op
+		if op=="slots" then ok,message=Tycoon.buySlots(t)
+		elseif op=="zone" then
+			ok,message=Tycoon.unlockZone(t,t.zone+1)
+		elseif op=="rebirth" then
+			ok,message=Tycoon.rebirth(t)
+			if ok then analytics.progression(player,"Rebirth",t.rebirths,"Rebirth "..t.rebirths) end
+		elseif op=="gift" then
+			local added
+			ok,message,added=Tycoon.claimGift(t,math.floor(os.time()/86400),incomeRate(player,s))
+			if ok then economy(player,s,"source",added,"daily_gift") end
+		elseif op=="code" and type(payload.code)=="string" and #payload.code<=24 then
+			local added
+			ok,message,added=Tycoon.redeem(t,payload.code,Config.Codes or {},incomeRate(player,s),os.time())
+			if ok then economy(player,s,"source",added,"code") end
+		end
+		if ok then Lifecycle.markDirty(s); s.incomeDirty=true; s.penDirty=true end
+		feedback(player,if ok then "Tycoon" else "Hint",message,nil,nil,{op=op,ok=ok})
 		send(player,s)
 	elseif action=="Capture" or action=="Bank" then
 		-- Removed actions (WP-04): there is no catch button and banking is a
@@ -1559,6 +1660,18 @@ local function join(player)
 		return
 	end
 	s.profile=profile; s.ready=true; s.saveStatus=if RunService:IsStudio() then "Studio test save" else "Saved"
+	-- Hype release: a plot in the Pen Plaza, passes, friends and offline income.
+	if pens then pens:assign(player) end
+	s.passes=s.passes or {}
+	if loadPasses then loadPasses(player,s) end
+	refreshFriends()
+	local away,seconds=Tycoon.offline(profile.lastSeen,os.time(),incomeRate(player,s))
+	if away>0 then
+		local added=Tycoon.addCash(profile.tycoon,away)
+		s.welcomeBack={amount=added,seconds=seconds}
+		economy(player,s,"source",added,"offline")
+	end
+	s.penDirty=true
 	metric(player,s,"join")
 	if profile.lastSeen and profile.lastSeen>0 then metric(player,s,"return") end
 	applyStyle(player,s)
@@ -1600,6 +1713,8 @@ Players.PlayerRemoving:Connect(function(player)
 		if c.assistBy==player.UserId then c.assistBy=nil; c.assistAt=nil end
 	end
 	local s=sessions[player]; sessions[player]=nil
+	if pens then pens:release(player) end
+	refreshFriends()
 	if s and s.exploit then
 		-- One aggregated event per counter per session; never per violation.
 		for name,count in pairs(s.exploit) do
@@ -1869,7 +1984,7 @@ function broadcastHerd(herdNow)
 			if c.trialOwner then flags+=HerdNet.Flags.trial end
 			if c.starterOwner then flags+=HerdNet.Flags.private end
 			table.insert(entries,{id=c.id,x=c.x,z=c.z,heading=c.heading or 0,flags=flags,species=c.def.id,
-				state=CODES[c.state] or 0,height=c.height or 0})
+				state=CODES[c.state] or 0,height=c.height or 0,traits=Traits.toByte(c.traits)})
 		end
 		for _,packet in ipairs(HerdNet.pack(s.biome,herdNow,entries)) do HerdFeed:FireClient(player,packet) end
 		if arena then s.herdArena=s.biome end
@@ -1898,6 +2013,21 @@ heartbeatTick=function(dt)
 	for player,s in pairs(sessions) do
 		if not s.ready then continue end
 		if not Lifecycle.leaseValid(persistence:leaseDeadline(player.UserId),os.time()) then haltForLease(player,s,"acknowledged lease expired"); continue end
+		-- Hype release: pen income accrues every tick (server time, never client input).
+		do
+			local t=s.profile.tycoon
+			local rate=incomeRate(player,s)
+			if rate>0 then Tycoon.addCash(t,rate*step); s.cashTick=(s.cashTick or 0)+step end
+			s.profile.lastSeen=os.time()
+			if s.penDirty and pens then
+				s.penDirty=false
+				pens:publish(player,Tycoon.sorted(t,TYCOON_CATALOG),rate,Traits.money)
+				send(player,s)
+			elseif (s.cashTick or 0)>=10 then
+				-- Periodic resync; clients predict cash from rate between states.
+				s.cashTick=0; Lifecycle.markDirty(s); send(player,s)
+			end
+		end
 		-- Observe secured score before this tick's banking; missed historical splits stay absent.
 		if scoredRound(s,now) and (s.fullRound or s.mode=="trial") then Challenge.checkpoint(s.challenge,now-s.started) end
 		-- Settle expired rounds before movement/hazards: no post-deadline captures or penalties.

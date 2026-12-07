@@ -50,6 +50,13 @@ local Config = {
 		magnet={name="Herd Halo", costs={50,180,500}, description="Your ribbon snaps shut from 0.5 studs farther per level.", radiusPerLevel=1.5, snapPerLevel=0.5},
 		basket={name="Parade Pack", costs={40,150,420}, description="Carry 3 more Sparks in your parade per level.", capacityPerLevel=2, carryPerLevel=3},
 	},
+	-- Hype release: redeemable codes (case-insensitive, once per player). Rewards are
+	-- minutes of current income with a floor; add new codes with each update.
+	Codes = {
+		LASSO = {minutes = 3, min = 500},
+		SPARKS = {minutes = 3, min = 500},
+		STAMPEDE = {minutes = 5, min = 1000},
+	},
 	Quests = {
 		{id="first_haul", name="A parade begins", metric="totalBanked", target=3, reward=10},
 		{id="first_round", name="Take a victory lap", metric="rounds", target=1, reward=15},

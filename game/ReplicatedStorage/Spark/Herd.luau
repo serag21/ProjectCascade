@@ -138,6 +138,10 @@ end
 
 -- Flee: away from the nearest player x 1.0 + toward the pod x podPull + avoidance.
 local function flee(c, ctx, dt, player, speed)
+	-- Hype release: Epic+ Sparks flee a little faster (c.rarityFlee from Traits,
+	-- <= +12 %). Kept small on purpose: a +25 % bonus made some rare Sparks
+	-- uncatchable for a whole round in the soak bot (wariness, not a wall).
+	speed *= 1 + math.clamp(c.rarityFlee or 0, 0, 0.12)
 	local ax, az = norm(c.x - player.x, c.z - player.z)
 	local px, pz = podCentroid(c, ctx)
 	local tx, tz = norm(px - c.x, pz - c.z)

@@ -3,6 +3,7 @@ local Challenge = if script then require(script.Parent.Challenge) else require("
 local Loadout = if script then require(script.Parent.Loadout) else require("./Loadout")
 local Progression = if script then require(script.Parent.Progression) else require("./Progression")
 local Cosmetics = if script then require(script.Parent.Cosmetics) else require("./Cosmetics")
+local Tycoon = if script then require(script.Parent.Tycoon) else require("./Tycoon")
 local Profile = {}
 local MAX_COUNT = 1000000
 local MAX_COINS = 2000000000
@@ -24,7 +25,7 @@ local function deriveMutations(profile)
 	end
 end
 
-Profile.Version = 3
+Profile.Version = 4
 Profile.StatKeys = {"herded","assists","pops","zaps","golden","multiCatches","bestMulti","flawless","bestBankCount","rallies"}
 Profile.UiScales = {0.85, 1, 1.15}
 Profile.MaxHints = 64
@@ -69,7 +70,9 @@ function Profile.new()
 		cosmetics={owned={},formation="line",burst="confetti",tag="default",title=""},
 		signatures={},
 		trial={day=0,best=0,runsToday=0,runsDay=0,rewardedDay=0,bestRun=nil},
-		flags={seenHints={},firstSessionDone=false}}
+		flags={seenHints={},firstSessionDone=false},
+		-- Version 4 (hype release): pen, cash, rebirths, zones, gifts, codes, receipts.
+		tycoon=Tycoon.new()}
 end
 local function goalBlock(raw, key, pool)
 	local block = {[key]=0, goals={}, progress={}, claimed={}}
@@ -96,9 +99,10 @@ function Profile.sanitize(raw)
 	if raw == nil then return Profile.new(), "new" end
 	if type(raw) ~= "table" then return nil, "corrupt" end
 	-- Version 1 saves migrate forward; anything newer is refused without overwrite.
-	if raw.version ~= nil and raw.version ~= 1 and raw.version ~= 2 and raw.version ~= 3 then return nil, "future-version" end
+	if raw.version ~= nil and raw.version ~= 1 and raw.version ~= 2 and raw.version ~= 3 and raw.version ~= 4 then return nil, "future-version" end
 	local result = Profile.new()
 	result.coins = integer(raw.coins, MAX_COINS)
+	result.tycoon = Tycoon.sanitize(raw.tycoon)
 	result.totalBanked = integer(raw.totalBanked, MAX_COUNT)
 	result.rounds = integer(raw.rounds, MAX_COUNT)
 	result.lastSeen = integer(raw.lastSeen, 4102444800)

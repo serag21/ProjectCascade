@@ -5,8 +5,9 @@
 -- interpolate; a lost packet only delays the creatures it carried by one tick.
 --
 -- Header (8 bytes):  u8 version | u8 arena (1..255) | u16 count | f32 clock
--- Entry (12 bytes, version 2):  u32 id | i16 round(x*10) | i16 round(z*10) | u8 heading
+-- Entry (13 bytes, version 3):  u32 id | i16 round(x*10) | i16 round(z*10) | u8 heading
 --   | u8 flags | u8 (species index << 4 | state code) | u8 height above ground x4
+--   | u8 traits (Traits.toByte: rarity 3 bits | size 3 bits | mutation 2 bits; hype release)
 -- species index 0..15 = Design.Creatures species order (12), then legends (3),
 -- then static_puff; state codes are Herd.CODES; height in 0.25-stud steps (0..63.75).
 -- x/z are arena-relative studs (0.1 stud steps, clamped to the int16 range, i.e.
@@ -15,11 +16,11 @@
 -- significant digits, so absolute Unix time would lose whole minutes.
 local HerdNet = {}
 local Creatures = if script then require(script.Parent.Design.Creatures) else require("./Design/Creatures")
-HerdNet.Version = 2
+HerdNet.Version = 3
 HerdNet.MaxPacketBytes = 900
 HerdNet.HeaderBytes = 8
-HerdNet.EntryBytes = 12
--- 74 entries -> 896 bytes, the most that fits under MaxPacketBytes.
+HerdNet.EntryBytes = 13
+-- 68 entries -> 892 bytes, the most that fits under MaxPacketBytes.
 HerdNet.EntriesPerPacket = math.floor((HerdNet.MaxPacketBytes - HerdNet.HeaderBytes) / HerdNet.EntryBytes)
 HerdNet.Flags = {fleeing=1, dazed=2, golden=4, runner=8, startled=16, trial=32, private=64}
 -- Species index table (0-based on the wire).
@@ -68,7 +69,8 @@ local function sanitize(entry)
 	if not finite(index) or index % 1 ~= 0 or index < 0 or index > 15 then index = 0 end
 	local state = if finite(entry.state) and entry.state % 1 == 0 then math.clamp(entry.state, 0, 15) else 0
 	local height = if finite(entry.height) then math.clamp(math.floor(entry.height * 4 + 0.5), 0, 255) else 0
-	return id, position(x), position(z), headingByte(heading), flags, index * 16 + state, height
+	local traits = if finite(entry.traits) and entry.traits % 1 == 0 then math.clamp(entry.traits, 0, 255) else 0
+	return id, position(x), position(z), headingByte(heading), flags, index * 16 + state, height, traits
 end
 
 -- arena: integer 1..255. clock: number (non-finite or beyond f32 range -> 0).
@@ -79,14 +81,14 @@ end
 function HerdNet.pack(arena, clock, entries)
 	if not finite(arena) or arena % 1 ~= 0 or arena < 1 or arena > 255 then return {}, "Invalid arena" end
 	local time = if finite(clock) and math.abs(clock) <= F32_MAX then clock else 0
-	local ids, xs, zs, headings, flagList, kinds, heights = {}, {}, {}, {}, {}, {}, {}
+	local ids, xs, zs, headings, flagList, kinds, heights, traitList = {}, {}, {}, {}, {}, {}, {}, {}
 	if type(entries) == "table" then
 		for _, entry in ipairs(entries) do
-			local id, x, z, heading, flags, kind, height = sanitize(entry)
+			local id, x, z, heading, flags, kind, height, traits = sanitize(entry)
 			if id then
 				table.insert(ids, id); table.insert(xs, x); table.insert(zs, z)
 				table.insert(headings, heading); table.insert(flagList, flags)
-				table.insert(kinds, kind); table.insert(heights, height)
+				table.insert(kinds, kind); table.insert(heights, height); table.insert(traitList, traits)
 			end
 		end
 	end
@@ -109,6 +111,7 @@ function HerdNet.pack(arena, clock, entries)
 			buffer.writeu8(buf, offset + 9, flagList[index])
 			buffer.writeu8(buf, offset + 10, kinds[index])
 			buffer.writeu8(buf, offset + 11, heights[index])
+			buffer.writeu8(buf, offset + 12, traitList[index])
 			offset += HerdNet.EntryBytes
 		end
 		table.insert(packets, buf)
@@ -143,6 +146,7 @@ function HerdNet.unpack(buf)
 			species = HerdNet.Species[bit32.rshift(buffer.readu8(buf, offset + 10), 4) + 1],
 			state = bit32.band(buffer.readu8(buf, offset + 10), 15),
 			height = buffer.readu8(buf, offset + 11) / 4,
+			traits = buffer.readu8(buf, offset + 12),
 		}
 		offset += HerdNet.EntryBytes
 	end

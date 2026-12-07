@@ -30,6 +30,8 @@ local Cycle=require("./Cycle")
 local Cosmetics=require("./Cosmetics")
 local Remix=require("./Remix")
 local RoundRecap=require("./RoundRecap")
+local Traits=require("./Traits")
+local Tycoon=require("./Tycoon")
 local Loop=require("./Loop")
 local GroundMap=require("./GroundMap")
 local LoopService=require("./LoopService")
@@ -58,6 +60,8 @@ local world={arenas={{bank=Vector3.new(0,0,58),origin=Vector3.new(0,0,0),ground=
     bankRings={{id="south_gate",x=0,z=58,r=5,position=Vector3.new(0,6,58)}}}}}
 local species={}
 for _,def in ipairs(Config.Creatures) do species[def.id]=def end
+local TYCOON_CATALOG={}
+for _,def in ipairs(DesignCreatures.species) do TYCOON_CATALOG[def.id]={value=def.value,zone=def.biome or 1} end
 local random={NextNumber=function(_,a,b) return (a+b)/2 end}
 local staticModels={}
 local World={static=function(_,owner)
@@ -319,7 +323,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="spark-gameplay-") as directory:
         folder = Path(directory)
         for name in ("Config", "Profile", "Challenge", "Rules", "ArenaRally", "ArenaEvents", "Loadout", "Encounters",
-                     "Progression", "Cycle", "Cosmetics", "Remix", "Trial", "Loop", "GroundMap", "RoundRecap"):
+                     "Progression", "Cycle", "Cosmetics", "Remix", "Trial", "Loop", "GroundMap", "RoundRecap", "Traits", "Tycoon"):
             shutil.copyfile(ROOT / f"game/ReplicatedStorage/Spark/{name}.luau", folder / f"{name}.luau")
         shutil.copyfile(ROOT / "game/ServerScriptService/Spark/LoopService.luau", folder / "LoopService.luau")
         shutil.copytree(ROOT / "game/ReplicatedStorage/Spark/Design", folder / "Design")

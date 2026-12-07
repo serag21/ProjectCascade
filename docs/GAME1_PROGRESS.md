@@ -1,5 +1,13 @@
 # Game #1 — durable production log
 
+## Hype release, H1: pen, idle income and traits (2026-12-07)
+
+Branch `claude/meadow-stage1-checkpoint1`. The owner removed intermediate playtest gates; work runs through H1–H5 to a release candidate ([plan](GAME1_HYPE_PLAN.md), [decisions](GAME1_HYPE_DECISIONS.md)).
+
+- Pen Plaza with 6 plots, auto-keep-best pens, per-second and offline income, rarity/size/mutation traits, cash HUD with PEN, GIFT, CODES, REBIRTH and a SHOP placeholder.
+- `python3 tools/run_checks.py`: 101/101 passed (offline; not Studio).
+- Next: H2 monetization (passes, products, receipts, shop), disabled until the owner creates the products.
+
 ## Build 2: response to the owner's Checkpoint 1 playtest (2026-12-06)
 
 Same branch, `claude/meadow-stage1-checkpoint1`. The owner reported an invisible ribbon, hard and unclear catching, poor performance, and too little personality, intensity and progression. Build 2 was organised as four internal verification gates, each committed with the full offline suite green:

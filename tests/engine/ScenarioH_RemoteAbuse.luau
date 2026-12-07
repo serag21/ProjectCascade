@@ -8,7 +8,7 @@ local e = h.engine
 local p = h:join(8001)
 -- Stand on the far rim, >10 studs from any Spark (herd radius 48), so junk
 -- Capture/Dash/Bank requests cannot legitimately earn anything.
-check(h:walkTo(p, Harness.Vector3.new(0, 3, -62), 8), "Walked to the rim")
+check(h:walkTo(p, Harness.Vector3.new(0, 3, -62), 30), "Walked to the rim")
 e.advance(0.5)
 local before = h:state(p).profile
 local snapshot = {coins = before.coins, banked = before.totalBanked, xp = before.xp, rounds = before.rounds}

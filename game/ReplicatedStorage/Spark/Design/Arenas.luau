@@ -914,8 +914,10 @@ local Arenas: any = {
 		biomeIndex = 1,
 		boundaryArt = "3.5-stud flowering hedge on a low grass berm; counts as a pinch wall. Hedge parts between the camera and the local player fade to 70% transparency (the spawn lawn is close to the south boundary)",
 		bounds = {
-			{-20, 74},
-			{20, 74},
+			{-60, 84},
+			{-60, 132},
+			{60, 132},
+			{60, 84},
 			{52, 66},
 			{76, 44},
 			{86, 10},
@@ -1135,6 +1137,22 @@ local Arenas: any = {
 				z = 64,
 			},
 		},
+		fieldBounds = {
+			{-20, 74},
+			{20, 74},
+			{52, 66},
+			{76, 44},
+			{86, 10},
+			{80, -28},
+			{60, -56},
+			{26, -72},
+			{-14, -76},
+			{-52, -64},
+			{-78, -36},
+			{-86, 0},
+			{-78, 36},
+			{-52, 62},
+		},
 		habitats = {
 			{
 				id = "lawn_s",
@@ -1211,6 +1229,36 @@ local Arenas: any = {
 			path = {236, 222, 170},
 			wall = {226, 214, 196},
 			water = {96, 212, 232},
+		},
+		penPlaza = {
+			plots = {
+				{
+					x = -45,
+					z = 114,
+				},
+				{
+					x = -27,
+					z = 114,
+				},
+				{
+					x = -9,
+					z = 114,
+				},
+				{
+					x = 9,
+					z = 114,
+				},
+				{
+					x = 27,
+					z = 114,
+				},
+				{
+					x = 45,
+					z = 114,
+				},
+			},
+			size = 15,
+			spawnZ = 98,
 		},
 		pods = {
 			{

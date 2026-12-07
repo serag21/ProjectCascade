@@ -46,6 +46,9 @@ local Sfx = require(script.Parent:WaitForChild("Sfx"))
 local Coach = require(script.Parent:WaitForChild("Coach"))
 local AudioCatalog = require(Shared:WaitForChild("AudioCatalog"))
 local Perf = require(Shared:WaitForChild("Perf"))
+local Traits = require(Shared:WaitForChild("Traits"))
+local PenView = require(script.Parent:WaitForChild("PenView"))
+local TycoonUi = require(script.Parent:WaitForChild("TycoonUi"))
 local buildInfoModule = Shared:FindFirstChild("BuildInfo")
 local BuildInfo = if buildInfoModule then require(buildInfoModule) else {id = "dev (not installed from a build)"}
 local remotes = Shared:WaitForChild("Remotes")
@@ -75,6 +78,7 @@ local chainTier, fever = 1, false -- chain multiplier tier; x4 = FEVER (music fi
 local classicCamera = false
 
 local function inRound() return latest ~= nil and (latest.phase == "Playing" or latest.phase == "Warmup") end
+local tycoonUi, penView -- hype release; created after the HUD (see "pens and the money HUD")
 local function reduced() return cachedProfile ~= nil and cachedProfile.settings.reducedMotion == true end
 local function setting(key, default)
 	local v = cachedProfile and cachedProfile.settings and cachedProfile.settings[key]
@@ -242,7 +246,7 @@ creatureView = CreatureView.new({folder = creaturesFolder, camera = function() r
 	reducedMotion = reduced, localUserId = player.UserId, guiParent = playerGui,
 	build = function(entry)
 		return CreatureKit.build(entry.species, {Models = DesignModels, Creatures = DesignCreatures,
-			scale = creatureScale(), golden = HerdNet.has(entry.flags, "golden")})
+			scale = creatureScale(), golden = HerdNet.has(entry.flags, "golden"), traits = Traits.fromByte(entry.traits)})
 	end,
 	release = function(model) model:Destroy() end,
 	groundAt = function(x, z) return GroundMap.height(mapFor(arenaIndex()), x, z) end,
@@ -345,6 +349,7 @@ State.OnClientEvent:Connect(function(data)
 		end
 	end
 	hud.setScore(data.mastery and data.mastery.score or 0, os.clock())
+	if tycoonUi then tycoonUi.state(data) end
 	-- Chain tier intensity: ribbon colour follows the multiplier; a tier-up chimes
 	-- (rising pitch) and calls out; x4 is FEVER (rainbow ribbon, finale music layer).
 	local mult = if inRound() and data.mastery then (data.mastery.multiplier or 1) else 1
@@ -399,6 +404,29 @@ Feedback.OnClientEvent:Connect(function(data)
 	elseif data.kind == "Bank" then
 		if typeof(extra.position) == "Vector3" and not extra.automatic then loopFx.bank(extra.position, extra.count or 1) end
 		hud.toast(data.text, now)
+		local pen = extra.pen
+		if type(pen) == "table" and type(pen.best) == "string" then
+			local item = Traits.decode(pen.best)
+			local def = item and DesignCreatures.byId[item.species]
+			if item and def then
+				local rarity, extraName = Traits.label(item)
+				local message = string.format(
+					"+%d to your pen!  Best: %s%s %s  %s/s",
+					(pen.placed or 0) + (pen.replaced or 0),
+					if extraName ~= "" then extraName .. " " else "",
+					rarity,
+					def.name,
+					Traits.money(pen.bestRate or 0)
+				)
+				local rgb = Traits.RARITIES[item.r].color
+				if tycoonUi then
+					tycoonUi.pop(message, Color3.fromRGB(rgb[1], rgb[2], rgb[3]))
+				end
+			end
+		end
+	elseif data.kind == "Tycoon" then
+		if tycoonUi then tycoonUi.pop(data.text or "", Color3.fromRGB(120, 255, 140)) end
+		sfx.play("chain_up")
 	elseif data.kind == "BankBurst" then
 		-- Another player's bank: a quieter fountain, no sound.
 	elseif data.kind == "Round" then
@@ -484,9 +512,25 @@ if RunService:IsStudio() then
 		end})
 end
 
+-- Hype release: pens and the money HUD ------------------------------------------------
+local pensFolder = workspace:FindFirstChild("SparkPens") or Instance.new("Folder")
+pensFolder.Name = "SparkPens"; pensFolder.Parent = workspace
+penView = PenView.new({plaza = DesignArenas.meadow.penPlaza, origin = Vector3.new(0, 0, 0),
+	ground = function(x, z) return GroundMap.height(mapFor(1), x, z) end, folder = pensFolder, decode = Traits.decode,
+	reducedMotion = reduced, camera = function() return workspace.CurrentCamera end,
+	build = function(item)
+		return CreatureKit.build(item.species, {Models = DesignModels, Creatures = DesignCreatures, scale = creatureScale(),
+			golden = item.golden, traits = item, tag = item.r >= 4})
+	end})
+tycoonUi = TycoonUi.new({gui = gui, money = Traits.money, reducedMotion = reduced,
+	fire = function(action, payload) Action:FireServer(action, payload) end,
+	sfx = function(name) sfx.play(name) end})
+
 -- Frame loop --------------------------------------------------------------------------
 RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()
+	penView.step(dt, now)
+	tycoonUi.step()
 	table.insert(perf.frames, {at = now, dt = dt})
 	while #perf.frames > 0 and now - perf.frames[1].at > 5 do table.remove(perf.frames, 1) end
 	Perf.begin("Creatures")

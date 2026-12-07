@@ -5,6 +5,7 @@
 -- Ellipsoids are a Part with a SpecialMesh of type Sphere sized to the part.
 -- Cosmetic only: every catch is decided from server positions.
 local CreatureKit = {}
+local Traits = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Traits"))
 
 local INK = {27, 36, 64}
 local WHITE = {255, 249, 231}
@@ -46,9 +47,24 @@ function CreatureKit.specs(models, speciesId, scale)
 	return out
 end
 
--- Roblox: build a model. ctx = {Models, Creatures (Design), scale, golden}.
+-- Pure (hype release): colour for a part under a mutation. Gold reuses the golden
+-- palette; Rainbow gives each part its own hue so the whole Spark shimmers.
+function CreatureKit.mutationColor(rgb, mutation, partIndex)
+	if mutation == 2 then return lerpRgb(rgb, GOLD, 0.75) end
+	if mutation == 3 then
+		local c = Color3.fromHSV(((partIndex or 1) * 0.13) % 1, 0.55, 1)
+		return {c.R * 255, c.G * 255, c.B * 255}
+	end
+	return rgb
+end
+
+-- Roblox: build a model. ctx = {Models, Creatures (Design), scale, golden, traits?, tag?}.
+-- traits (hype release) scale the model by size, tint by mutation and add a rarity
+-- tag ("EPIC • $45/s") for Rare and better; tag=false suppresses it (pens).
 function CreatureKit.build(speciesId, ctx)
-	local specs = CreatureKit.specs(ctx.Models, speciesId, ctx.scale)
+	local traits = if ctx.traits then Traits.clean(ctx.traits) else nil
+	local sizeScale = if traits then Traits.SIZES[traits.s].scale else 1
+	local specs = CreatureKit.specs(ctx.Models, speciesId, ctx.scale * sizeScale)
 	local def = ctx.Creatures.byId[speciesId]
 	if not specs or not def then return nil end
 	local model = Instance.new("Model")
@@ -63,11 +79,14 @@ function CreatureKit.build(speciesId, ctx)
 	root.CFrame = CFrame.new()
 	root.Parent = model
 	model.PrimaryPart = root
-	for _, spec in ipairs(specs) do
+	for partIndex, spec in ipairs(specs) do
 		local p = Instance.new("Part")
 		-- CreatureView blinks parts named Pupil and squashes the part named Body.
 		p.Name = if spec.name == "body" then "Body" elseif string.sub(spec.name, 1, 4) == "eye_" then "Pupil" else spec.name
 		local rgb = CreatureKit.colorOf(spec.color, def.palette, ctx.golden)
+		if traits and traits.m > 1 and not ctx.golden and (spec.color == "body" or spec.color == "bodyDark" or spec.color == "accent") then
+			rgb = CreatureKit.mutationColor(rgb, traits.m, partIndex)
+		end
 		p.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 		p.Material = if string.sub(spec.name, 1, 4) == "eye_" then Enum.Material.Glass else Enum.Material.SmoothPlastic
 		p.Anchored = false
@@ -98,6 +117,30 @@ function CreatureKit.build(speciesId, ctx)
 	end
 	model:SetAttribute("Species", speciesId)
 	model:SetAttribute("Silhouette", CreatureKit.FAMILY[speciesId] or "orb")
+	if traits then
+		model:SetAttribute("Rarity", traits.r); model:SetAttribute("Size", traits.s); model:SetAttribute("Mutation", traits.m)
+		local rarity = Traits.RARITIES[traits.r]
+		if traits.r >= 3 and ctx.tag ~= false then
+			local gui = Instance.new("BillboardGui")
+			gui.Name = "RarityTag"; gui.Size = UDim2.fromOffset(150, 40); gui.StudsOffset = Vector3.new(0, 2.6 * ctx.scale * sizeScale + 1, 0)
+			gui.MaxDistance = 90; gui.LightInfluence = 0; gui.AlwaysOnTop = traits.r >= 5
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.Font = Enum.Font.GothamBlack
+			label.TextScaled = true; label.TextColor3 = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])
+			label.TextStrokeTransparency = 0; label.TextStrokeColor3 = if traits.r == 7 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(20, 20, 40)
+			local name, extra = Traits.label({r = traits.r, s = traits.s, m = traits.m, golden = ctx.golden})
+			local rate = Traits.income(def.value, {r = traits.r, s = traits.s, m = traits.m, golden = ctx.golden}, def.biome)
+			label.Text = (if extra ~= "" then extra .. " " else "") .. name .. "\n" .. Traits.money(rate) .. "/s"
+			label.Parent = gui
+			gui.Parent = model.PrimaryPart
+		end
+		if traits.r >= 4 then
+			local light = Instance.new("PointLight")
+			light.Name = "RarityGlow"; light.Range = 6 + traits.r; light.Brightness = 1.2
+			light.Color = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])
+			light.Parent = model.PrimaryPart
+		end
+	end
 	if ctx.golden then
 		model:SetAttribute("Golden", true)
 		-- Golden Runaway: always findable (outline through walls) and sparkling.
