@@ -49,6 +49,8 @@ local Perf = require(Shared:WaitForChild("Perf"))
 local Traits = require(Shared:WaitForChild("Traits"))
 local PenView = require(script.Parent:WaitForChild("PenView"))
 local TycoonUi = require(script.Parent:WaitForChild("TycoonUi"))
+local ShopView = require(script.Parent:WaitForChild("ShopView"))
+local Shop = require(Shared:WaitForChild("Shop"))
 local buildInfoModule = Shared:FindFirstChild("BuildInfo")
 local BuildInfo = if buildInfoModule then require(buildInfoModule) else {id = "dev (not installed from a build)"}
 local remotes = Shared:WaitForChild("Remotes")
@@ -239,6 +241,9 @@ local ribbon = Ribbon.new({player = player, Loop = Loop, T = loopT, GroundMap = 
 	onSlip = function() end,
 	onPreview = function(near) if near then sfx.play("ribbon_near_close") end end,
 	onPreviewPolygon = showPreview, reduced = reduced})
+-- Pass cosmetic (H2): Mega Lasso = gold, VIP = soft rainbow (server attribute).
+ribbon.setStyle(player:GetAttribute("SparkLasso"))
+player:GetAttributeChangedSignal("SparkLasso"):Connect(function() ribbon.setStyle(player:GetAttribute("SparkLasso")) end)
 
 -- Herd: client-built creatures from HerdNet v2 ------------------------------------
 local perf = {herdBytes = 0, frames = {}, herdWindow = {}}
@@ -524,7 +529,9 @@ penView = PenView.new({plaza = DesignArenas.meadow.penPlaza, origin = Vector3.ne
 	end})
 tycoonUi = TycoonUi.new({gui = gui, money = Traits.money, reducedMotion = reduced,
 	fire = function(action, payload) Action:FireServer(action, payload) end,
-	sfx = function(name) sfx.play(name) end})
+	sfx = function(name) sfx.play(name) end,
+	shop = ShopView.builder({Shop = Shop, marketplace = game:GetService("MarketplaceService"), player = player,
+		money = Traits.money})})
 
 -- Frame loop --------------------------------------------------------------------------
 RunService.RenderStepped:Connect(function(dt)

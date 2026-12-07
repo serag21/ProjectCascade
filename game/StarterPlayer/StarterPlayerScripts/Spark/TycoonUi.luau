@@ -92,6 +92,7 @@ function TycoonUi.new(ctx)
 		corner(badge, 8)
 		sideButtons[def[1]] = b
 	end
+	sideButtons.SHOP.Visible = false -- shown by state() once real products exist
 
 	-- Panel.
 	panel = make("Frame", root, {Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
@@ -125,7 +126,8 @@ function TycoonUi.new(ctx)
 	builders["PEN"] = function(body, s)
 		local t = s and s.tycoon or {}
 		local r = row(body, 1, 70)
-		rowText(r, string.format("Pen: %d / %d Sparks\nEarning %s/s", t.count or 0, t.slots or 10, money(t.rate or 0)))
+		rowText(r, string.format("Pen: %d / %d Sparks%s\nEarning %s/s", t.count or 0, (t.slots or 10) + (t.bonusSlots or 0),
+			if (t.bonusSlots or 0) > 0 then " (VIP +" .. t.bonusSlots .. ")" else "", money(t.rate or 0)))
 		if t.slotCost then
 			rowButton(r, "+2 SLOTS " .. money(t.slotCost), GOLD, function() ctx.fire("Tycoon", {op = "slots"}) end)
 		else
@@ -198,6 +200,9 @@ function TycoonUi.new(ctx)
 		latest, stateAt = s, os.clock()
 		local t = s.tycoon
 		sideButtons.GIFT.Badge.Visible = t.giftReady == true
+		-- The SHOP only appears once the owner has created real products.
+		sideButtons.SHOP.Visible = t.shop == true
+		if openName == "SHOP" and t.shop ~= true then closePanel() end
 		sideButtons.REBIRTH.Badge.Visible = (t.cash or 0) >= (t.rebirthCost or math.huge)
 		sideButtons.PEN.Badge.Visible = (t.slotCost and (t.cash or 0) >= t.slotCost) or (t.zoneCost and (t.cash or 0) >= t.zoneCost) or false
 		stormBanner.Visible = t.storm ~= nil

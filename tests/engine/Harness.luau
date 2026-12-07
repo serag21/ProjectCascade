@@ -18,7 +18,17 @@ function Harness.count() return checks end
 function Harness.boot(options)
 	options = options or {}
 	local engine = Fake.new({studio = options.studio ~= false, echo = options.echo})
-	engine.mount(Sources)
+	-- options.patch = {[game-relative path] = replacement source} (e.g. test-only
+	-- MonetizationIds). The committed game sources are never modified.
+	local sources = Sources
+	if options.patch then
+		sources = table.clone(Sources)
+		for path, text in pairs(options.patch) do
+			if sources[path] == nil then error("patch: unknown source " .. path) end
+			sources[path] = text
+		end
+	end
+	engine.mount(sources)
 	engine.startServer()
 	-- World.build (3 arenas + Trial Grounds) and herd seeding yield across frames.
 	engine.advance(options.bootSeconds or 2)

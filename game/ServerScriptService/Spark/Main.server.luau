@@ -26,6 +26,7 @@ local Remix = require(Shared.Remix)
 local RoundRecap = require(Shared.RoundRecap)
 local Traits = require(Shared.Traits)
 local Tycoon = require(Shared.Tycoon)
+local Shop = require(Shared.Shop)
 local Design = Shared:WaitForChild("Design")
 local DesignTuning = require(Design.Tuning)
 local Slice = require(Design.Slice)
@@ -214,6 +215,10 @@ end
 local function economy(player,s,flow,amount,sku)
 	if s.profile then analytics.economy(player,flow,amount,s.profile.coins,sku) end
 end
+-- Hype release: the pen economy's "Cash" currency (IAP for developer products).
+local function cashFlow(player,s,flow,amount,sku,transaction)
+	if s.profile then analytics.economy(player,flow,amount,s.profile.tycoon.cash,sku,"Cash",transaction) end
+end
 -- Earned cosmetics replicate to everyone: a trail behind the root and a title tag.
 local function applyStyle(player,s)
 	local character=player.Character
@@ -241,6 +246,9 @@ local function applyStyle(player,s)
 	local title=Progression.titleText(s.profile)
 	if title=="" then title=Cosmetics.titleText(s.profile) end
 	local tag=Cosmetics.resolve("tag",cos.tag)
+	-- VIP pass (H2): a crown prefix on the name tag, visible to everyone.
+	local vipTag=s.passes and s.passes.vip==true
+	if vipTag then title="👑 VIP "..(if title~="" then title else player.DisplayName) end
 	if head and (title~="" or tag.id~="default") then
 		local function rgb(c,fallback) return if type(c)=="table" then Color3.fromRGB(c[1],c[2],c[3]) else fallback end
 		local gui=Instance.new("BillboardGui"); gui.Name="SparkTitle"; gui.Size=UDim2.fromOffset(170,24)
@@ -273,9 +281,11 @@ local function upgradeLevel(s,id)
 end
 local function loopStats(s,st)
 	local U=Config.Upgrades
-	st.capacity=DesignTuning.parade.capacity+upgradeLevel(s,"basket")*U.basket.carryPerLevel
-	st.dashRecharge=DesignTuning.dash.rechargeSeconds-upgradeLevel(s,"boots")*U.boots.rechargePerLevel
-	st.snapRadius=DesignTuning.ribbon.snapRadius+upgradeLevel(s,"magnet")*U.magnet.snapPerLevel
+	-- Hype release (H2): owned passes add fixed, stated bonuses (Shop.EFFECTS).
+	local pass=Shop.effects(s.passes)
+	st.capacity=DesignTuning.parade.capacity+upgradeLevel(s,"basket")*U.basket.carryPerLevel+pass.capacity
+	st.dashRecharge=math.max(0.6,DesignTuning.dash.rechargeSeconds-upgradeLevel(s,"boots")*U.boots.rechargePerLevel-pass.recharge)
+	st.snapRadius=DesignTuning.ribbon.snapRadius+upgradeLevel(s,"magnet")*U.magnet.snapPerLevel+pass.snap
 	st.medals=DesignTuning.scoring.medalsProvisional
 	return st
 end
@@ -288,7 +298,7 @@ local function stats(s)
 	return s.stats
 end
 local function capacity(s) return stats(s).capacity end
-local function speed(s) return s.walkOverride or DesignTuning.movement.walkSpeed end
+local function speed(s) return s.walkOverride or DesignTuning.movement.walkSpeed+Shop.effects(s.passes).walk end
 local function dashCooldown(s) return stats(s).dashCooldown end
 local function parade(player,s) player:SetAttribute("SparkParade",table.concat(s.carry,",")) end
 local function arenaClock() return os.clock()-arenaEpoch end
@@ -509,6 +519,7 @@ local traitRandom=Random.new(4242)
 local function traitNext() return traitRandom:NextNumber() end
 local stormModes={} -- [biome]=nil|"storm"|"mega" (H3)
 local loadPasses=nil -- assigned by the Marketplace block (H2)
+local SHOP_ENABLED=Shop.anyEnabled() -- false until the owner sets real IDs
 local function incomeContext(_player,s)
 	return {double=s.passes and s.passes.double==true,vip=s.passes and s.passes.vip==true,friends=s.friendCount or 0,mega=stormModes[s.biome]=="mega"}
 end
@@ -536,6 +547,20 @@ local function incomeRate(player,s)
 		s.incomeCtx=incomeContext(player,s)
 	end
 	return s.incomeBase*Tycoon.multiplier(t,s.incomeCtx)
+end
+-- Exact cash each cash product would pay right now (base income x passes, no
+-- storm or friend boost), so the shop shows the real amount before purchase.
+local function shopOffers(player,s)
+	if not SHOP_ENABLED then return nil end
+	local t=s.profile.tycoon
+	incomeRate(player,s)
+	local base=(s.incomeBase or 0)*Tycoon.multiplier(t,{double=s.passes and s.passes.double==true,vip=s.passes and s.passes.vip==true})
+	local offers={}
+	for _,item in ipairs(Shop.PRODUCTS) do
+		if item.minutes and Shop.productId(item.key) then offers[item.key]=Shop.cashFor(item.key,base) end
+	end
+	offers.skip_zone=if Shop.productId("skip_zone") and t.zone<#Tycoon.ZONE_COST then Tycoon.ZONE_NAMES[t.zone+1] else nil
+	return offers
 end
 -- END TYCOON
 local function send(player,s)
@@ -620,11 +645,11 @@ local function send(player,s)
 		startersRemaining=s.starterRemaining or 0,
 		tycoon=(function()
 			local t=s.profile.tycoon
-			return {cash=t.cash,rate=incomeRate(player,s),slots=t.slots,count=#t.pen,rebirths=t.rebirths,zone=t.zone,
+			return {cash=t.cash,rate=incomeRate(player,s),slots=t.slots,bonusSlots=Shop.effects(s.passes).slots,count=#t.pen,shop=SHOP_ENABLED,rebirths=t.rebirths,zone=t.zone,
 				slotCost=Tycoon.slotCost(t.slots),zoneCost=Tycoon.zoneCost(t.zone+1),rebirthCost=Tycoon.rebirthCost(t.rebirths),
 				giftReady=Tycoon.giftReady(t,math.floor(os.time()/86400)),giftAmount=(Tycoon.giftAmount(t,incomeRate(player,s))),
 				friends=s.friendCount or 0,mult=Tycoon.multiplier(t,s.incomeCtx),storm=stormModes[s.biome],
-				passes=s.passes,plot=player:GetAttribute("SparkPlot") or 0,welcome=(function() local w=s.welcomeBack; s.welcomeBack=nil; return w end)()}
+				passes=s.passes,offers=shopOffers(player,s),plot=player:GetAttribute("SparkPlot") or 0,welcome=(function() local w=s.welcomeBack; s.welcomeBack=nil; return w end)()}
 		end)(),
 		hazard=hazard,
 		rally=if trialMode then nil else ArenaRally.snapshot(rallies[s.biome],now,player.UserId),
@@ -751,9 +776,9 @@ local function bank(player,s,automatic)
 	s.roundNewSpecies=(s.roundNewSpecies or 0)+newSpecies
 	-- Hype release: the parade moves into the pen (auto-keep-best, overflow sold).
 	local penEntries=if #caughtTraits==#catches then caughtTraits else catches
-	local deposit=Tycoon.deposit(s.profile.tycoon,TYCOON_CATALOG,penEntries)
+	local deposit=Tycoon.deposit(s.profile.tycoon,TYCOON_CATALOG,penEntries,s.profile.tycoon.slots+Shop.effects(s.passes).slots)
 	s.incomeDirty=true; s.penDirty=true
-	if deposit.soldCash>0 then economy(player,s,"source",deposit.soldCash,"sell") end
+	if deposit.soldCash>0 then cashFlow(player,s,"source",deposit.soldCash,"sell") end
 	if s.profile.totalBanked>=3 then clearStarters(player.UserId) end
 	s.score+=reward
 	if not automatic then s.active=true end
@@ -1412,20 +1437,24 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 		local t=s.profile.tycoon
 		local ok,message=false,"Unknown action"
 		local op=payload.op
+		local before=t.cash
 		if op=="slots" then ok,message=Tycoon.buySlots(t)
+			if ok then cashFlow(player,s,"sink",before-t.cash,"pen_slots") end
 		elseif op=="zone" then
 			ok,message=Tycoon.unlockZone(t,t.zone+1)
+			if ok then cashFlow(player,s,"sink",before-t.cash,"zone_"..t.zone) end
 		elseif op=="rebirth" then
 			ok,message=Tycoon.rebirth(t)
+			if ok then cashFlow(player,s,"sink",before,"rebirth") end
 			if ok then analytics.progression(player,"Rebirth",t.rebirths,"Rebirth "..t.rebirths) end
 		elseif op=="gift" then
 			local added
 			ok,message,added=Tycoon.claimGift(t,math.floor(os.time()/86400),incomeRate(player,s))
-			if ok then economy(player,s,"source",added,"daily_gift") end
+			if ok then cashFlow(player,s,"source",added,"daily_gift") end
 		elseif op=="code" and type(payload.code)=="string" and #payload.code<=24 then
 			local added
 			ok,message,added=Tycoon.redeem(t,payload.code,Config.Codes or {},incomeRate(player,s),os.time())
-			if ok then economy(player,s,"source",added,"code") end
+			if ok then cashFlow(player,s,"source",added,"code") end
 		end
 		if ok then Lifecycle.markDirty(s); s.incomeDirty=true; s.penDirty=true end
 		feedback(player,if ok then "Tycoon" else "Hint",message,nil,nil,{op=op,ok=ok})
@@ -1617,6 +1646,89 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 	end
 end)
 
+-- BEGIN MARKETPLACE (hype release H2). Guaranteed items only (Shop.luau policy).
+-- Items whose ID is still 0 are hidden on the client and refused here.
+local MarketplaceService=game:GetService("MarketplaceService")
+local function applyPasses(player,s)
+	if s.mode~="trial" then s.stats=statsFor(s) end
+	s.incomeDirty=true; s.penDirty=true
+	player:SetAttribute("SparkVip",s.passes.vip==true)
+	player:SetAttribute("SparkLasso",if s.passes.vip then "rainbow" elseif s.passes.mega then "gold" else nil)
+	local _,humanoid=rootOf(player); if humanoid then humanoid.WalkSpeed=speed(s) end
+	applyStyle(player,s)
+end
+local function ownsPass(player,id)
+	local ok,owns=pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId,id) end)
+	return ok and owns==true
+end
+loadPasses=function(player,s)
+	task.spawn(function()
+		for _,item in ipairs(Shop.PASSES) do
+			local id=Shop.passId(item.key)
+			if id and not s.passes[item.key] and ownsPass(player,id) then s.passes[item.key]=true end
+		end
+		if sessions[player]==s then applyPasses(player,s); send(player,s) end
+	end)
+end
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player,passId,purchased)
+	local s=sessions[player]
+	local key=Shop.passKey(passId)
+	if not s or not s.ready or not key or purchased~=true then return end
+	-- Confirm with the platform; the event alone is not proof of ownership.
+	task.spawn(function()
+		if not ownsPass(player,passId) or sessions[player]~=s then return end
+		s.passes[key]=true; applyPasses(player,s)
+		analytics.custom(player,"pass_"..key,1)
+		feedback(player,"Tycoon",Shop.item(key).name.." unlocked! Thank you!")
+		send(player,s)
+	end)
+end)
+local function sessionOf(userId)
+	for player,s in pairs(sessions) do if player.UserId==userId then return player,s end end
+	return nil,nil
+end
+-- Developer products. Idempotent by PurchaseId (kept in the profile), and the
+-- profile is saved BEFORE PurchaseGranted is returned. Any failure returns
+-- NotProcessedYet so the platform retries; a retry finds the recorded id and
+-- only re-saves, so a reward is never applied twice.
+local function processReceipt(info)
+	local NotYet,Granted=Enum.ProductPurchaseDecision.NotProcessedYet,Enum.ProductPurchaseDecision.PurchaseGranted
+	local player,s=sessionOf(type(info)=="table" and info.PlayerId or nil)
+	if not player or not s.ready or not s.profile or s.leaseLost then return NotYet end
+	local t=s.profile.tycoon
+	local decision,key=Shop.decide(info,function(id) return Tycoon.hasReceipt(t,id) end)
+	if decision=="closed" then return Granted end
+	if decision~="grant" and decision~="duplicate" then
+		warn("[Spark] receipt not processed: "..decision); return NotYet
+	end
+	local message,cash
+	if decision=="grant" then
+		incomeRate(player,s)
+		local baseRate=(s.incomeBase or 0)*Tycoon.multiplier(t,{double=s.passes.double==true,vip=s.passes.vip==true})
+		message,cash=Shop.apply(t,key,baseRate,Tycoon.addCash,Tycoon.grantZone)
+		Tycoon.recordReceipt(t,info.PurchaseId)
+		s.incomeDirty=true; s.penDirty=true; Lifecycle.markDirty(s)
+	end
+	local waited=0
+	while s.saving and waited<10 do waited+=task.wait(0.1) end
+	s.saving=true
+	local snapshotRevision=s.revision
+	local ran,ok=pcall(function() return persistence:save(player.UserId,s.profile) end)
+	s.saving=false
+	ok=ran and ok==true
+	Lifecycle.saveResult(s,ok,snapshotRevision,RunService:IsStudio())
+	if not ok then return NotYet end
+	if message then
+		analytics.custom(player,"product_"..key,1)
+		if cash then cashFlow(player,s,"source",cash,"product_"..key,"IAP") end
+		feedback(player,"Tycoon",message..(if cash then "  +"..Traits.money(cash) else ""))
+		if sessions[player]==s then send(player,s) end
+	end
+	return Granted
+end
+if SHOP_ENABLED then MarketplaceService.ProcessReceipt=processReceipt end
+-- END MARKETPLACE
+
 local finalize
 local function join(player)
 	local s={profile=nil,ready=false,clientReady=false,phase="Loading",carry={},biome=1,score=0,
@@ -1669,7 +1781,7 @@ local function join(player)
 	if away>0 then
 		local added=Tycoon.addCash(profile.tycoon,away)
 		s.welcomeBack={amount=added,seconds=seconds}
-		economy(player,s,"source",added,"offline")
+		cashFlow(player,s,"source",added,"offline")
 	end
 	s.penDirty=true
 	metric(player,s,"join")

@@ -3,7 +3,7 @@ local Services=require("../game/ServerScriptService/Spark/Services")
 local n=0
 local function check(ok,message) n+=1; if not ok then error(message,2) end end
 local enum={AnalyticsEconomyFlowType={Sink="Sink",Source="Source"},
-	AnalyticsEconomyTransactionType={Shop={Name="Shop"},Gameplay={Name="Gameplay"}}}
+	AnalyticsEconomyTransactionType={Shop={Name="Shop"},Gameplay={Name="Gameplay"},IAP={Name="IAP"}}}
 local log={}
 local service={}
 function service:LogOnboardingFunnelStepEvent(player,step,name) table.insert(log,{"funnel",step,name}) end
@@ -21,6 +21,8 @@ check(not a.funnel({}, "bogus") and #log==1,"Unknown step ignored")
 check(a.economy({}, "sink",20,17,"upgrade_boots") and log[2][2]=="Sink" and log[2][6]=="Shop" and log[2][4]==20,"Economy sink")
 check(a.economy({}, "source",5.7,40,"bank") and log[3][4]==5 and log[3][6]=="Gameplay","Economy source floors")
 check(not a.economy({}, "source",0,40,"bank") and not a.economy({}, "source",0/0,40,"x"),"Zero/NaN skipped")
+check(a.economy({}, "source",1234.5,9e3,"product_cash_s","Cash","IAP") and log[#log][3]=="Cash" and log[#log][6]=="IAP" and log[#log][4]==1234,"Cash IAP source")
+check(a.economy({}, "sink",5e15,0/0,"rebirth","Cash") and log[#log][4]==2^52 and log[#log][5]==0 and log[#log][6]=="Shop","Cash sink clamps huge/NaN")
 check(a.custom({}, "golden_catch",2) and log[#log][2]=="golden_catch","Custom")
 check(a.custom({}, "trial_run",0/0) and log[#log][3]==1 and not a.custom({}, "",1) and not a.custom({},nil,1),"Custom guards")
 check(a.progression({}, "Rank",5,"Rank 5") and log[#log][1]=="progression" and log[#log][3]==5 and log[#log][4]=="Rank 5","Rank-up progression event")

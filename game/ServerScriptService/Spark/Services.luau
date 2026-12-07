@@ -21,14 +21,19 @@ function Services.analytics(analyticsService, enum, enabled)
 		if not step then return false end
 		return call(function() analyticsService:LogOnboardingFunnelStepEvent(player, step, name) end)
 	end
-	-- flow: "source" | "sink"; amounts are server-authoritative glow values.
-	function self.economy(player, flow, amount, balance, sku)
+	-- flow: "source" | "sink"; amounts are server-authoritative values of
+	-- `currency` ("Glow" by default; "Cash" for the hype-release pen economy).
+	-- transaction: optional AnalyticsEconomyTransactionType name (e.g. "IAP").
+	function self.economy(player, flow, amount, balance, sku, currency, transaction)
 		if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then return false end
+		if type(balance) ~= "number" or balance ~= balance or balance == math.huge then balance = 0 end
+		local kind = if flow == "sink" then enum.AnalyticsEconomyTransactionType.Shop.Name else enum.AnalyticsEconomyTransactionType.Gameplay.Name
+		if transaction == "IAP" then kind = enum.AnalyticsEconomyTransactionType.IAP.Name end
 		return call(function()
 			analyticsService:LogEconomyEvent(player,
 				if flow == "sink" then enum.AnalyticsEconomyFlowType.Sink else enum.AnalyticsEconomyFlowType.Source,
-				"Glow", math.floor(amount), math.floor(balance),
-				if flow == "sink" then enum.AnalyticsEconomyTransactionType.Shop.Name else enum.AnalyticsEconomyTransactionType.Gameplay.Name,
+				if currency == "Cash" then "Cash" else "Glow", math.floor(math.min(amount, 2 ^ 52)), math.floor(math.min(balance, 2 ^ 52)),
+				kind,
 				string.sub(tostring(sku or "unknown"), 1, 40))
 		end)
 	end

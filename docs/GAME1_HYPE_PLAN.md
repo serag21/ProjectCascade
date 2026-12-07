@@ -64,10 +64,10 @@ The round clock stays (110 s rounds). Bloom Burst, Stampede and Golden Runaway k
 | --- | --- | --- | --- |
 | 2× Cash | Game pass | 399 R$ | Pen income ×2, forever |
 | VIP | Game pass | 349 R$ | VIP tag and rainbow lasso, +6 pen slots, ×1.25 income |
-| Mega Lasso | Game pass | 249 R$ | Lasso lifetime +30 %, snap +1 |
+| Mega Lasso | Game pass | 249 R$ | Carry +2 Sparks per trip, snap reach +1, golden lasso (changed in H2: lifetime is a server-wide loop setting, so it was replaced by carry; see H-08) |
 | Swift Boots | Game pass | 199 R$ | Walk +4, dash recharge −0.4 s |
 | Cash pack S/M/L | Developer product | 49 / 149 / 399 R$ | Exactly 10 / 35 / 100 minutes of your current income (shown before buying) |
-| Skip to next zone | Developer product | 99 R$ | Unlocks the next zone's cash cost |
+| Unlock Next Zone | Developer product | 99 R$ | Unlocks the next zone now; if every zone is already open it pays 100 minutes of income instead (H-10) |
 | Private server | Platform | 0–25 R$ | Play with friends |
 
 - **Not included:** luck or rarity boosts, paid eggs or spins, a paid Storm trigger, countdown sales, or a pay-to-win score. Any paid randomness needs owner approval *and* a fresh policy review (AGENTS.md).
@@ -92,7 +92,7 @@ Every phase ends with a green `python3 tools/run_checks.py`, a commit and a push
 
 ## 5. Owner tasks, consolidated (done once, at RC)
 
-1. Create the game passes and developer products (names and prices in §3); paste their IDs into one config table (`build/monetization-ids.json`) and run one command.
+1. Create the game passes and developer products (exact steps: [GAME1_OWNER_TASKS.md](GAME1_OWNER_TASKS.md)); paste their IDs into `build/monetization-ids.json` and run one command.
 2. Upload the audio (asset kit) and the icon and thumbnails.
 3. Set Max Players to 6, the genre and the age questionnaire, and enable private servers.
 4. Play the pre-release test (about 45 min, guide provided).

@@ -22,3 +22,18 @@ Plan and roadmap: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Each entry gives the
 ### Known gaps
 - Trait rolls differ between some headless runs (two seed variants observed); the soak passes on both. Source of the nondeterminism not yet isolated.
 - PenView and TycoonUi have no pure spec; they are exercised by ScenarioG client boot only.
+
+## H2: monetization (disabled until the owner creates products)
+
+**H-07 Ship disabled.** All IDs live in a generated `MonetizationIds.luau` and ship as 0. While every ID is 0 the SHOP button is hidden, `ProcessReceipt` is not bound and the server refuses every pass and product. The owner fills one JSON file and runs `tools/set_monetization_ids.py`, which refuses unknown keys, non-integers and duplicate IDs.
+- *Offline:* `test_set_monetization_ids.py` (5 tests, including "the committed file equals the all-zero render"); `SparkShop.spec` checks every shipped ID is 0.
+
+**H-08 Mega Lasso gives carry instead of ribbon lifetime.** Ribbon lifetime is one server-wide loop setting that validates every claim, so a per-player lifetime would weaken claim validation. Mega Lasso is now +2 carry, +1 snap reach and a golden lasso. All four passes are fixed, stated bonuses (`Shop.EFFECTS`).
+
+**H-09 Receipts are idempotent and saved before acknowledging.** The PurchaseId is recorded in the profile, the profile is saved, and only then is `PurchaseGranted` returned. A failed save returns `NotProcessedYet`; the platform's retry finds the recorded id and only re-saves, so the reward is paid exactly once. Unknown products, absent players and malformed receipts return `NotProcessedYet`. A receipt with a non-`Open` status is acknowledged without a grant.
+- *Offline:* ScenarioQ (31 checks): pass loading, verified pass purchase (the prompt event alone grants nothing), duplicate receipt, unknown product, absent player, failed save then retry paying once, receipts persisted, client shop panel with 3 prices + 1 owned + 4 products.
+- *Not verified:* the real purchase flow, regional prices and the current receipt API (container cannot reach Creator Hub; listed in [GAME1_OWNER_TASKS.md](GAME1_OWNER_TASKS.md)).
+
+**H-10 Never sell nothing.** Cash products show the exact cash they will pay right now (computed on the server). "Unlock Next Zone" pays 100 minutes of income if every zone is already open. The shop says purchases are optional.
+
+**H-11 Cash analytics.** Cash events were logged as "Glow" in H1. `Services.economy` now takes a currency and transaction type: pen income, gifts, codes and sells log "Cash"; slot, zone and rebirth spends log Cash sinks; products log Cash sources with transaction type IAP.

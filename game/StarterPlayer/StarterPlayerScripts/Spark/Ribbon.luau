@@ -86,6 +86,11 @@ function Ribbon.new(ctx)
 	local POOL = 72
 	local function tierColor()
 		if self.tier >= 4 then return Color3.fromHSV((os.clock() * 0.35) % 1, 0.55, 1) end
+		-- Lasso style (pass cosmetic) only replaces the base tier, so chain tiers
+		-- 2-3 and FEVER keep their gameplay meaning. VIP pastel cycles slowly
+		-- and softer than FEVER's rainbow.
+		if self.tier <= 1 and self.style == "gold" then return Color3.fromRGB(255, 212, 70) end
+		if self.tier <= 1 and self.style == "rainbow" then return Color3.fromHSV((os.clock() * 0.08) % 1, 0.32, 1) end
 		local c = Ribbon.TIERS[math.clamp(self.tier, 1, 4)]
 		return Color3.fromRGB(c[1], c[2], c[3])
 	end
@@ -192,6 +197,7 @@ function Ribbon.new(ctx)
 	function self.result(id) return Ribbon.resolveClaim(self.claims, id) end
 	function self.retune(newT) T = newT end
 	function self.setTier(tier) self.tier = tier end
+	function self.setStyle(style) self.style = if style == "gold" or style == "rainbow" then style else nil end
 
 	-- Draw: samples oldest -> newest, then the live head.
 	local function draw(now, headWorld)

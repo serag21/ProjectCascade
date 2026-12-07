@@ -194,6 +194,13 @@ function Tycoon.unlockZone(t, zone)
 	return true, Tycoon.ZONE_NAMES[zone] .. " unlocked!"
 end
 
+-- Paid "Unlock Next Zone" (Shop.skip_zone): opens the next zone without spending.
+function Tycoon.grantZone(t)
+	if t.zone >= #Tycoon.ZONE_COST then return false end
+	t.zone += 1
+	return true
+end
+
 function Tycoon.rebirthCost(rebirths) return Tycoon.REBIRTH_BASE * Tycoon.REBIRTH_GROWTH ^ rebirths end
 -- Rebirth: cash and zones reset; the pen and its Sparks are kept; +50 % income forever.
 function Tycoon.rebirth(t)

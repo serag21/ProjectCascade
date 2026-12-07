@@ -1205,6 +1205,37 @@ function Fake.new(options)
 		GetServerTimeNow = function() return engine.baseTime + engine.now end,
 		Raycast = function() return nil end,
 	}
+	-- MarketplaceService: ownership from engine.ownedPasses[userId][passId];
+	-- engine.purchaseReceipt(info) invokes the game's ProcessReceipt callback
+	-- like the platform (in a server thread; returns the decision name).
+	engine.ownedPasses = {}
+	engine.ownsCalls = 0
+	classMethods.MarketplaceService = {
+		UserOwnsGamePassAsync = function(_, userId, passId)
+			assert(type(userId) == "number" and type(passId) == "number", "UserOwnsGamePassAsync(userId, passId)")
+			engine.ownsCalls += 1
+			if engine.marketplaceDown then error("HTTP 503 (fake)") end
+			return (engine.ownedPasses[userId] or {})[passId] == true
+		end,
+		PromptGamePassPurchase = function() end,
+		PromptProductPurchase = function() end,
+	}
+	function engine.processReceipt(info)
+		local callback = recs[engine.service("MarketplaceService")].props.ProcessReceipt
+		if type(callback) ~= "function" then return "NoHandler" end
+		local done, decision = false, nil
+		local co = coroutine.create(function() decision = callback(info); done = true end)
+		threadContext[co] = serverContext
+		resume(co)
+		local waited = 0
+		while not done and waited < 30 do engine.advance(0.1); waited += 0.1 end
+		if not done then return "Timeout" end
+		return if typeof(decision) == "EnumItem" then decision.Name else tostring(decision)
+	end
+	-- Platform side of a finished pass prompt (the game must still verify ownership).
+	function engine.passPromptFinished(player, passId, purchased)
+		fire(eventSignal(recs[engine.service("MarketplaceService")], "PromptGamePassPurchaseFinished"), player, passId, purchased)
+	end
 	classMethods.BadgeService = {
 		AwardBadge = function(_, userId, badgeId) table.insert(engine.analytics, {method = "AwardBadge", args = table.pack(userId, badgeId)}); return true end,
 		UserHasBadgeAsync = function() return false end,
