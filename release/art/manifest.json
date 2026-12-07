@@ -29,8 +29,8 @@
         1920,
         1080
       ],
-      "bytes": 753020,
-      "sha256": "03cb55c268ac6197ebca73d7c9ebc85b48afd7b228d31d8bdf78349ce0472ea8"
+      "bytes": 787284,
+      "sha256": "7b578802b3ecf8b5c037068c0f9faee4066460be82d3953a72fa1f553fa16d64"
     },
     {
       "name": "thumb_3_storm",
@@ -39,8 +39,8 @@
         1920,
         1080
       ],
-      "bytes": 583808,
-      "sha256": "d18f1c529855b7651639fc5a288b205fc1cee8246c0bfcaf23cd57624389b8c4"
+      "bytes": 622370,
+      "sha256": "3603c36393308c588aa4a768f47fe8e6db7414f8de681f94e1818ad7b951d920"
     },
     {
       "name": "thumb_4_zones",
@@ -51,6 +51,16 @@
       ],
       "bytes": 595845,
       "sha256": "a3487c360eb67339a7d4d758b7dca1ce1e06aeedf0800882460cf0d043793137"
+    },
+    {
+      "name": "thumb_5_legends",
+      "file": "thumb_5_legends.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "bytes": 539110,
+      "sha256": "c322346fc76f3c5309a28c2e2c8a1d0f75ab72d2d88182ee593eb11b2c7828a1"
     },
     {
       "name": "pass_double",

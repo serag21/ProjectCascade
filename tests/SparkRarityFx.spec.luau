@@ -18,7 +18,7 @@ for r, tier in ipairs(Collection.TIERS) do
 				check(k == count and #list == count, "one offset per part " .. r)
 				for _, o in ipairs(list) do
 					for j = 1, 7 do check(finite(o[j]), "finite " .. r .. ":" .. j) end
-					check(math.abs(o[1]) <= 6 and math.abs(o[3]) <= 6 and o[2] >= -2 and o[2] <= 4, "envelope " .. r)
+					check(math.abs(o[1]) <= 7 and math.abs(o[3]) <= 6 and o[2] >= -1.5 and o[2] <= 4, "envelope (feet-rooted; aura may sit below a hovering Spark) " .. r)
 				end
 			end
 		end
@@ -29,7 +29,8 @@ check(RarityFx.partCount(Collection.tier(1)) == 0, "common has no fx parts")
 local leg = Collection.tier(5)
 local list = RarityFx.layout(leg, 1, 2, 2, false, false)
 local haloStart = if leg.aura then 2 else 1
-check(list[haloStart][2] > 1, "halo floats above the body")
+check(list[haloStart][2] > 2, "halo floats above the head (h = 2)")
+check(RarityFx.layout(Collection.tier(6), 0, 2, 2, false, false)[1][2] < 0, "Mythic aura stays on the ground below its hover")
 -- Pose: halo radius grows and the aura swells.
 local calm = RarityFx.layout(leg, 1, 2, 2, false, false)
 local pose = RarityFx.layout(leg, 1, 2, 2, false, true)
@@ -42,7 +43,7 @@ local function spreadRange(reduced)
 	for step = 0, 60 do
 		local l = RarityFx.layout(leg, step * 0.05, 2, 2, reduced, false)
 		local wing = l[haloStart + leg.halo]
-		lo, hi = math.min(lo, wing[6]), math.max(hi, wing[6])
+		lo, hi = math.min(lo, wing[5]), math.max(hi, wing[5])
 	end
 	return hi - lo
 end

@@ -41,6 +41,7 @@ const SHOTS = [
   ['thumb_2_pen', 1920, 1080],
   ['thumb_3_storm', 1920, 1080],
   ['thumb_4_zones', 1920, 1080],
+  ['thumb_5_legends', 1920, 1080],
   ['pass_double', 512, 512],
   ['pass_vip', 512, 512],
   ['pass_mega', 512, 512],
@@ -87,8 +88,12 @@ function pageLib(data) {
     const g = new T.Group();
     model.parts.forEach((p, i) => {
       const isEye = p.name.startsWith('eye');
-      const c = colorOf(p.color, def.palette, o.mutation || 1, i + 1);
-      const m = isEye ? mat(c, { roughness: 0.12 }) : mat(c, { emissive: col(c), emissiveIntensity: o.glow || 0.08 });
+      let c = colorOf(p.color, def.palette, o.mutation || 1, i + 1);
+      // Same as RarityFx: Secret = inky body + neon edges; Epic+ accents glow.
+      const accent = p.color === 'accent', bodyish = p.color === 'body' || p.color === 'bodyDark';
+      if (o.void && accent) c = [120, 255, 246]; else if (o.void && bodyish) c = [34, 22, 58];
+      const neon = accent && (o.void || o.neon);
+      const m = isEye ? mat(c, { roughness: 0.12 }) : mat(c, { emissive: col(c), emissiveIntensity: neon ? 0.9 : (o.glow || 0.08) });
       const geo = p.shape === 'block' ? BOX : p.shape === 'cylinder' ? CYL : SPH;
       const mesh = new T.Mesh(geo, m);
       mesh.scale.set(p.size[0], p.size[1], p.size[2]);
@@ -107,6 +112,55 @@ function pageLib(data) {
     const s = (o.scale || 1) * 1.3; holder.scale.set(s, s, s);
     if (o.squash) g.scale.set(1 + o.squash, 1 - o.squash, 1 + o.squash);
     return holder;
+  }
+
+  // Mirror of Collection.TIERS + RarityFx.layout (feet-rooted). Wraps a creature
+  // holder with its rarity effects; the wrapper is positioned/rotated by callers.
+  const TIERS = {
+    rare: {}, epic: { aura: 1 },
+    legendary: { aura: 1, halo: 8, wings: 1, beacon: 1, color: [255, 190, 40] },
+    mythic: { aura: 1, halo: 10, wings: 2, orbs: 3, hover: 1.2, beacon: 1, color: [255, 70, 120] },
+    secret: { aura: 1, halo: 10, wings: 2, orbs: 5, hover: 0.8, beacon: 1, void: 1, color: [120, 255, 246] },
+  };
+  TIERS.rare.color = [90, 170, 255]; TIERS.epic.color = [190, 110, 255];
+  function rarityFx(holder, tierName, o = {}) {
+    const tier = TIERS[tierName] || {};
+    const wrap = new T.Group();
+    const box = new T.Box3().setFromObject(holder), size = new T.Vector3(); box.getSize(size);
+    const h = size.y, w = Math.min(Math.max(size.x, size.z), h * 1.2), t = o.t || 0.6, pose = o.pose ? 1 : 0;
+    const base = new T.Group(); base.position.y = (tier.hover || 0) * 1.3; wrap.add(base); base.add(holder);
+    const bright = lerp(tier.color || WHITE, [255, 255, 255], 0.35);
+    const glowMat = (c, op) => new T.MeshBasicMaterial({ color: col(c), transparent: op < 1, opacity: op, depthWrite: op >= 1 });
+    if (tier.aura) {
+      const k = 1 + 0.35 * pose, r = w * 0.75 * k;
+      const disc = new T.Mesh(new T.CylinderGeometry(r, r, 0.08, 48), glowMat(tier.color, 0.42)); disc.position.y = 0.05; wrap.add(disc);
+      const rim = new T.Mesh(new T.TorusGeometry(r, 0.09, 8, 48), glowMat(bright, 0.9)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.08; wrap.add(rim);
+    }
+    for (let i = 0; i < (tier.halo || 0); i++) {
+      const a = t * (0.9 + 2.2 * pose) + i / tier.halo * Math.PI * 2, rad = w * (0.42 + 0.15 * pose);
+      const b = new T.Mesh(SPH, glowMat(bright, 1)); const s = Math.min(0.55, Math.max(0.25, w * 0.11)); b.scale.set(s, s, s);
+      b.position.set(Math.cos(a) * rad, h + 0.55 * 1.3 + 0.25 * pose, Math.sin(a) * rad); base.add(b);
+    }
+    if (tier.wings) {
+      const spread = 0.3 + 0.35 * pose, beat = 0.2;
+      for (const side of [-1, 1]) {
+        const wing = new T.Mesh(SPH, glowMat(bright, 0.6));
+        const ws = 1 + 0.35 * (tier.wings - 1);
+        wing.scale.set(w * 0.4 * ws, h * 0.4 * ws, 0.08);
+        wing.position.set(side * w * (0.45 + 0.2 * ws), h * 0.62, -w * 0.12);
+        wing.rotation.set(0, side * beat, side * spread, 'XYZ'); base.add(wing);
+      }
+    }
+    for (let i = 0; i < (tier.orbs || 0); i++) {
+      const a = -t * 1.6 + i / tier.orbs * Math.PI * 2, rad = w * (0.85 + 0.3 * pose);
+      const b = new T.Mesh(SPH, glowMat(bright, 1)); const s = Math.min(0.7, Math.max(0.35, w * 0.16)); b.scale.set(s, s, s);
+      b.position.set(Math.cos(a) * rad, h * 0.5 + Math.sin(t * 2.2 + i * 1.3) * h * 0.18, Math.sin(a) * rad); base.add(b);
+    }
+    if (tier.beacon && o.beacon !== false) {
+      const beam = new T.Mesh(new T.CylinderGeometry(0.25, Math.max(0.9, w * 0.4), 70, 24, 1, true), glowMat(bright, 0.22));
+      beam.position.y = h + 35; base.add(beam);
+    }
+    return wrap;
   }
 
   function renderer(w, h) {
@@ -196,7 +250,7 @@ function pageLib(data) {
   function project(v, camera, w, h) { const p = v.clone().project(camera); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; }
   function label(html, x, y, cls) { const d = document.createElement('div'); d.className = 'lbl ' + (cls || ''); d.innerHTML = html; d.style.left = x + 'px'; d.style.top = y + 'px'; document.getElementById('over').appendChild(d); return d; }
   function text(html, style, cls) { const d = document.createElement('div'); d.className = 'txt ' + (cls || ''); d.innerHTML = html; Object.assign(d.style, style); document.getElementById('over').appendChild(d); return d; }
-  return { T, INK, WHITE, GOLD, col, mat, lerp, creature, renderer, gradient, lights, ground, ribbon, ringPoints, sparkles, avatar, pen, project, label, text, mulberry, byId, data };
+  return { T, INK, WHITE, GOLD, col, mat, lerp, creature, rarityFx, renderer, gradient, lights, ground, ribbon, ringPoints, sparkles, avatar, pen, project, label, text, mulberry, byId, data };
 }
 
 function shots(L, name, W, H) {
@@ -273,8 +327,9 @@ function shots(L, name, W, H) {
       ['sunshell', 8, 3.5, 2], ['starwhirl', 11, -0.2, 1, 'rare', '$55/s'], ['pip', -11.2, 0.6, 1],
     ];
     sparks.forEach(([id, x, z, mut, rar, rate], i) => {
-      const k = L.creature(id, { mutation: mut, glow: mut > 1 ? 0.18 : 0.1, scale: rar === 'mythic' ? 1.15 : 1 }); k.position.set(x, 0, z); k.rotation.y = (i % 3 - 1) * 0.4; scene.add(k);
-      if (rar) { const top = id === 'antlume' ? 7.4 : 5.6; const [sx, sy] = L.project(new T.Vector3(x, top, z), c, W, H); L.label(tag(rar, rate), sx, sy, 'tagwrap'); }
+      const body = L.creature(id, { mutation: mut, glow: mut > 1 ? 0.18 : 0.1, scale: rar === 'mythic' ? 1.15 : 1, neon: rar === 'epic' || rar === 'legendary' || rar === 'mythic' });
+      const k = rar ? L.rarityFx(body, rar, { t: i * 0.7, beacon: false }) : body; k.position.set(x, 0, z); k.rotation.y = (i % 3 - 1) * 0.4; scene.add(k);
+      if (rar) { const top = id === 'antlume' ? 8.4 : rar === 'legendary' ? 6.9 : 5.6; const [sx, sy] = L.project(new T.Vector3(x, top, z), c, W, H); L.label(tag(rar, rate), sx, sy, 'tagwrap'); }
     });
     L.sparkles(scene, 30, { center: [0, 6, 0], spread: [13, 2, 7], colors: [L.GOLD, [120, 255, 170]] });
     L.text('THEY EARN CASH!', { left: '70px', top: '40px', fontSize: '140px', transform: 'rotate(-3deg)' }, 'pop green');
@@ -294,7 +349,7 @@ function shots(L, name, W, H) {
     bolt(-22, -30, 1.1); bolt(20, -34, 1); bolt(-2, -48, 0.8);
     const sparks = [['pip', -12, 2, 3], ['bunvolt', -7, 6, 2], ['starwhirl', 8, 6, 3], ['ribbubble', 13, 1, 2], ['ziptail', -16, -6, 1], ['prickle', 17, -6, 3], ['crownlet', 4, -8, 2], ['flutter', -4, -9, 3]];
     sparks.forEach(([id, x, z, mut], i) => { const k = L.creature(id, { mutation: mut, glow: 0.35 }); k.position.set(x, 0, z); k.rotation.y = (i % 3 - 1) * 0.5; scene.add(k); });
-    const hero = L.creature('antlume', { mutation: 3, glow: 0.4, scale: 1.25 }); hero.position.set(0, 0, 4); scene.add(hero);
+    const hero = L.rarityFx(L.creature('antlume', { mutation: 3, glow: 0.4, scale: 1.25, neon: true }), 'mythic', { t: 0.4, pose: true }); hero.position.set(0, 0, 4); scene.add(hero);
     L.sparkles(scene, 60, { center: [0, 8, -4], spread: [24, 8, 10], colors: [[255, 240, 150], [255, 140, 240], [140, 255, 230]], size: 0.6 });
     L.text('MEGA STORM', { left: '0', right: '0', top: '34px', fontSize: '150px', textAlign: 'center' }, 'pop gold');
     L.text('EVERY SATURDAY', { left: '0', right: '0', top: '196px', fontSize: '64px', textAlign: 'center' }, 'sub');
@@ -321,6 +376,25 @@ function shots(L, name, W, H) {
     });
     L.text('UNLOCK NEW ZONES', { left: '0', right: '0', top: '40px', fontSize: '128px', textAlign: 'center' }, 'pop');
     return;
+  }
+
+  if (name === 'thumb_5_legends') {
+    // The rarity ladder as the game draws it (RarityFx): Epic -> Legendary -> Mythic -> Secret.
+    scene.background = L.gradient([[0, '#141a3e'], [0.55, '#3a2a7a'], [1, '#7b4fc0']]);
+    L.lights(scene, { sky: [210, 190, 255], ground: [110, 90, 190], hemi: 1.5, sun: 1.8 });
+    L.ground(scene, A, { count: 500, seed: 31, speckle: [[255, 120, 230], [120, 255, 220], [255, 240, 150]] });
+    const c = cam(38, [0, 7, 26], [0, 5, 0]);
+    const ladder = [['bunvolt', -12.5, 'epic', 1, 1.25], ['crownlet', -4.2, 'legendary', 2, 1.35], ['starwhirl', 4.4, 'mythic', 3, 1.4], ['pip', 12.8, 'secret', 1, 1.5]];
+    ladder.forEach(([id, x, rar, mut, sc], i) => {
+      const body = L.creature(id, { mutation: rar === 'secret' ? 1 : mut, glow: 0.2, scale: sc, neon: true, void: rar === 'secret' });
+      const k = L.rarityFx(body, rar, { t: 0.5 + i, pose: rar === 'legendary' }); k.position.set(x, 0, i % 2 ? -1.5 : 0.5); k.rotation.y = (1.5 - i) * 0.25; scene.add(k);
+      const [sx, sy] = L.project(new T.Vector3(x, -0.6, i % 2 ? -1.5 : 0.5), c, W, H);
+      L.label(tag(rar), sx, sy + 40, 'tagwrap');
+    });
+    L.sparkles(scene, 40, { center: [0, 9, -6], spread: [24, 7, 6], colors: [[255, 240, 150], [255, 140, 240], [140, 255, 230]], size: 0.55 });
+    L.text('HOW RARE CAN YOU FIND?', { left: '0', right: '0', top: '36px', fontSize: '118px', textAlign: 'center' }, 'pop gold');
+    L.text('LEGENDS SHOW OFF • MYTHICS FLY', { left: '0', right: '0', top: '176px', fontSize: '56px', textAlign: 'center' }, 'sub');
+    r.render(scene, c); return;
   }
 
   // ---- pass and product icons (circle-safe: content inside the central 80%) ----

@@ -79,6 +79,7 @@ THUMBNAILS = [
     ("thumb_2_pen.png", "A fenced pen full of Sparks with rarity tags and a big cash counter."),
     ("thumb_3_storm.png", "A purple Mega Storm sky with lightning and a Mythic rainbow Spark."),
     ("thumb_4_zones.png", "Three zones side by side: Pop Meadow, Fizz Canyon and Aurora Arcade."),
+    ("thumb_5_legends.png", "Four glowing Sparks from Epic to Secret, with light halos, wings and orbiting motes."),
 ]
 STORE_NAME = "Lasso a Spark ⚡"
 STORE_DESCRIPTION = (ROOT / "release" / "store_description.txt")

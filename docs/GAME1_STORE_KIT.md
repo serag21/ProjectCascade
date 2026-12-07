@@ -16,7 +16,9 @@ Everything the store page needs, written to match what the build actually does. 
 > Run circles around glowing Sparks to lasso them, then bank them at the gate!
 >
 > ⚡ Every Spark you bank joins YOUR pen and earns cash every second, even while you're away (up to 2 hours).
-> 🌈 Find Rare, Epic, Legendary, Mythic and Secret Sparks. Big, Huge and Colossal ones. Gold and Rainbow ones!
+> 🌈 Find Rare, Epic, Legendary, Mythic and Secret Sparks. Legendaries glow, grow wings and show off; Mythics fly!
+> 🐾 Make your best Spark a BUDDY: it follows you and gives you a power (faster dash, Rare Radar and more).
+> 📖 Fill the Sparkdex: every species at every rarity, with permanent rewards.
 > 🌩️ SPARK STORM every 15 minutes: rare Sparks everywhere for 60 seconds.
 > 🌈 MEGA STORM every Saturday (18:00 UTC; the in-game timer counts down): x3 cash and a Mythic Spark in every zone!
 > 🏜️ Unlock Fizz Canyon and Aurora Arcade for richer Sparks.
@@ -39,8 +41,9 @@ Everything the store page needs, written to match what the build actually does. 
 2. **The pen:** your pen full of glowing Sparks with rarity tags, cash counter big. Caption: "THEY EARN CASH!"
 3. **The storm:** dark-violet sky, a Mythic reveal card centre-screen. Caption: "MEGA STORM SATURDAYS"
 4. **Zones:** split view, Meadow, Canyon, Aurora. Caption: "UNLOCK NEW ZONES"
+5. **Legends:** Epic → Legendary → Mythic → Secret side by side with their halos, wings and motes. Caption: "HOW RARE CAN YOU FIND?"
 
-Capture in-game with the Studio test kit (F6 cash, F7 storms) and the F8 overlay off. Never show anything the game does not do.
+Capture in-game with the Studio test kit (F6 cash, F7 storms, F4 Legendary/Mythic/Secret) and the F8 overlay off. Never show anything the game does not do.
 
 ## 5. Trailer beats (≤ 30 s)
 

@@ -42,7 +42,7 @@ Uploads the original WAVs in priority order (Meadow music first). Roblox allows 
 python tools/roblox_cloud.py store --apply
 ```
 
-Uploads the description and, if Open Cloud allows it for your source language, the icon and 4 thumbnails with alt text. The place name stays "Project Cascade [DEV]" unless you approve the rename (`--set-name` → "Lasso a Spark ⚡").
+Uploads the description and, if Open Cloud allows it for your source language, the icon and 5 thumbnails with alt text. The place name stays "Project Cascade [DEV]" unless you approve the rename (`--set-name` → "Lasso a Spark ⚡").
 
 ### Passes (text and prices come from `Shop.luau` and `tools/roblox_cloud.py`)
 
@@ -72,7 +72,7 @@ Follow [GAME1_PRERELEASE_TEST.md](GAME1_PRERELEASE_TEST.md) (Studio-only test ki
 
 - **Go-live of purchases.** After you approve, the agent runs `python tools/roblox_cloud.py go-live --owner-approved --apply`: puts the 8 items on sale and writes their IDs into the game. Then test one purchase of each kind in a published private test place: the cash arrives once, a rejoin does not grant it again, a pass applies without rejoining.
 - **Name.** Approve "Lasso a Spark ⚡" (or another) for the store page.
-- **Icon and thumbnails**, if Open Cloud refused them: upload `release/art/icon.png` and `release/art/thumb_1..4.png` on Creator Hub → Places/Experience → Basic Info, with the alt text listed in `tools/roblox_cloud.py` (THUMBNAILS). These are illustrations built from the game's own models; swap in real Studio captures when available.
+- **Icon and thumbnails**, if Open Cloud refused them: upload `release/art/icon.png` and `release/art/thumb_1..5.png` on Creator Hub → Places/Experience → Basic Info, with the alt text listed in `tools/roblox_cloud.py` (THUMBNAILS). These are illustrations built from the game's own models; swap in real Studio captures when available.
 - **Experience settings:** Max Players 6, genre, the maturity questionnaire, private servers.
 - **Public release.** The agent never publishes or changes visibility.
 

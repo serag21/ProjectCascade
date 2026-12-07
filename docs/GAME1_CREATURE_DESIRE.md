@@ -58,6 +58,10 @@ You start with 1 Buddy slot; Sparkdex milestones add two more. Buddies are never
 
 Every species at every rarity (84 cells). Milestones give permanent, stated rewards: +2% to +50% cash, Buddy slots and titles. Opened from PEN → OPEN DEX, together with Buddy picking. A first-ever species/rarity shows **NEW!** on the reveal card, and every reveal names the Buddy power the Spark would lend.
 
+## Store art (regenerated after the in-game look was built)
+
+`tools/store_art/render.js` mirrors `RarityFx` (same tiers, feet-rooted layout, width cap, wings, grounded aura under hovering Sparks). Updated: pen and storm thumbnails, new `thumb_5_legends` (Epic → Legendary → Mythic → Secret). Store description gained Buddies and Sparkdex lines (981 of 1000 characters, checked by `tests/test_roblox_cloud.py`). Rendering the art found and fixed three in-game layout bugs: effects were centred on the feet instead of the body, wings faced sideways (invisible from the front), and wide species got oversized wings.
+
 ## Fairness
 
 Everything is earned in play. Odds never change with purchases. No paid random rewards, no trading. Powers are small and capped, and the Daily Stampede board is unaffected (trial mode ignores Buddies).

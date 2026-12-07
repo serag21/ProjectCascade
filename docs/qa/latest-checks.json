@@ -1,7 +1,7 @@
 {
   "runner": "tools/run_checks.py",
-  "started_utc": "2026-12-07T14:25:32.896289+00:00",
-  "finished_utc": "2026-12-07T14:28:17.210600+00:00",
+  "started_utc": "2026-12-07T14:34:54.462307+00:00",
+  "finished_utc": "2026-12-07T14:37:32.181055+00:00",
   "environment": {
     "platform": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
     "python": "3.13.18",
@@ -9,7 +9,7 @@
     "studio": "not used (offline)"
   },
   "git": {
-    "head": "3faf0dd0132e950e70dcf1c888ea272b016ebaad",
+    "head": "a9feb4099b865d24643b488f4df711c620bd8f08",
     "branch": "claude/meadow-stage1-checkpoint1",
     "dirty": true
   },
@@ -94,7 +94,7 @@
     "game/StarterPlayer/StarterPlayerScripts/Spark/Overlay.luau": "893780ee060de2266431a42489b3162d927d9c068150da893b863d69b3b93da1",
     "game/StarterPlayer/StarterPlayerScripts/Spark/PenView.luau": "b4ff35e806350e228af28fbdea0244a066ae40b088214ff1004bac9863fae384",
     "game/StarterPlayer/StarterPlayerScripts/Spark/Podium.luau": "790068d755d8db87b1d4c835b3788672442412aff3e1b9238618101168a70429",
-    "game/StarterPlayer/StarterPlayerScripts/Spark/RarityFx.luau": "d383ca2404e0ec53049c1c095d70c23ff194075c723f81e08f4451d29224c2da",
+    "game/StarterPlayer/StarterPlayerScripts/Spark/RarityFx.luau": "bfe6312cab03c1866323c504e53dd0d41b77eb5fab1b3c071e925973c56b6b01",
     "game/StarterPlayer/StarterPlayerScripts/Spark/Ribbon.luau": "6711d7460806ace84442fc51624a0de1c2e7cd0a1845aa32e2c55743d3c55be2",
     "game/StarterPlayer/StarterPlayerScripts/Spark/Sfx.luau": "7700b715a9789b48f409d9def93773aa3f21335f22825cd86ab34327e110e2ff",
     "game/StarterPlayer/StarterPlayerScripts/Spark/ShopView.luau": "abdfa4c76f9e04e0e96a28bd231ef93574324de04224f66d0a93d51394405046",
@@ -125,7 +125,7 @@
     "tests/SparkProfile.spec.luau": "b54d5f46fb1c2fcf9bc1929907d8d4b85d42737711f353c736a647efd4c2f07a",
     "tests/SparkProgression.spec.luau": "52f90f01a5642b28d6fc5f16f8aff8c607273b59053e54b9ee07edbdc3096e54",
     "tests/SparkRallyTargeting.spec.luau": "dd65216555dc4371ef8d68451aee368301c98c9a99a77416de7a24ccf76b25c6",
-    "tests/SparkRarityFx.spec.luau": "bc6bdd5507bbd76743401024b471782c8c569749b17a531a4ac71ed81c2ee875",
+    "tests/SparkRarityFx.spec.luau": "cd236374b22447cda93c3a5382c9124a5f16852828ba7e029566ef825806c6a3",
     "tests/SparkRemix.spec.luau": "5fff2334410276b73d85501d16e8b63979da3de6f9ff26b0c0aca50fee36bbff",
     "tests/SparkRoundRecap.spec.luau": "d9e1976a1ac58a2c824d0d6c7827e5fc3734c3392a56270984336306dcd2b66c",
     "tests/SparkRules.spec.luau": "90dee9c1e26b4bf35745e8d90b00302340f6e8357289a9e463821e306d6f56d2",
@@ -161,7 +161,7 @@
     "tests/engine/ScenarioS_TestKit.luau": "6c1d2c68f3ebb05be1b1b0588d7e04278457bba53f70bb92f16a9b5423dca09d",
     "tests/engine/ScenarioT_Collection.luau": "ce4890d14f4bcc38536a856af69c52a8751d886eb074a1ffdc797dada6eed914",
     "tests/test_audio_pipeline.py": "03bf279aee6ab32d470ea0feca019a1bcf456a30da8cf2b5bb1164da1b358055",
-    "tests/test_roblox_cloud.py": "d021569a91a2fa17a5709e924ab22ce30fd8172d628b7db468ce21af98d55e9e",
+    "tests/test_roblox_cloud.py": "d8909fa25414f30229916679cc34b7f4cb63f31c24afbbacbc0f166bb527f00a",
     "tests/test_set_audio_ids.py": "ecd8d5ee2bfae6cb613de831df63c57cc2fb5e4346edc8c5c4a52ea6f74f22f1",
     "tests/test_set_monetization_ids.py": "1c83f404b14dc90933e0673672f85bcfc8e171c127939bff06613c18275cc1a7",
     "tests/test_spark_client_api.py": "25df0a1dded22baa1db54139bf326c2b40189f01289792c3c4d32ccf1fdd2fdb",
@@ -182,7 +182,7 @@
     "tools/gen_roblox_api.py": "a838092e80ab6d5322f97e4bab9141c07f68fe43736f3c53f21ae3332fd73c63",
     "tools/generate_audio.py": "fc8fde6f285b5addd5fb22f22fbb3aa4987866c29d1a526bd7d1260038cccd68",
     "tools/lint_luau.py": "8388f6f9c1a094c577e852d751ec8d8986658670075b942acf91ca7a098b9fef",
-    "tools/roblox_cloud.py": "a022b5a07227be5517ee9d4114abd187a35a5e1aae47567dd4c0c3fc6100b379",
+    "tools/roblox_cloud.py": "efe034fa1c3ba51430971cfcbd9c574106884b59de90d2f2bb4b10aa99987a94",
     "tools/run_checks.py": "08a0ef1e55f9d90039643587681dd492606c557f1ff80936ad69afa87e880c38",
     "tools/set_audio_ids.py": "a93209452f4bf188cef1b0b13027c30e1540c60f4dea29aaac1d758549c88be9",
     "tools/set_monetization_ids.py": "a3c527d9f947e3e99542cd8351e8effae653f1e7da6dbd5832e0792019be2241",
@@ -200,7 +200,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 2 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -228,7 +228,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.002,
       "output_tail": "Compiled 0 KLOC into 3 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -242,7 +242,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.004,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 20 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -256,7 +256,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.002,
       "output_tail": "Compiled 0 KLOC into 8 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -270,7 +270,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.002,
       "output_tail": "Compiled 0 KLOC into 6 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -284,7 +284,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 26 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -312,7 +312,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.008,
       "output_tail": "Compiled 1 KLOC into 40 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -326,7 +326,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 18 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -340,7 +340,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 7 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -382,7 +382,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 5 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -396,7 +396,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 4 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -410,7 +410,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 10 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -424,7 +424,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 5 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -438,7 +438,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 18 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -452,7 +452,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 6 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -466,7 +466,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 6 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -480,7 +480,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 14 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -494,7 +494,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 0 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -508,7 +508,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 1 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -522,7 +522,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 17 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -550,7 +550,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 2 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -564,7 +564,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 2 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -592,7 +592,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 4 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -606,7 +606,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 1 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -620,7 +620,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 2 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -648,7 +648,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.004,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 11 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -662,7 +662,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 10 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -690,7 +690,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 6 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -704,8 +704,8 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.008,
-      "output_tail": "Compiled 2 KLOC into 137 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
+      "seconds": 0.01,
+      "output_tail": "Compiled 2 KLOC into 137 KB bytecode (read 0.00s, parse 0.00s, compile 0.01s)"
     },
     {
       "id": "compile:game/ServerScriptService/Spark/PenService.luau",
@@ -718,7 +718,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.002,
       "output_tail": "Compiled 0 KLOC into 5 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -760,7 +760,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.004,
+      "seconds": 0.005,
       "output_tail": "Compiled 0 KLOC into 33 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -774,7 +774,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.005,
       "output_tail": "Compiled 0 KLOC into 27 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -816,7 +816,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 7 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -830,7 +830,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.004,
+      "seconds": 0.005,
       "output_tail": "Compiled 0 KLOC into 25 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -942,7 +942,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 7 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -956,7 +956,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 3 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -998,7 +998,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.004,
       "output_tail": "Compiled 0 KLOC into 12 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -1012,7 +1012,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.002,
       "output_tail": "Compiled 0 KLOC into 5 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -1026,7 +1026,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 3 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -1040,7 +1040,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 6 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -1068,7 +1068,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.002,
+      "seconds": 0.003,
       "output_tail": "Compiled 0 KLOC into 3 KB bytecode (read 0.00s, parse 0.00s, compile 0.00s)"
     },
     {
@@ -1082,7 +1082,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.052,
+      "seconds": 0.076,
       "output_tail": "design-data-fresh: 8 modules match design/fable/data"
     },
     {
@@ -1096,7 +1096,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.495,
+      "seconds": 0.662,
       "output_tail": "   first spark [aurora]: longest hop 55 studs = 2.3 s on foot; touchdown-to-touchdown 4.6 s\n   first spark [canyon]: longest hop 51 studs = 2.1 s on foot; touchdown-to-touchdown 4.6 s\n   first spark [meadow]: longest hop 57 studs = 2.4 s on foot; touchdown-to-touchdown 4.6 s\n   rotation, first 8 week indices: w0: Golden Rush + One Short Ribbon @ meadow + Pip Pop | w1: Big Herd + Feet Only @ canyon + Zip Tail | w2: Rhythm Week + Three Stampedes @ aurora + Starwhirl | w3: Stampede Season + Big Game @ meadow + Flutterwink | w4: Starfall Everywhere + Full Parade @ canyon + Crownlet | w5: Fizz Festival + One Short Ribbon @ aurora + Bunvolt | w6: Golden Rush + Feet Only @ meadow + Prism Prickle | w7: Big Herd + Three Stampedes @ canyon + Antlume\n   route: 01 > 02 > 05 > 03 > 04 > 06 > 07 > 08 > 09 > 10 > 11 > 12 > 13 > 20 > 14 > 15 > 21 > 16 > 17 > 18 > 19\nOK: design data is internally consistent"
     },
     {
@@ -1109,7 +1109,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 14.333,
+      "seconds": 12.553,
       "output_tail": "LINT /home/user/ProjectCascade/game/ServerScriptService/Spark/Main.server.luau:319: SameLineStatement: A new statement is on the same line; add semi-colon on previous statement to silence\nlint_luau: 63 files, 0 undefined globals, 1 lint warnings"
     },
     {
@@ -1122,7 +1122,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.351,
+      "seconds": 0.361,
       "output_tail": "check_api_names: 485 references checked, 0 problems"
     },
     {
@@ -1135,7 +1135,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.118,
+      "seconds": 0.079,
       "output_tail": "PASS SparkArenaEvents: 419233 assertions (pure paths and event timing; no rendering/physics)"
     },
     {
@@ -1148,7 +1148,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.016,
+      "seconds": 0.015,
       "output_tail": "SparkChallenge loop vectors: 9 scoring vectors\nPASS SparkChallenge: 4067 assertions (pure Luau, no Studio)"
     },
     {
@@ -1161,7 +1161,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.007,
+      "seconds": 0.005,
       "output_tail": "PASS SparkCollection: 109 assertions"
     },
     {
@@ -1174,7 +1174,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.135,
+      "seconds": 0.122,
       "output_tail": "  rank 46: Bank Burst: Wishing Stars\n  rank 47: Name Tag: Moonbeam\n  rank 48: Glow Gift: +1200 glow\n  rank 49: Bank Burst: Grand Parade\n  rank 50: Trail: Legend Stream | Title: Living Legend\nPASS SparkCosmetics: 223967 assertions (catalog, rank rewards, formation geometry, equip/buy, sanitize; pure modules)"
     },
     {
@@ -1187,7 +1187,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.662,
+      "seconds": 0.514,
       "output_tail": "PASS SparkCreatureView: 5814 assertions (family/pose/interpolate/blink pure helpers + doubled render path)"
     },
     {
@@ -1200,7 +1200,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.007,
+      "seconds": 0.009,
       "output_tail": "PASS SparkCycle: 6963 assertions (cycle phases, late join, completion, podium awards; pure)"
     },
     {
@@ -1213,7 +1213,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.191,
+      "seconds": 0.194,
       "output_tail": "PASS SparkDepth: 108139 assertions (perks/heat, Challenge v2, dash path, encounters; pure modules)"
     },
     {
@@ -1226,7 +1226,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.008,
+      "seconds": 0.011,
       "output_tail": "SparkDesignData: 321 assertions passed"
     },
     {
@@ -1239,7 +1239,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.859,
+      "seconds": 0.786,
       "output_tail": "| glow balance after run | 151130 | 377616 | 514938 |\n| Daily Stampede median (medal) | 337 (Bronze) | 1435 (Silver) | 4246 (Gold) |\n| Daily Stampede p90 (medal) | 573 (Bronze) | 2465 (Gold) | 7395 (Radiant) |\n| Daily Stampede runs / glow / XP | 188 / 7520 / 25864 | 250 / 5000 / 34484 | 300 / 3000 / 51824 |\n| hours played | 54.4 | 55.9 | 57.1 |\nPASS SparkEconomy: 34 pacing assertions (synthetic archetypes; balance hypothesis, not player data)"
     },
     {
@@ -1252,7 +1252,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.011,
+      "seconds": 0.015,
       "output_tail": "SparkHerd: 323 assertions passed"
     },
     {
@@ -1265,7 +1265,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.39,
+      "seconds": 0.37,
       "output_tail": "PASS SparkHerdNet: 858584 assertions (pure buffer codec; 4079 fuzz packets, 208040 entries, 2051/2028 corrupt copies rejected/structurally-valid; no network)"
     },
     {
@@ -1278,7 +1278,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.008,
+      "seconds": 0.009,
       "output_tail": "SparkHudLayout: 425 assertions passed"
     },
     {
@@ -1291,7 +1291,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.006,
+      "seconds": 0.007,
       "output_tail": "PASS SparkInstaller: 45 assertions; mocked preflight, write rollback, preservation and repeat install"
     },
     {
@@ -1317,7 +1317,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.408,
+      "seconds": 0.361,
       "output_tail": "SparkLoop: 857 assertions passed"
     },
     {
@@ -1330,7 +1330,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.013,
+      "seconds": 0.015,
       "output_tail": "SparkLoopService: 127 assertions passed"
     },
     {
@@ -1343,7 +1343,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.012,
+      "seconds": 0.015,
       "output_tail": "PASS SparkMasteryIntegration: 2246 assertions (pure production modules; no engine/rendering)"
     },
     {
@@ -1356,7 +1356,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.004,
+      "seconds": 0.003,
       "output_tail": "PASS SparkMoneyLayout: 116 assertions"
     },
     {
@@ -1369,7 +1369,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.006,
+      "seconds": 0.008,
       "output_tail": "SparkMovement: 49 assertions passed"
     },
     {
@@ -1382,7 +1382,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.016,
+      "seconds": 0.015,
       "output_tail": "PASS renewal response arriving expired cannot confirm a new earning window\nPASS valid delayed responses expose only their remaining absolute lease\nPASS failed renewal cannot move the last acknowledged deadline\nPASS server takeover during a delayed load is not overwritten\nPASS late release acknowledgement is still final and creates no local lease\nSparkPersistence: 17 tests passed"
     },
     {
@@ -1395,7 +1395,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.024,
+      "seconds": 0.016,
       "output_tail": "PASS sanitization clamps malformed data and removes unknown keys/cycles\nPASS banking awards value, trio bonus, discoveries and deterministic mutations\nPASS upgrades debit once and enforce valid keys costs and level cap\nPASS quests cannot claim early or twice and derive collection goals\nPASS balances and counts remain bounded\nSparkProfile: 8 tests passed"
     },
     {
@@ -1421,7 +1421,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.01,
+      "seconds": 0.011,
       "output_tail": "PASS SparkRallyTargeting: 8461 assertions (pure authority/preview geometry and shared banking sprint)"
     },
     {
@@ -1434,8 +1434,8 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.016,
-      "output_tail": "PASS SparkRarityFx: 61513 assertions"
+      "seconds": 0.02,
+      "output_tail": "PASS SparkRarityFx: 61514 assertions"
     },
     {
       "id": "suite:tests/SparkRemix.spec.luau",
@@ -1447,7 +1447,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.353,
+      "seconds": 0.371,
       "output_tail": "PASS SparkRemix: 146057 assertions (week rotation, bounded effects, A2 per remix; pure modules)"
     },
     {
@@ -1460,7 +1460,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.005,
+      "seconds": 0.006,
       "output_tail": "SparkRoundRecap: 35 assertions passed"
     },
     {
@@ -1473,7 +1473,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.004,
+      "seconds": 0.005,
       "output_tail": "SparkRules: 2049 assertions passed (pure rules; NOT engine multiplayer)"
     },
     {
@@ -1486,7 +1486,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.003,
+      "seconds": 0.005,
       "output_tail": "PASS SparkServices: 38 assertions (analytics/leaderboard doubles; no platform calls)"
     },
     {
@@ -1499,7 +1499,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.091,
+      "seconds": 0.101,
       "output_tail": "PASS contenders=1 rounds=10 player_rounds=10 unique_captures=240 contested_attempts=240 replay_rejections=240 reconnects=2 store_calls=69\nPASS contenders=2 rounds=10 player_rounds=20 unique_captures=480 contested_attempts=960 replay_rejections=480 reconnects=3 store_calls=136\nPASS contenders=4 rounds=10 player_rounds=40 unique_captures=960 contested_attempts=3840 replay_rejections=960 reconnects=5 store_calls=274\nSparkSessionSimulation: 12456 assertions passed; 70 simulated player-rounds. PURE MODULES ONLY; NOT STUDIO MULTIPLAYER."
     },
     {
@@ -1525,7 +1525,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.005,
+      "seconds": 0.004,
       "output_tail": "PASS SparkStorm: 79 assertions"
     },
     {
@@ -1538,7 +1538,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.304,
+      "seconds": 0.362,
       "output_tail": "PASS SparkTrial: 894114 assertions (pure seeded plans over 365 days, 73000 respawns, normalized rules; ceiling 320440, bot 106971; no DataStore/arena)"
     },
     {
@@ -1551,7 +1551,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.029,
+      "seconds": 0.044,
       "output_tail": "SparkTycoon: 297 assertions passed"
     },
     {
@@ -1564,8 +1564,8 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.394,
-      "output_tail": "test_treble_limit (__main__.AudioVerifierTest.test_treble_limit) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.303s\n\nOK"
+      "seconds": 0.552,
+      "output_tail": "test_treble_limit (__main__.AudioVerifierTest.test_treble_limit) ... ok\n\n----------------------------------------------------------------------\nRan 4 tests in 0.463s\n\nOK"
     },
     {
       "id": "python-suite:tests/test_roblox_cloud.py",
@@ -1577,8 +1577,8 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.127,
-      "output_tail": "  thumbnail thumb_1_lasso.png -> 5001\n  thumbnail thumb_2_pen.png -> 5002\n  thumbnail thumb_3_storm.png -> 5003\n  thumbnail thumb_4_zones.png -> 5004\n  place description updated and renamed\ntest_roblox_cloud: PASS"
+      "seconds": 0.116,
+      "output_tail": "  thumbnail thumb_2_pen.png -> 5002\n  thumbnail thumb_3_storm.png -> 5003\n  thumbnail thumb_4_zones.png -> 5004\n  thumbnail thumb_5_legends.png -> 5005\n  place description updated and renamed\ntest_roblox_cloud: PASS"
     },
     {
       "id": "python-suite:tests/test_set_audio_ids.py",
@@ -1590,8 +1590,8 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 1.177,
-      "output_tail": "test_unsupported_catalog_structure_refused (__main__.SetAudioIdsTest.test_unsupported_catalog_structure_refused) ... ok\n\n----------------------------------------------------------------------\nRan 11 tests in 1.123s\n\nOK"
+      "seconds": 1.325,
+      "output_tail": "test_unsupported_catalog_structure_refused (__main__.SetAudioIdsTest.test_unsupported_catalog_structure_refused) ... ok\n\n----------------------------------------------------------------------\nRan 11 tests in 1.268s\n\nOK"
     },
     {
       "id": "python-suite:tests/test_set_monetization_ids.py",
@@ -1603,8 +1603,8 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.057,
-      "output_tail": "/tmp/tmpa2_degg_/t.json already exists; not overwriting\n.....\n----------------------------------------------------------------------\nRan 5 tests in 0.008s\n\nOK"
+      "seconds": 0.086,
+      "output_tail": "/tmp/tmpnm3evchk/t.json already exists; not overwriting\n.....\n----------------------------------------------------------------------\nRan 5 tests in 0.010s\n\nOK"
     },
     {
       "id": "python-suite:tests/test_spark_client_api.py",
@@ -1616,7 +1616,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.112,
+      "seconds": 0.117,
       "output_tail": "SparkClientApi: 21 files, 1711 API references checked, 0 problems (Roblox API dump; not rendering)"
     },
     {
@@ -1629,7 +1629,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.038,
+      "seconds": 0.048,
       "output_tail": "PASS client pure UI helpers: 202 assertions\nNOT TESTED: Roblox rendering, font measurement, CoreGui bounds, touch input, gamepad focus or replication"
     },
     {
@@ -1642,7 +1642,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.077,
+      "seconds": 0.068,
       "output_tail": "PASS two idle rounds switch a player to sit out; a loop counts as activity\nPASS warm-up loops bank glow only and roll straight into the next full round\nPASS species signatures map onto loop techniques and fill album stars\nPASS golden runaway needs two shared wraps; the finisher banks x3 and helpers get an ASSIST\nPASS slice: sweeps are cut and statics are off\nSparkGameplayIntegration: 17 exact production-function cases passed (engine dependencies mocked)"
     },
     {
@@ -1655,8 +1655,8 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 131.363,
-      "output_tail": "PASS ScenarioR_ZonesStorms exit=0 wall=15.8s\nPASS ScenarioS_TestKit: 6 checks\nPASS ScenarioS_TestKit exit=0 wall=1.0s\nPASS ScenarioT_Collection: 22 checks\nPASS ScenarioT_Collection exit=0 wall=2.1s\nSparkHeadless: 21/21 scenarios passed (fake engine: API-validated scripts, virtual time; NOT physics/rendering/replication/real DataStore)"
+      "seconds": 126.557,
+      "output_tail": "PASS ScenarioR_ZonesStorms exit=0 wall=14.7s\nPASS ScenarioS_TestKit: 6 checks\nPASS ScenarioS_TestKit exit=0 wall=1.4s\nPASS ScenarioT_Collection: 22 checks\nPASS ScenarioT_Collection exit=0 wall=2.0s\nSparkHeadless: 21/21 scenarios passed (fake engine: API-validated scripts, virtual time; NOT physics/rendering/replication/real DataStore)"
     },
     {
       "id": "python-suite:tests/test_spark_lifecycle.py",
@@ -1668,7 +1668,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.037,
+      "seconds": 0.043,
       "output_tail": "PASS new progress during an in-flight save must not display Saved\nPASS next save of current revision clears dirty state\nPASS failed save cannot advance the acknowledged revision\nPASS Studio acknowledgment is explicitly temporary and stale save cannot regress revision\nPASS actions stop at the acknowledged deadline, not response time\nSparkLifecycle: 12 production-helper tests passed (NOT Roblox shutdown/DataStore integration)"
     },
     {
@@ -1681,7 +1681,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.061,
+      "seconds": 0.053,
       "output_tail": "PASS menu pure functions: 80 assertions (reveal schedule, badges, signatures, styles, fingerprint)\nNOT TESTED: Roblox rendering, layout, touch/gamepad input, replication or live Studio behaviour"
     },
     {
@@ -1694,7 +1694,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.036,
+      "seconds": 0.028,
       "output_tail": "SparkSliceStatic: 41 checks, 0 problems (source text; not runtime proof)"
     },
     {
@@ -1707,8 +1707,8 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 8.263,
-      "output_tail": "ResourceWarning: Enable tracemalloc to get the object allocation traceback\n.........\n----------------------------------------------------------------------\nRan 25 tests in 8.200s\n\nOK"
+      "seconds": 8.324,
+      "output_tail": "ResourceWarning: Enable tracemalloc to get the object allocation traceback\n.........\n----------------------------------------------------------------------\nRan 25 tests in 8.271s\n\nOK"
     },
     {
       "id": "audio-format-and-manifest",
@@ -1721,7 +1721,7 @@
       "expected_exit_code": 0,
       "passed": true,
       "timed_out": false,
-      "seconds": 3.274,
+      "seconds": 2.861,
       "output_tail": "    }\n  ],\n  \"total_bytes\": 12151342\n}\n\nPASS: 35 WAVs, 532 checks; peaks <= -1 dBFS, no clipping, DC bounded, <= -30 dB above 10 kHz (new files), cue lengths, loop length/seam, base+finale headroom and level gap, catalog links, 12151342 bytes < 15000000, manifest hashes"
     },
     {
@@ -1735,7 +1735,7 @@
       "passed": true,
       "timed_out": false,
       "seconds": 0.103,
-      "output_tail": "{\"compiled\": 63, \"buildId\": \"e9ca597b4578-3faf0dd0132e-dirty\", \"installer\": \"/home/user/ProjectCascade/build/install-spark.luau\", \"manifest\": \"/home/user/ProjectCascade/build/spark-manifest.json\"}"
+      "output_tail": "{\"compiled\": 63, \"buildId\": \"43cdc285ebd1-a9feb4099b86-dirty\", \"installer\": \"/home/user/ProjectCascade/build/install-spark.luau\", \"manifest\": \"/home/user/ProjectCascade/build/spark-manifest.json\"}"
     },
     {
       "id": "runner-fail-closed-probe",
@@ -1748,7 +1748,7 @@
       "expected_exit_code": 3,
       "passed": true,
       "timed_out": false,
-      "seconds": 0.018,
+      "seconds": 0.012,
       "output_tail": ""
     }
   ],

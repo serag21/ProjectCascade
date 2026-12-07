@@ -160,10 +160,15 @@ with tempfile.TemporaryDirectory() as tmp:
     api = FakeApi()
     run(api, ["store", "--apply", "--set-name"], tmp / "ledger2.json")
     thumbs = [c for c in writes(api) if c[1].endswith("/image")]
-    check(len(thumbs) == 4, "4 thumbnails uploaded")
+    check(len(thumbs) == len(rc.THUMBNAILS) == 5, "5 thumbnails uploaded")
     check(any(b"displayName" in c[2] for c in writes(api) if c[0] == "PATCH"), "rename only with --set-name")
 
     rc.set_monetization_ids.TARGET = real_target
+
+    # Roblox caps an experience description at 1000 characters; every art file exists.
+    desc = (rc.ROOT / "release" / "store_description.txt").read_text(encoding="utf-8")
+    check(len(desc) <= 1000, f"store description fits 1000 characters ({len(desc)})")
+    check(all((rc.ROOT / "release" / "art" / name).exists() for name, _ in rc.THUMBNAILS), "every thumbnail file exists")
 
 print(f"test_roblox_cloud: {'FAIL ' + str(len(FAILS)) if FAILS else 'PASS'}")
 sys.exit(1 if FAILS else 0)

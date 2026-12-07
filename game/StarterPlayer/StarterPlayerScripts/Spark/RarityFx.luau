@@ -23,6 +23,9 @@ local Traits = if Shared then require(Shared:WaitForChild("Traits")) else requir
 local voidBody = {34, 22, 58} -- Secret: inky body
 local voidEdge = {120, 255, 246} -- Secret: neon edges
 
+-- Wing size multiplier: tier.wings 1 = Legendary, 2 = Mythic/Secret (bigger, not huge).
+function RarityFx.wingScale(tier) return 1 + 0.35 * ((tier.wings or 1) - 1) end
+
 -- Number of animated parts a tier creates (matches the spec's budget count).
 function RarityFx.partCount(tier, lite)
 	return (if tier.aura then 1 else 0) + (tier.halo or 0) + (if tier.wings then 2 else 0) + (tier.orbs or 0)
@@ -30,7 +33,8 @@ end
 
 -- Pure: offsets for every animated part at time t, relative to the creature
 -- root, as {x, y, z, rx, ry, rz, scale}. Order: aura, halo beads, wing L, wing R,
--- orbs. h = body height, w = body width (studs). posing = show-off pose.
+-- orbs. The root sits at the Spark's feet (model parts span y = 0..h), h = body
+-- height, w = body width (studs). posing = show-off pose.
 function RarityFx.layout(tier, t, h, w, reduced, posing, out)
 	out = out or {}
 	local n = 0
@@ -44,26 +48,30 @@ function RarityFx.layout(tier, t, h, w, reduced, posing, out)
 	end
 	if tier.aura then
 		local pulse = 1 + (if reduced then 0 else 0.08 * math.sin(t * 3)) + 0.35 * pose
-		put(0, -h * 0.5 + 0.05, 0, 0, 0, math.pi / 2, pulse)
+		-- Stays on the ground under a hovering Spark, so the gap shows it flies.
+		put(0, 0.05 - (tier.hover or 0), 0, 0, 0, math.pi / 2, pulse)
 	end
 	local beads = tier.halo or 0
 	if beads > 0 then
 		local radius = w * (0.42 + 0.15 * pose)
 		local turn = t * (0.9 + 2.2 * pose) * speed
-		local y = h * 0.5 + 0.55 + 0.25 * pose + (if reduced then 0 else 0.08 * math.sin(t * 2))
+		local y = h + 0.55 + 0.25 * pose + (if reduced then 0 else 0.08 * math.sin(t * 2))
 		for i = 1, beads do
 			local a = turn + (i - 1) / beads * math.pi * 2
 			put(math.cos(a) * radius, y, math.sin(a) * radius, 0, 0, 0, 1)
 		end
 	end
 	if tier.wings then
-		local size = tier.wings
-		local beat = (if reduced then 0.1 else 0.35) * math.sin(t * (2.4 + 3 * pose) * speed)
-		local spread = 0.35 + 0.45 * pose + beat
-		local y = h * 0.15
-		local side = w * 0.45
-		put(-side, y, w * 0.12, 0, 0, spread, size)
-		put(side, y, w * 0.12, 0, 0, -spread, size)
+		-- Wings lie in the side plane (seen from front and back), lift up and
+		-- out by `spread` and beat back and forth around the vertical axis.
+		local size = RarityFx.wingScale(tier)
+		local beat = (if reduced then 0.08 else 0.35) * math.sin(t * (2.4 + 3 * pose) * speed)
+		local spread = 0.3 + 0.35 * pose
+		local y = h * 0.62
+		local side = w * (0.45 + 0.2 * size)
+		-- Negative z-rotation lifts the left wing's outer tip; positive lifts the right.
+		put(-side, y, w * 0.12, 0, -beat, -spread, size)
+		put(side, y, w * 0.12, 0, beat, spread, size)
 	end
 	local orbs = tier.orbs or 0
 	if orbs > 0 then
@@ -72,7 +80,7 @@ function RarityFx.layout(tier, t, h, w, reduced, posing, out)
 		for i = 1, orbs do
 			local a = turn + (i - 1) / orbs * math.pi * 2
 			local bob = if reduced then 0 else math.sin(t * 2.2 + i * 1.3) * h * 0.18
-			put(math.cos(a) * radius, bob, math.sin(a) * radius, 0, 0, 0, 1)
+			put(math.cos(a) * radius, h * 0.5 + bob, math.sin(a) * radius, 0, 0, 0, 1)
 		end
 	end
 	for i = n + 1, #out do out[i] = nil end
@@ -108,7 +116,10 @@ function RarityFx.attach(model, opts)
 	local root = model.PrimaryPart
 	if r <= 1 or not root then return nil end
 	local size = model:GetExtentsSize()
-	local h, w = math.max(0.8, size.Y), math.max(0.8, math.max(size.X, size.Z))
+	-- Width for effect sizing is capped by height: antennae and star points would
+	-- otherwise blow the wings and rings up on wide species (Antlume, Starwhirl).
+	local h = math.max(0.8, size.Y)
+	local w = math.clamp(math.max(size.X, size.Z), 0.8, h * 1.2)
 	local color = Traits.RARITIES[r].color
 	if tier.void then color = voidEdge end
 	local bright = rgb(light(color, 0.35))
@@ -164,8 +175,8 @@ function RarityFx.attach(model, opts)
 	end
 	if tier.wings then
 		for _, side in ipairs({"L", "R"}) do
-			local s = tier.wings
-			local wing = fxPart("Wing" .. side, Enum.PartType.Block, Vector3.new(0.06, h * 0.55 * s, w * 0.5 * s), bright, 0.4)
+			local s = RarityFx.wingScale(tier)
+			local wing = fxPart("Wing" .. side, Enum.PartType.Block, Vector3.new(w * 0.4 * s, h * 0.4 * s, 0.06), bright, 0.4)
 			local mesh = Instance.new("SpecialMesh")
 			mesh.MeshType = Enum.MeshType.Sphere
 			mesh.Parent = wing
@@ -177,7 +188,7 @@ function RarityFx.attach(model, opts)
 	end
 	-- Beacon: a soft light pillar so players can find a wild Legendary+.
 	if tier.beacon and opts.beacon ~= false and not opts.lite then
-		local a0 = Instance.new("Attachment"); a0.Name = "BeaconBase"; a0.Position = Vector3.new(0, h * 0.5, 0); a0.Parent = root
+		local a0 = Instance.new("Attachment"); a0.Name = "BeaconBase"; a0.Position = Vector3.new(0, h, 0); a0.Parent = root
 		local a1 = Instance.new("Attachment"); a1.Name = "BeaconTop"; a1.Position = Vector3.new(0, 70, 0); a1.Parent = root
 		local beam = Instance.new("Beam")
 		beam.Name = "RarityBeacon"
