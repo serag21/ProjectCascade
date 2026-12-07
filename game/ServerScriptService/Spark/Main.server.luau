@@ -1750,11 +1750,21 @@ end
 -- only re-saves, so a reward is never applied twice.
 local function processReceipt(info)
 	local NotYet,Granted=Enum.ProductPurchaseDecision.NotProcessedYet,Enum.ProductPurchaseDecision.PurchaseGranted
-	local player,s=sessionOf(type(info)=="table" and info.PlayerId or nil)
+	local userId=type(info)=="table" and info.PlayerId or nil
+	-- Roblox calls this as soon as the buyer joins (store-tab purchases), usually
+	-- before the profile has loaded, and does NOT retry NotProcessedYet until the
+	-- next purchase or rejoin. Callbacks may yield without a timeout, so wait for
+	-- the session while the buyer is still in this server.
+	local player,s=sessionOf(userId)
+	local waitedLoad=0
+	while (not s or not s.ready) and waitedLoad<120 and type(userId)=="number" and Players:GetPlayerByUserId(userId) do
+		if s and (s.leaseLost or s.detached) then break end
+		waitedLoad+=task.wait(0.25)
+		player,s=sessionOf(userId)
+	end
 	if not player or not s.ready or not s.profile or s.leaseLost then return NotYet end
 	local t=s.profile.tycoon
 	local decision,key=Shop.decide(info,function(id) return Tycoon.hasReceipt(t,id) end)
-	if decision=="closed" then return Granted end
 	if decision~="grant" and decision~="duplicate" then
 		warn("[Spark] receipt not processed: "..decision); return NotYet
 	end

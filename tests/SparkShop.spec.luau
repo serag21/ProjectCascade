@@ -67,7 +67,9 @@ check(Shop.decide({PurchaseId="a",PlayerId=7,ProductId=901},has)=="duplicate","d
 check(Shop.decide({PurchaseId="b",PlayerId=7,ProductId=12345},has)=="unknown","unknown product")
 check(Shop.decide({PurchaseId="c",PlayerId=7,ProductId=901,Status="Open"},has)=="grant","status Open grants")
 check(Shop.decide({PurchaseId="c",PlayerId=7,ProductId=901,Status="Enum.ReceiptStatus.Open"},has)=="grant","enum-like Open grants")
-check(Shop.decide({PurchaseId="d",PlayerId=7,ProductId=901,Status="Closed"},has)=="closed","non-Open status owes nothing")
+-- ProcessReceipt receipts carry no documented status: an unrecognised field never
+-- acknowledges a purchase without granting it.
+check(Shop.decide({PurchaseId="d",PlayerId=7,ProductId=901,Status="Closed"},has)=="grant","undocumented status field is ignored")
 
 -- Apply.
 local t=Tycoon.new()

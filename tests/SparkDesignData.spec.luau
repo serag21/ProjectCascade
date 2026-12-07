@@ -78,6 +78,17 @@ for _,id in ipairs(Slice.species) do
 	for _ in ipairs(model.parts) do count+=1 end
 	check(count<=Creatures.byId[id].silhouette.parts,"model parts within silhouette budget "..id)
 end
+-- Hype release: every species the game can spawn (all three zones) has a model,
+-- or CreatureKit.build returns nil and that Spark is invisible.
+for _,def in ipairs(Creatures.species) do
+	local model=meadowModels.species[def.id]
+	check(model~=nil,"model for every species: "..def.id)
+	if model then
+		local eyes=0
+		for _,part in ipairs(model.parts) do if string.sub(part.name,1,3)=="eye" then eyes+=1 end end
+		check(eyes==2,"two eyes: "..def.id)
+	end
+end
 equal(Models.cinch_effect.ring.segments,24)
 
 -- Slice: scope flags fail closed.

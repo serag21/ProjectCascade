@@ -28,7 +28,7 @@ Reset your test profile first (new Studio session; Studio saves are isolated).
 ## C. Zones and rebirth — 8 min
 
 12. F6, then ZONES → UNLOCK Fizz Canyon → TRAVEL. If a round is running, you travel when it ends.
-13. Canyon: Sparks move (they use simpler behaviours for now; note any that look broken or stuck).
+13. Canyon: every Spark is visible (Sunshell, Zip Tail, Prism Prickle, Dune Fin have new models) and moves (simpler behaviours for now; note any that look broken or stuck).
 14. F6 twice more, unlock Aurora Arcade, travel, look around.
 15. F6 until REBIRTH has a badge; rebirth. Cash and zones reset, the pen stays, and you head home at the round's end.
 
@@ -38,9 +38,9 @@ Reset your test profile first (new Studio session; Studio saves are isolated).
 17. F7 again: MEGA STORM, income ×3 in the counter, a Mythic appears somewhere in your zone.
 18. F7 again: storm off. The HUD shows the next storm countdown.
 
-## E. Shop (only if you created the products; otherwise skip) — 8 min
+## E. Shop (only after you approve go-live; otherwise skip) — 8 min
 
-19. SHOP appears only after running `tools/set_monetization_ids.py` and reinstalling.
+19. SHOP appears only after `tools/roblox_cloud.py go-live --owner-approved --apply` puts the items on sale and writes their IDs, and the build is reinstalled.
 20. In a **published private test place**, buy a Cash Pouch: cash arrives once, the shop line says the exact amount beforehand.
 21. Buy a pass: the effect applies without rejoining (VIP: crown tag, rainbow lasso, +6 slots).
 

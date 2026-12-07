@@ -1,0 +1,136 @@
+{
+  "generator": "tools/store_art/render.js + finalize.py",
+  "provenance": "original renders from design/fable/data part lists; local Inter Display font (SIL OFL); no third-party art",
+  "files": [
+    {
+      "name": "icon",
+      "file": "icon.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 168037,
+      "sha256": "da975bd3254633b2425ba5a1a91e9f429629a2f3a4754e2cb84c91ca62e64afc"
+    },
+    {
+      "name": "thumb_1_lasso",
+      "file": "thumb_1_lasso.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "bytes": 644240,
+      "sha256": "56e506bee78112fe4e38db2ec1e6e1ada03c0b8e0be1dfa2eff36c8721dbe734"
+    },
+    {
+      "name": "thumb_2_pen",
+      "file": "thumb_2_pen.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "bytes": 753020,
+      "sha256": "03cb55c268ac6197ebca73d7c9ebc85b48afd7b228d31d8bdf78349ce0472ea8"
+    },
+    {
+      "name": "thumb_3_storm",
+      "file": "thumb_3_storm.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "bytes": 583808,
+      "sha256": "d18f1c529855b7651639fc5a288b205fc1cee8246c0bfcaf23cd57624389b8c4"
+    },
+    {
+      "name": "thumb_4_zones",
+      "file": "thumb_4_zones.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "bytes": 595845,
+      "sha256": "a3487c360eb67339a7d4d758b7dca1ce1e06aeedf0800882460cf0d043793137"
+    },
+    {
+      "name": "pass_double",
+      "file": "pass_double.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 146870,
+      "sha256": "2efe74c3d53b987c8c7579811990e1e929cf5294cf070a739f0e2f38f505441a"
+    },
+    {
+      "name": "pass_vip",
+      "file": "pass_vip.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 125161,
+      "sha256": "b86a7a0c66f763c79f44d1ebbff5063afcfab06fd1025bd4f40049ac11298344"
+    },
+    {
+      "name": "pass_mega",
+      "file": "pass_mega.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 137226,
+      "sha256": "927b68a0b17c12be35a4289b3b328e021fdd35e4bfe8147e7db7d86201b9afc1"
+    },
+    {
+      "name": "pass_swift",
+      "file": "pass_swift.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 142350,
+      "sha256": "ba329772a454cfcc90a9bd66f7bc752196c949e48a1c54d3c855080dd576ed6d"
+    },
+    {
+      "name": "product_cash_s",
+      "file": "product_cash_s.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 150293,
+      "sha256": "23a99c6fed030e90aaf3268180fe1ed4ff55fb7f4416bd5acb229132c1986aff"
+    },
+    {
+      "name": "product_cash_m",
+      "file": "product_cash_m.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 157337,
+      "sha256": "7eb72ee6ee0ba49c5138fcaf3907c65017854d9826819f82e684a05ecb00aaea"
+    },
+    {
+      "name": "product_cash_l",
+      "file": "product_cash_l.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 154027,
+      "sha256": "c67847f0b3eb57426d19a385545b4ac14ed194a3528df5b287fb1ad759da71b6"
+    },
+    {
+      "name": "product_skip_zone",
+      "file": "product_skip_zone.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 128518,
+      "sha256": "4b54a42efd88d952dafd4e7f9a04ded0652f497a820cef178292424654515d80"
+    }
+  ]
+}

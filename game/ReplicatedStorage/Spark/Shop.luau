@@ -84,7 +84,6 @@ end
 -- Receipt decision (pure). info = ProcessReceipt receipt table. Returns one of:
 --   "grant", key  -> apply the reward, record the PurchaseId, save, then Granted
 --   "duplicate"   -> already granted in this profile: save again, then Granted
---   "closed"      -> the platform marks the receipt not Open: nothing owed
 --   "unknown"     -> product not in this build's catalog: NotProcessedYet
 --   "malformed"   -> bad receipt: NotProcessedYet
 function Shop.decide(info, hasReceipt)
@@ -93,11 +92,6 @@ function Shop.decide(info, hasReceipt)
 	end
 	if not validId(info.PlayerId) then return "malformed" end
 	if hasReceipt(info.PurchaseId) then return "duplicate" end
-	-- Newer receipts may carry a status; only an Open receipt is owed a grant.
-	if info.Status ~= nil then
-		local status = tostring(info.Status)
-		if not string.find(status, "Open", 1, true) then return "closed" end
-	end
 	local key = Shop.productKey(info.ProductId)
 	if not key then return "unknown" end
 	return "grant", key

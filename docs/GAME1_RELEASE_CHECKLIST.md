@@ -10,10 +10,12 @@ Plan: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Decisions: [GAME1_HYPE_DECISIONS
 - [x] H4 first-minute progressive disclosure, responsive phone layout, rarity reveal (offline).
 - [x] H5 store kit, update calendar, pre-release test guide, Studio test kit (offline/docs).
 - [ ] Owner pre-release test in Studio (guide above), all sections A–G.
-- [ ] Owner creates passes/products and runs `tools/set_monetization_ids.py`; a real purchase in a published private test place.
-- [ ] Audio uploads; icon and 4 thumbnails captured from the real game.
+- [x] R1 release prep (offline): `ProcessReceipt` re-verified against Roblox docs and fixed to wait for the buyer's save on join; models for all 12 species (Canyon/Aurora Sparks were invisible); Open Cloud tool `tools/roblox_cloud.py` (passes/products created not for sale, audio in priority order, store media, gated go-live); store art in `release/art` (icon, 4 thumbnails, 8 item icons).
+- [ ] Owner adds Open Cloud key scopes (GAME1_OWNER_TASKS.md §1); agent then creates items, uploads audio and store media.
+- [ ] Owner approves go-live of purchases; a real purchase of each kind in a published private test place.
+- [ ] Audio uploads complete (10/month unverified); thumbnails replaced with real Studio captures when available.
 - [ ] Experience settings: Max Players 6, genre, maturity questionnaire, private servers.
-- [ ] Known gaps accepted or fixed: Canyon/Aurora use fallback behaviours; real receipt API re-checked on Creator Hub.
+- [ ] Known gaps accepted or fixed: Canyon/Aurora use fallback behaviours (models now exist; bespoke behaviours are weeks 2–3 of the update calendar).
 - [ ] **Owner approval before any public release.**
 
 

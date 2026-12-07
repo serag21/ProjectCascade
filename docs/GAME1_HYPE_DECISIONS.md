@@ -69,3 +69,8 @@ The HUD shows a countdown to the next storm. Storm Sparks expire 10 s after the 
 **H-19 Rarity reveal.** Banking a Rare-or-better Spark shows a short centre card: rarity, species, $/s, with a sting (Legendary and up holds longer). One card at a time, no flashing, no scale pop in reduced motion. The bank pop also says when weaker Sparks were sold and for how much.
 
 **H-20 Studio TestKit.** In Studio only, F6 adds the next goal's cost in cash and F7 cycles storm, mega storm and off, so the owner can test zones, rebirth and storms in minutes. Live servers refuse the action (tested in scenario S). No effect on players.
+
+**H-21 Store setup by Open Cloud, nothing on sale until approval.** Passes and products are created with `isForSale=false` and the game keeps their IDs at 0 until `go-live --owner-approved`, which flips them on sale and writes the IDs in one step. Store art is rendered from the same part data the game builds creatures from, and is labelled as illustration until real captures exist.
+
+**H-22 Receipts wait for the save.** Roblox calls `ProcessReceipt` when a buyer joins and does not retry `NotProcessedYet` until the next purchase or rejoin, so the handler yields (up to 120 s, while the buyer is in the server) for the profile to load.
+

@@ -467,7 +467,7 @@ local Creatures = {
 			silhouette = {
 				gait = "continuous roll-spin; faster = about to blink",
 				height = 3.9,
-				parts = 7,
+				parts = 8,
 				read = "five-point star that spins like a pinwheel around a round face",
 				width = 3.9,
 			},

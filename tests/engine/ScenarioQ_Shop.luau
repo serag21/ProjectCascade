@@ -56,6 +56,16 @@ e.advance(0.5)
 check(tycoon(plain).cash - cash1 < 5000, "Duplicate receipt pays nothing")
 check(e.processReceipt({PurchaseId = "r-2", PlayerId = 7002, ProductId = 55555}) == "NotProcessedYet", "Unknown product not acknowledged")
 check(e.processReceipt({PurchaseId = "r-3", PlayerId = 424242, ProductId = 901}) == "NotProcessedYet", "Absent player not acknowledged")
+-- Store-tab purchase: ProcessReceipt fires on join, before the profile loads
+-- (two injected DataStore failures keep the load retrying). The callback must
+-- wait for the profile rather than return NotProcessedYet, which the platform
+-- would not retry until the next purchase or rejoin.
+e.storeFailures = 2
+local late = e.addPlayer(7009, "LateBuyer")
+check(h:state(late) == nil or not h:state(late).ready, "Buyer still loading when the receipt arrives")
+check(e.processReceipt({PurchaseId = "r-join", PlayerId = 7009, ProductId = 901}) == "PurchaseGranted", "Receipt on join waits for the profile, then grants")
+check(tycoon(late).cash >= 5000, "Join receipt paid the Cash Pouch")
+e.storeFailures = 0
 check(e.processReceipt({PurchaseId = 7, PlayerId = 7002, ProductId = 901}) == "NotProcessedYet", "Malformed receipt not acknowledged")
 check(e.processReceipt({PurchaseId = "r-4", PlayerId = 7002, ProductId = 904}) == "PurchaseGranted" and tycoon(plain).zone == 2, "Unlock Next Zone")
 
@@ -82,8 +92,8 @@ local profiles = e.stores["global:SparkStampedeProfiles_v1:global"]
 local record = e.recOf(profiles).internal.values["player:7002"]
 local receipts = record and record.data and record.data.tycoon and record.data.tycoon.receipts or {}
 check(table.find(receipts, "r-1") and table.find(receipts, "r-4") and table.find(receipts, "r-5"), "Receipts persisted")
--- Ownership lookups are bounded: one call per enabled pass per join (+ verifications).
-check(e.ownsCalls <= 4 * 2 + 3, "Bounded ownership calls (" .. e.ownsCalls .. ")")
+-- Ownership lookups are bounded: one call per enabled pass per join, three joins (+ verifications).
+check(e.ownsCalls <= 4 * 3 + 3, "Bounded ownership calls (" .. e.ownsCalls .. ")")
 -- Client: the SHOP button appears once IDs exist; the panel builds every row
 -- and its buttons prompt purchases without script errors.
 local c = e.addPlayer(7003)

@@ -18,11 +18,11 @@ Everything the store page needs, written to match what the build actually does. 
 > ⚡ Every Spark you bank joins YOUR pen and earns cash every second, even while you're away (up to 2 hours).
 > 🌈 Find Rare, Epic, Legendary, Mythic and Secret Sparks. Big, Huge and Colossal ones. Gold and Rainbow ones!
 > 🌩️ SPARK STORM every 15 minutes: rare Sparks everywhere for 60 seconds.
-> 🌈 MEGA STORM every Saturday (10 AM Pacific): x3 cash and a Mythic Spark in every zone!
+> 🌈 MEGA STORM every Saturday (18:00 UTC; the in-game timer counts down): x3 cash and a Mythic Spark in every zone!
 > 🏜️ Unlock Fizz Canyon and Aurora Arcade for richer Sparks.
 > 🔁 Rebirth for +50% cash forever.
 > 🎁 Daily Gift (missing a day never resets it) and codes: LASSO, SPARKS, STAMPEDE
-> 👫 Play with friends for +10% cash each!
+> 👫 Play with friends for +10% cash each (up to +30%)!
 >
 > All odds are shown in-game (PEN → SEE ODDS). Purchases are optional and never change odds.
 
