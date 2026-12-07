@@ -1,5 +1,22 @@
 # SPARK STAMPEDE — release checklist
 
+## Hype release "Lasso a Spark" — 2026-12-07 (offline only)
+
+Plan: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Decisions: [GAME1_HYPE_DECISIONS.md](GAME1_HYPE_DECISIONS.md). Owner: [GAME1_OWNER_TASKS.md](GAME1_OWNER_TASKS.md), [GAME1_PRERELEASE_TEST.md](GAME1_PRERELEASE_TEST.md), [GAME1_STORE_KIT.md](GAME1_STORE_KIT.md).
+
+- [x] H1 pen, idle and offline income, rarity/size/mutation traits (offline).
+- [x] H2 store: 4 passes, 4 products, idempotent receipts, ships disabled (offline).
+- [x] H3 cash zones (Canyon, Aurora), Spark Storm and Mega Storm, leaderstats, odds panel (offline).
+- [x] H4 first-minute progressive disclosure, responsive phone layout, rarity reveal (offline).
+- [x] H5 store kit, update calendar, pre-release test guide, Studio test kit (offline/docs).
+- [ ] Owner pre-release test in Studio (guide above), all sections A–G.
+- [ ] Owner creates passes/products and runs `tools/set_monetization_ids.py`; a real purchase in a published private test place.
+- [ ] Audio uploads; icon and 4 thumbnails captured from the real game.
+- [ ] Experience settings: Max Players 6, genre, maturity questionnaire, private servers.
+- [ ] Known gaps accepted or fixed: Canyon/Aurora use fallback behaviours; real receipt API re-checked on Creator Hub.
+- [ ] **Owner approval before any public release.**
+
+
 Created 2026-10-25; updated 2026-11-05. **Release candidate: offline build only. NOT release-ready until V1–V12 pass in Studio. Public publishing and monetization: NOT AUTHORIZED.**
 
 ## Final production plan execution — 2026-11-05 (offline only)

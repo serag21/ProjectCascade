@@ -519,6 +519,8 @@ for _,def in ipairs(DesignCreatures.species) do TYCOON_CATALOG[def.id]={value=de
 local traitRandom=Random.new(4242)
 local function traitNext() return traitRandom:NextNumber() end
 local stormModes={} -- [biome]=nil|"storm"|"mega" (H3)
+-- forced/forcedUntil: Studio-only test override (TestKit), never set live.
+local stormState={mode=nil,checkedAt=-math.huge,forced=nil,forcedUntil=0}
 local loadPasses=nil -- assigned by the Marketplace block (H2)
 local SHOP_ENABLED=Shop.anyEnabled() -- false until the owner sets real IDs
 local updateLeaderstats
@@ -1502,6 +1504,25 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 		end
 		s.active=true
 		metric(player,s,"first_action")
+	elseif action=="TestKit" then
+		-- Studio-only shortcuts for the owner's pre-release test (F6 cash, F7 storm).
+		-- Refused (and counted as malformed) on live servers.
+		if not RunService:IsStudio() or type(payload)~="table" then s.exploit.malformed+=1; return end
+		local t=s.profile.tycoon
+		if payload.op=="cash" then
+			local goal=if t.zone<#Tycoon.ZONE_COST then Tycoon.zoneCost(t.zone+1) else Tycoon.rebirthCost(t.rebirths)
+			local added=Tycoon.addCash(t,goal)
+			s.incomeDirty=true; Lifecycle.markDirty(s)
+			feedback(player,"Tycoon","STUDIO TEST: +"..Traits.money(added))
+		elseif payload.op=="storm" then
+			-- Cycles none -> storm -> mega -> none for this Studio server.
+			local nextMode=if stormState.forced==nil then "storm" elseif stormState.forced=="storm" then "mega" else nil
+			stormState.forced=nextMode; stormState.forcedUntil=if nextMode then os.time()+(if nextMode=="mega" then 120 else 60) else 0
+			stormState.checkedAt=-math.huge
+			if nextMode==nil then stormState.mode="ended" end
+			feedback(player,"Hint","STUDIO TEST: storm "..tostring(nextMode or "off"))
+		end
+		send(player,s)
 	elseif action=="Tune" then
 		-- F9 tuning panel: Studio only, session only, clamped to Tuning.Ranges.
 		if not RunService:IsStudio() or type(payload)~="table" then s.exploit.malformed+=1; return end
@@ -2150,7 +2171,6 @@ local podiumCycle={}
 -- to clients for the Studio-only F8 overlay.
 local heartbeatTick
 -- BEGIN STORMS (hype release H3). Schedule from Storm.luau (same on every server).
-local stormState={mode=nil,checkedAt=-math.huge}
 local function stormBurst(biome,ctx,mode,duration)
 	local pool={}
 	for _,def in ipairs(DesignCreatures.species) do if (def.biome or 1)==biome then table.insert(pool,def) end end
@@ -2177,6 +2197,11 @@ end
 local function updateStorm()
 	if not Config.Storm.enabled then return end
 	local mode,endsAt=Storm.at(os.time())
+	if stormState.forced~=nil and os.time()<stormState.forcedUntil then
+		mode,endsAt=stormState.forced,stormState.forcedUntil
+	elseif stormState.forced~=nil then
+		stormState.forced=nil
+	end
 	if mode==stormState.mode then return end
 	stormState.mode=mode
 	for biome=1,#world.arenas do stormModes[biome]=mode end

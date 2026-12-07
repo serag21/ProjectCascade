@@ -67,3 +67,5 @@ The HUD shows a countdown to the next storm. Storm Sparks expire 10 s after the 
 - *Offline:* `SparkMoneyLayout.spec` (116 assertions) checks all three reference viewports: on screen, no overlap with HUD v2 elements or reserved thumbstick/jump areas, touch targets ≥ 30 px (phone) / 44 px.
 
 **H-19 Rarity reveal.** Banking a Rare-or-better Spark shows a short centre card: rarity, species, $/s, with a sting (Legendary and up holds longer). One card at a time, no flashing, no scale pop in reduced motion. The bank pop also says when weaker Sparks were sold and for how much.
+
+**H-20 Studio TestKit.** In Studio only, F6 adds the next goal's cost in cash and F7 cycles storm, mega storm and off, so the owner can test zones, rebirth and storms in minutes. Live servers refuse the action (tested in scenario S). No effect on players.

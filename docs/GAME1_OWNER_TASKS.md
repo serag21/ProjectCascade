@@ -54,8 +54,13 @@ These could not be checked offline (the container cannot reach Roblox's document
 - Buy a pass and confirm the effect applies without rejoining.
 - Re-check Creator Hub's current developer-product guidance. The server uses the `ProcessReceipt` callback and also honours a receipt `Status` field if one is present (only `Open` receipts are granted). If the docs now require `BindReceiptHandler`, tell the agent.
 
-## 3. Later items (added as H3–H5 land)
+## 3. The pre-release test (about 45 minutes)
 
-- Audio uploads (see [GAME1_BUILD2_ASSET_KIT.md](GAME1_BUILD2_ASSET_KIT.md)), icon and thumbnails.
-- Experience settings: Max Players 6, genre, maturity questionnaire, private servers.
-- The pre-release play test (about 45 minutes, guide provided), name approval and publishing.
+Follow [GAME1_PRERELEASE_TEST.md](GAME1_PRERELEASE_TEST.md). It uses a Studio-only test kit (F6 cash, F7 storms) so zones, rebirth and storms take minutes.
+
+## 4. Store page and settings (about 30 minutes, after the test)
+
+- Name, description, icon and thumbnails: [GAME1_STORE_KIT.md](GAME1_STORE_KIT.md).
+- Audio uploads: [GAME1_BUILD2_ASSET_KIT.md](GAME1_BUILD2_ASSET_KIT.md).
+- Experience settings: Max Players 6, genre, maturity questionnaire, private servers on.
+- Approve the name and publish (the agent never publishes).

@@ -1,6 +1,6 @@
 {
-  "updated_utc": "2026-12-06",
-  "session": "cloud implementation session: Build 2 after the owner Checkpoint 1 playtest (claude/meadow-stage1-checkpoint1)",
+  "updated_utc": "2026-12-07",
+  "session": "cloud session: hype pivot H1-H5 (claude/meadow-stage1-checkpoint1)",
   "branch": "claude/meadow-stage1-checkpoint1",
   "push_status": "pushed; see the Build 2 handoff message for the verified remote tip SHA and build ID",
   "mode": "offline-only; no Studio; scheduling paused by owner; unattended tests disabled",
@@ -36,7 +36,8 @@
     "B2_gate_A_fundamentals": "done offline (a99bdb5): Beam ribbon, catch preview, huddle, guided first catch, tuning, perf pass",
     "B2_gate_B_personality": "done offline (5ab4597): chain-tier ribbon + FEVER, creature voices, idle emotes, Golden Runaway",
     "B2_gate_C_progression": "done offline (847ef36): loop-keyed upgrades, results recap + next goal, Best Loop card, loop goals",
-    "B2_gate_D_handoff": "done offline: asset kit, Build 2 playtest guide, full checks, installer; Studio validation pending (owner playtest)"
+    "B2_gate_D_handoff": "done offline: asset kit, Build 2 playtest guide, full checks, installer; Studio validation pending (owner playtest)",
+    "H1_H5_hype_release_prep": "done offline (shop, zones, storms, first-minute clarity, store kit, pre-release test)"
   },
   "commands": {
     "all_checks": "python3 tools/run_checks.py",
@@ -74,5 +75,5 @@
     "handoff": "docs/GAME1_CHECKPOINT1.md",
     "build_id": "printed by tools/build_studio_install.py and shown first in the Studio-only F8 overlay"
   },
-  "next_step": "Owner Build 2 playtest (docs/GAME1_BUILD2_PLAYTEST.md); stage 2 of the Fable route waits for it"
+  "next_step": "Owner runs docs/GAME1_PRERELEASE_TEST.md in Studio and completes docs/GAME1_OWNER_TASKS.md; no Studio validation exists yet."
 }

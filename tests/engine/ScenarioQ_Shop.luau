@@ -71,6 +71,12 @@ e.advance(0.5)
 local sackOnce = cash3 - cash2
 check(sackOnce >= 20000 and tycoon(plain).cash - cash3 < 20000, "Cash Sack paid exactly once across the retry")
 
+-- The Studio-only test kit is refused on a live (non-Studio) server.
+local cashTk = tycoon(plain).cash
+h:send(plain, "TestKit", {op = "cash"}); h:send(plain, "TestKit", {op = "storm"}); e.advance(0.5)
+local studioMsg = false
+for _, f in ipairs(h:feedbackOf(plain)) do if string.find(f.text or "", "STUDIO TEST", 1, true) then studioMsg = true end end
+check(tycoon(plain).cash - cashTk < 100000 and not studioMsg, "TestKit refused outside Studio")
 -- The receipt ids are in the saved profile.
 local profiles = e.stores["global:SparkStampedeProfiles_v1:global"]
 local record = e.recOf(profiles).internal.values["player:7002"]

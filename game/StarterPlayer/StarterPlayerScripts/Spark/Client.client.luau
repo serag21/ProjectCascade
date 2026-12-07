@@ -554,6 +554,16 @@ tycoonUi = TycoonUi.new({gui = gui, money = Traits.money, reducedMotion = reduce
 	shop = ShopView.builder({Shop = Shop, marketplace = game:GetService("MarketplaceService"), player = player,
 		money = Traits.money})})
 
+-- Studio-only test kit for the pre-release test: F6 = cash for the next goal,
+-- F7 = cycle storm / mega storm / off. The server refuses both outside Studio.
+if RunService:IsStudio() then
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then return end
+		if input.KeyCode == Enum.KeyCode.F6 then Action:FireServer("TestKit", {op = "cash"})
+		elseif input.KeyCode == Enum.KeyCode.F7 then Action:FireServer("TestKit", {op = "storm"}) end
+	end)
+end
+
 -- Frame loop --------------------------------------------------------------------------
 RunService.RenderStepped:Connect(function(dt)
 	local now = os.clock()

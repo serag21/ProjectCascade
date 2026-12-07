@@ -9,7 +9,8 @@ Branch `claude/meadow-stage1-checkpoint1`. The owner removed intermediate playte
 - H2 monetization: 4 passes, 4 developer products, idempotent receipts saved before acknowledging, client SHOP with live prices and exact rewards. Ships disabled until the owner sets IDs ([owner tasks](GAME1_OWNER_TASKS.md)). Checks: 106/106.
 - H3 retention: Canyon and Aurora live as cash zones (queued travel, behaviour fallbacks), Spark Storm every 15 min and weekly Mega Storm, leaderstats, odds panel, ZONES panel. Checks: 108/108.
 - H4: money HUD hidden until the first bank, responsive phone layout (tested on all reference viewports), rarity reveal card. Checks: 110/110.
-- Next: H5 store kit and release checklist, then the owner's pre-release test.
+- H5 (done offline): store kit (`docs/GAME1_STORE_KIT.md`), pre-release test script (`docs/GAME1_PRERELEASE_TEST.md`), consolidated owner tasks, release checklist hype section, Studio-only TestKit (F6 cash, F7 storm cycle; refused on live servers, scenario S). 110/110 offline checks.
+- Next: owner's comprehensive pre-release test in Studio (nothing has run in Studio yet), then fixes from that test, then owner approval before any public release.
 
 ## Build 2: response to the owner's Checkpoint 1 playtest (2026-12-06)
 
