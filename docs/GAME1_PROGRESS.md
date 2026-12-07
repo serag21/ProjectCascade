@@ -8,7 +8,8 @@ Branch `claude/meadow-stage1-checkpoint1`. The owner removed intermediate playte
 - `python3 tools/run_checks.py`: 101/101 passed (offline; not Studio).
 - H2 monetization: 4 passes, 4 developer products, idempotent receipts saved before acknowledging, client SHOP with live prices and exact rewards. Ships disabled until the owner sets IDs ([owner tasks](GAME1_OWNER_TASKS.md)). Checks: 106/106.
 - H3 retention: Canyon and Aurora live as cash zones (queued travel, behaviour fallbacks), Spark Storm every 15 min and weekly Mega Storm, leaderstats, odds panel, ZONES panel. Checks: 108/108.
-- Next: H4 juice, mobile layout and performance budgets.
+- H4: money HUD hidden until the first bank, responsive phone layout (tested on all reference viewports), rarity reveal card. Checks: 110/110.
+- Next: H5 store kit and release checklist, then the owner's pre-release test.
 
 ## Build 2: response to the owner's Checkpoint 1 playtest (2026-12-06)
 

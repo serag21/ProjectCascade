@@ -425,7 +425,16 @@ Feedback.OnClientEvent:Connect(function(data)
 				)
 				local rgb = Traits.RARITIES[item.r].color
 				if tycoonUi then
+					if (pen.sold or 0) > 0 then
+						message ..= string.format("   Sold %d for %s", pen.sold, Traits.money(pen.soldCash or 0))
+					end
 					tycoonUi.pop(message, Color3.fromRGB(rgb[1], rgb[2], rgb[3]))
+					-- Rare or better: the reveal card (H4).
+					if item.r >= 3 then
+						tycoonUi.reveal({rarity = rarity, tier = item.r, rate = pen.bestRate,
+							detail = (if extraName ~= "" then extraName .. " " else "") .. def.name,
+							color = if item.r == 7 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(rgb[1], rgb[2], rgb[3])})
+					end
 				end
 			end
 		end

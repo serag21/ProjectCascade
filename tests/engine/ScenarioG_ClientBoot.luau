@@ -61,6 +61,14 @@ end
 e.advance(0.6)
 s = h:state(p)
 check(s.carry == 3, "The client's own ribbon caught the starter pod (" .. s.carry .. ")")
+-- H4 progressive disclosure: no money HUD before the first Sparks reach the pen.
+local function moneyVisible()
+	for _, d in ipairs(p.PlayerGui:GetDescendants()) do
+		if d.Name == "Cash" and d:IsA("Frame") and d.Parent and d.Parent.Name == "Tycoon" then return d.Visible end
+	end
+	return nil
+end
+check(moneyVisible() == false, "Money HUD hidden before the first bank")
 local claims = 0
 for _, entry in ipairs(e.remoteLog) do
 	if entry.remote == "Action" and entry.args and entry.args[1] == "Loop" then claims += 1 end
@@ -74,6 +82,7 @@ e.advance(1)
 h:assertClean("client session")
 s = h:state(p)
 check(s.profile.totalBanked >= 1, "Client-driven catches banked (" .. s.profile.totalBanked .. ")")
+check(moneyVisible() == true, "Money HUD appears once the pen has Sparks")
 -- Open every menu panel via any bound menu action, then let state refreshes run.
 for name in pairs(e.boundActions) do
 	if string.find(string.lower(name), "menu", 1, true) then

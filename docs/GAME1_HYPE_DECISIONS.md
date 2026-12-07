@@ -57,3 +57,13 @@ The HUD shows a countdown to the next storm. Storm Sparks expire 10 s after the 
 **H-15 leaderstats.** The player list shows Rebirths (sort key) and abbreviated Cash, as genre players expect. These are display-only; the profile stays authoritative.
 
 **H-16 Odds panel.** PEN → SEE ODDS shows every rarity at normal, storm and mega-storm odds, plus size and colour odds and their cash multipliers, from the same `Traits.odds` tables the server rolls with. The panel says odds never change with purchases.
+
+## H4: first-minute clarity, mobile layout, juice
+
+**H-17 The money HUD waits for the first bank.** A brand-new player sees only the catch loop. The cash counter, storm timer and side buttons appear once the first Sparks reach the pen, with a one-line pop ("Your pen is earning cash!"). Returning players see them at once. Reason: the 10 s / 20 s hook targets in AGENTS.md; six buttons and a $0 counter compete with the first catch.
+- *Offline:* ScenarioG checks the HUD is hidden before the first bank and visible after.
+
+**H-18 Responsive money HUD.** `MoneyLayout.compute` puts the counter and a 6-button column under the parade bar on desktop and tablet, and a compact 2×3 grid on phones (height < 520). The first layout overlapped the tablet thumbstick and ran off a 354 px-tall phone screen. The storm banner moved below the toast line.
+- *Offline:* `SparkMoneyLayout.spec` (116 assertions) checks all three reference viewports: on screen, no overlap with HUD v2 elements or reserved thumbstick/jump areas, touch targets ≥ 30 px (phone) / 44 px.
+
+**H-19 Rarity reveal.** Banking a Rare-or-better Spark shows a short centre card: rarity, species, $/s, with a sting (Legendary and up holds longer). One card at a time, no flashing, no scale pop in reduced motion. The bank pop also says when weaker Sparks were sold and for how much.

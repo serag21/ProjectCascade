@@ -6,6 +6,7 @@
 --   * One modal panel at a time; Esc / the X closes it. Never opens by itself mid-round.
 --   * Pop text for banked Sparks, gifts, codes and the welcome-back credit.
 local TweenService = game:GetService("TweenService")
+local MoneyLayout = require(script.Parent:WaitForChild("MoneyLayout"))
 local TycoonUi = {}
 
 local INK = Color3.fromRGB(28, 35, 66)
@@ -68,24 +69,36 @@ function TycoonUi.new(ctx)
 	local root = make("Frame", ctx.gui, {Name = "Tycoon", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5})
 
 	-- Cash counter.
-	local cashBox = make("Frame", root, {Name = "Cash", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.36, 0),
+	local cashBox = make("Frame", root, {Name = "Cash", Position = UDim2.fromOffset(12, 68),
 		Size = UDim2.fromOffset(210, 62), BackgroundColor3 = INK, BackgroundTransparency = 0.25})
 	corner(cashBox, 14)
 	local cashText = text(cashBox, {Name = "Amount", Size = UDim2.new(1, -16, 0.62, 0), Position = UDim2.fromOffset(8, 2),
 		TextColor3 = MONEY, TextXAlignment = Enum.TextXAlignment.Left})
 	local rateText = text(cashBox, {Name = "Rate", Size = UDim2.new(1, -16, 0.34, 0), Position = UDim2.new(0, 8, 0.62, 0),
 		Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left})
-	local stormBanner = text(root, {Name = "Storm", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 92),
+	local stormBanner = text(root, {Name = "Storm", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 100),
 		Size = UDim2.fromOffset(420, 34), TextColor3 = PINK, Visible = false})
 	-- Next-storm countdown above the cash counter (storms are free and announced).
-	local stormTimer = text(root, {Name = "StormTimer", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 0.36, -34),
-		Size = UDim2.fromOffset(210, 22), Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(190, 220, 255),
+	local stormTimer = text(root, {Name = "StormTimer", Position = UDim2.fromOffset(14, 46),
+		Size = UDim2.fromOffset(210, 20), Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(190, 220, 255),
 		TextXAlignment = Enum.TextXAlignment.Left})
 
 	-- Side buttons.
-	local side = make("Frame", root, {Name = "Side", AnchorPoint = Vector2.new(0, 0), Position = UDim2.new(0, 12, 0.36, 40),
+	local side = make("Frame", root, {Name = "Side", Position = UDim2.fromOffset(12, 138),
 		Size = UDim2.fromOffset(120, 310), BackgroundTransparency = 1})
-	make("UIListLayout", side, {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder})
+	local grid = make("UIGridLayout", side, {CellSize = UDim2.fromOffset(120, 44), CellPadding = UDim2.fromOffset(6, 6),
+		FillDirection = Enum.FillDirection.Horizontal, SortOrder = Enum.SortOrder.LayoutOrder})
+	-- Responsive placement (MoneyLayout, tested against every reference viewport).
+	local function relayout()
+		local camera = workspace.CurrentCamera
+		local size = if camera then camera.ViewportSize else Vector2.new(1280, 684)
+		local L = MoneyLayout.compute(size.X, size.Y)
+		local function put(o, r) o.Position = UDim2.fromOffset(r[1], r[2]); o.Size = UDim2.fromOffset(r[3], r[4]) end
+		put(stormTimer, L.stormTimer); put(cashBox, L.cash); put(side, L.side)
+		grid.CellSize = UDim2.fromOffset(L.cell.w, L.cell.h)
+		grid.CellPadding = UDim2.fromOffset(L.gap, L.gap)
+	end
+	if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(relayout) end
 	local panel, panelTitle, panelBody
 	local openName = nil
 	local builders = {}
@@ -112,6 +125,8 @@ function TycoonUi.new(ctx)
 		sideButtons[def[1]] = b
 	end
 	sideButtons.SHOP.Visible = false -- shown by state() once real products exist
+	relayout()
+	cashBox.Visible = false; side.Visible = false; stormTimer.Visible = false -- until state() says otherwise
 
 	-- Panel.
 	panel = make("Frame", root, {Name = "Panel", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52),
@@ -267,10 +282,48 @@ function TycoonUi.new(ctx)
 		end
 	end
 
+	-- Rarity reveal (H4): banking a Rare-or-better Spark shows a short centre
+	-- card. One at a time (a newer reveal replaces the old); no flashing; the
+	-- reduced-motion setting skips the scale pop.
+	local revealCard
+	function self.reveal(info)
+		if type(info) ~= "table" then return end
+		if revealCard then revealCard:Destroy(); revealCard = nil end
+		local color = info.color or GOLD
+		local card = make("Frame", root, {Name = "Reveal", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3),
+			Size = UDim2.fromOffset(360, 112), BackgroundColor3 = INK, BackgroundTransparency = 0.15, ZIndex = 25})
+		corner(card, 18); stroke(card, color, 4)
+		make("UISizeConstraint", card, {MaxSize = Vector2.new(360, 112), MinSize = Vector2.new(240, 84)})
+		text(card, {Name = "Rarity", Text = string.upper(info.rarity or "") .. "!", TextColor3 = color, Size = UDim2.new(1, -16, 0.5, 0),
+			Position = UDim2.fromOffset(8, 4), ZIndex = 26})
+		text(card, {Name = "Detail", Text = (info.detail or "") .. "\n" .. money(info.rate or 0) .. "/s in your pen", Font = Enum.Font.GothamBold,
+			Size = UDim2.new(1, -16, 0.46, 0), Position = UDim2.new(0, 8, 0.52, 0), ZIndex = 26})
+		revealCard = card
+		if not ctx.reducedMotion() then
+			local scale = make("UIScale", card, {Scale = 0.6})
+			TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+		end
+		if ctx.sfx then ctx.sfx(if (info.tier or 3) >= 5 then "stampede_stinger" else "tech_stinger") end
+		task.delay(if (info.tier or 3) >= 5 then 2.6 else 1.8, function()
+			if revealCard == card then revealCard = nil end
+			card:Destroy()
+		end)
+	end
+
 	function self.state(s)
 		if type(s) ~= "table" or type(s.tycoon) ~= "table" then return end
 		latest, stateAt = s, os.clock()
 		local t = s.tycoon
+		-- First minute: nothing but the catch loop. The money HUD appears once the
+		-- first Sparks are in the pen (or for any returning player).
+		local started = (t.count or 0) > 0 or (t.cash or 0) > 0 or (t.rebirths or 0) > 0
+		if started ~= self.started then
+			if started and self.started == false then
+				self.pop("Your pen is earning cash! Open PEN to see your Sparks", MONEY)
+			end
+			self.started = started
+			cashBox.Visible = started; side.Visible = started; stormTimer.Visible = started
+		end
 		sideButtons.GIFT.Badge.Visible = t.giftReady == true
 		-- The SHOP only appears once the owner has created real products.
 		sideButtons.SHOP.Visible = t.shop == true
