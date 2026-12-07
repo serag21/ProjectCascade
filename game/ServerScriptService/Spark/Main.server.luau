@@ -28,6 +28,7 @@ local Traits = require(Shared.Traits)
 local Tycoon = require(Shared.Tycoon)
 local Shop = require(Shared.Shop)
 local Storm = require(Shared.Storm)
+local Collection = require(Shared.Collection)
 local Design = Shared:WaitForChild("Design")
 local DesignTuning = require(Design.Tuning)
 local Slice = require(Design.Slice)
@@ -273,6 +274,61 @@ local remixCycle=-1
 -- off, so the feel under test is identical for everyone: fixed tuning values.
 -- Build 2 (B2-11): upgrades are back on, re-keyed to the loop (dash recharge, snap
 -- reach, parade carry) on top of Design.Tuning; perks, Heat and the remix stay off.
+-- BEGIN COLLECTION STATE (creature desirability C2): Sparkdex rewards and Buddy
+-- powers, cached per session until the pen, Buddies or dex change.
+local DEX_IDS={}
+for _,def in ipairs(DesignCreatures.species) do table.insert(DEX_IDS,def.id) end
+-- Species income catalog (tycoon): design value and home zone (biome).
+local TYCOON_CATALOG={}
+for _,def in ipairs(DesignCreatures.species) do TYCOON_CATALOG[def.id]={value=def.value,zone=def.biome or 1} end
+local Desire={}
+function Desire.refresh(s)
+	local t=s.profile.tycoon
+	t.dex=Collection.sanitize(t.dex,DEX_IDS)
+	s.dexRewards=Collection.rewards(t.dex,DEX_IDS)
+	s.buddySlots=math.min(Tycoon.MAX_BUDDIES,s.dexRewards.buddySlots)
+	t.buddies=Collection.validBuddies(t.buddies,t.pen,s.buddySlots)
+	local items={}
+	for _,entry in ipairs(t.buddies) do local item=Traits.decode(entry); if item then table.insert(items,item) end end
+	s.buddyItems=items; s.buddyPowers=Collection.powers(items); s.collectionDirty=false
+	-- Client payload (Sparkdex panel, Buddy list), rebuilt only when dirty.
+	local milestones={}
+	for _,m in ipairs(Collection.MILESTONES) do
+		local have,goal=m.need(t.dex,DEX_IDS)
+		table.insert(milestones,{id=m.id,name=m.name,text=m.text,have=math.min(have,goal),goal=goal,done=have>=goal,
+			income=m.income,buddySlot=m.buddySlot,title=m.title})
+	end
+	local buddies={}
+	for i,item in ipairs(items) do
+		local p=Collection.POWERS[item.species]
+		local _,text=Collection.power(item.species,item)
+		table.insert(buddies,{entry=t.buddies[i],name=p and p.name or "",text=text})
+	end
+	-- Pen summary for Buddy picking: one row per distinct Spark, best first.
+	local counts,order={},{}
+	for _,entry in ipairs(t.pen) do
+		if not counts[entry] then counts[entry]=0; table.insert(order,entry) end
+		counts[entry]+=1
+	end
+	local rows={}
+	for _,entry in ipairs(order) do
+		local item=Traits.decode(entry)
+		local cat=item and TYCOON_CATALOG[item.species]
+		if cat then table.insert(rows,{entry=entry,count=counts[entry],rate=Traits.income(cat.value,item,cat.zone)}) end
+	end
+	table.sort(rows,function(a,b) if a.rate~=b.rate then return a.rate>b.rate end return a.entry<b.entry end)
+	for i=#rows,41,-1 do rows[i]=nil end
+	s.dexVersion=(s.dexVersion or 0)+1
+	s.dexPayload={pen=rows,dex=table.clone(t.dex),cells=Collection.cells(t.dex,DEX_IDS),total=#DEX_IDS*#Traits.RARITIES,
+		income=s.dexRewards.income,slots=s.buddySlots,buddies=buddies,milestones=milestones}
+end
+function Desire.powers(s)
+	if s.collectionDirty~=false or not s.buddyPowers then Desire.refresh(s) end
+	return s.buddyPowers
+end
+function Desire.rewards(s) Desire.powers(s); return s.dexRewards end
+-- Pen/Buddy/dex changed: recompute powers, stats and income on next read.
+function Desire.dirty(s) s.collectionDirty=true; s.incomeDirty=true; if s.mode~="trial" then s.stats=nil end end
 local SLICE_FIXED=not Slice.on("heat_and_perks")
 local UPGRADES_ON=Slice.on("upgrades")
 local function upgradeLevel(s,id)
@@ -284,9 +340,11 @@ local function loopStats(s,st)
 	local U=Config.Upgrades
 	-- Hype release (H2): owned passes add fixed, stated bonuses (Shop.EFFECTS).
 	local pass=Shop.effects(s.passes)
-	st.capacity=DesignTuning.parade.capacity+upgradeLevel(s,"basket")*U.basket.carryPerLevel+pass.capacity
-	st.dashRecharge=math.max(0.6,DesignTuning.dash.rechargeSeconds-upgradeLevel(s,"boots")*U.boots.rechargePerLevel-pass.recharge)
-	st.snapRadius=DesignTuning.ribbon.snapRadius+upgradeLevel(s,"magnet")*U.magnet.snapPerLevel+pass.snap
+	-- Buddy powers (Collection.POWERS) add small, stated bonuses on top.
+	local buddy=if s.profile and s.profile.tycoon then Desire.powers(s) else {}
+	st.capacity=DesignTuning.parade.capacity+upgradeLevel(s,"basket")*U.basket.carryPerLevel+pass.capacity+(buddy.carry or 0)
+	st.dashRecharge=math.max(0.6,DesignTuning.dash.rechargeSeconds-upgradeLevel(s,"boots")*U.boots.rechargePerLevel-pass.recharge-(buddy.recharge or 0))
+	st.snapRadius=DesignTuning.ribbon.snapRadius+upgradeLevel(s,"magnet")*U.magnet.snapPerLevel+pass.snap+(buddy.snap or 0)
 	st.medals=DesignTuning.scoring.medalsProvisional
 	return st
 end
@@ -299,9 +357,17 @@ local function stats(s)
 	return s.stats
 end
 local function capacity(s) return stats(s).capacity end
-local function speed(s) return s.walkOverride or DesignTuning.movement.walkSpeed+Shop.effects(s.passes).walk end
+local function speed(s)
+	if s.walkOverride then return s.walkOverride end
+	local buddy=if s.profile and s.profile.tycoon then Desire.powers(s) else {}
+	return DesignTuning.movement.walkSpeed+Shop.effects(s.passes).walk+(buddy.walk or 0)
+end
 local function dashCooldown(s) return stats(s).dashCooldown end
-local function parade(player,s) player:SetAttribute("SparkParade",table.concat(s.carry,",")) end
+-- Parade followers show each carried Spark's real rarity/size/mutation.
+local function parade(player,s)
+	local list=if s.carryTraits and #s.carryTraits==#s.carry then s.carryTraits else s.carry
+	player:SetAttribute("SparkParade",table.concat(list,","))
+end
 local function arenaClock() return os.clock()-arenaEpoch end
 local function arenaEvent(biome) return ArenaEvents.herd(arenaClock(),biome) end
 local function creatureBase(entry)
@@ -312,6 +378,17 @@ end
 local function rootOf(player)
 	local char = player.Character
 	return char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Humanoid")
+end
+-- Replicate equipped Buddies (followers everyone sees) and the owner's Rare
+-- Radar range; refresh walk speed (Turbo Paws).
+local function applyBuddies(player,s)
+	if not s.profile then return end
+	local buddy=Desire.powers(s)
+	player:SetAttribute("SparkBuddies",table.concat(s.profile.tycoon.buddies,","))
+	player:SetAttribute("SparkRadar",if (buddy.radar or 0)>0 then math.floor(buddy.radar) else nil)
+	if s.mode~="trial" then
+		local _,humanoid=rootOf(player); if humanoid then humanoid.WalkSpeed=speed(s) end
+	end
 end
 local function clearStarters(userId)
 	for id,c in pairs(herd) do
@@ -513,9 +590,6 @@ local function beatAt(clock)
 end
 local STARTER_HOME={x=-12,z=48} -- private starter trio home (south lawn)
 -- BEGIN TYCOON (hype release H1: pen, income, traits)
--- Species income catalog: design value and home zone (biome).
-local TYCOON_CATALOG={}
-for _,def in ipairs(DesignCreatures.species) do TYCOON_CATALOG[def.id]={value=def.value,zone=def.biome or 1} end
 local traitRandom=Random.new(4242)
 local function traitNext() return traitRandom:NextNumber() end
 local stormModes={} -- [biome]=nil|"storm"|"mega" (H3)
@@ -524,8 +598,14 @@ local stormState={mode=nil,checkedAt=-math.huge,forced=nil,forcedUntil=0}
 local loadPasses=nil -- assigned by the Marketplace block (H2)
 local SHOP_ENABLED=Shop.anyEnabled() -- false until the owner sets real IDs
 local updateLeaderstats
-local function incomeContext(_player,s)
-	return {double=s.passes and s.passes.double==true,vip=s.passes and s.passes.vip==true,friends=s.friendCount or 0,mega=stormModes[s.biome]=="mega"}
+local function incomeContext(player,s)
+	-- Sparkdex milestones + Buddy powers: an additive bonus (Tycoon.multiplier).
+	local buddy=Desire.powers(s)
+	local others=0
+	for other,session in pairs(sessions) do if other~=player and session.ready then others+=1 end end
+	local bonus=s.dexRewards.income+(buddy.income or 0)+(buddy.rally or 0)*math.min(3,others)
+		+(if stormModes[s.biome] then buddy.storm or 0 else 0)
+	return {double=s.passes and s.passes.double==true,vip=s.passes and s.passes.vip==true,friends=s.friendCount or 0,mega=stormModes[s.biome]=="mega",bonus=bonus}
 end
 -- Friends in the server (+10 % income each, max +30 %). IsFriendsWith yields, so
 -- this runs in its own thread on join/leave and only marks income dirty.
@@ -539,7 +619,7 @@ local function refreshFriends()
 					if ok and isFriend then friends+=1 end
 				end
 			end
-			if s.friendCount~=friends then s.friendCount=friends; s.incomeDirty=true end
+			s.friendCount=friends; s.incomeDirty=true -- also re-counts Royal Rally players
 		end
 	end)
 end
@@ -551,6 +631,80 @@ local function incomeRate(player,s)
 		s.incomeCtx=incomeContext(player,s)
 	end
 	return s.incomeBase*Tycoon.multiplier(t,s.incomeCtx)
+end
+-- Rare arrivals and captures (C2): Legendary tells its zone, Mythic/Secret the
+-- whole server. Rate limited so a lucky streak never spams banners.
+Desire.spawnQueue={}
+Desire.lastAnnounce={zone={},server=-math.huge}
+function Desire.queueSpawn(c,scope)
+	if #Desire.spawnQueue<8 then table.insert(Desire.spawnQueue,{c=c,scope=scope,at=os.clock()}) end
+end
+local function announceAllowed(scope,biome,now)
+	if scope=="server" then
+		if now-Desire.lastAnnounce.server<20 then return false end
+		Desire.lastAnnounce.server=now
+	else
+		if now-(Desire.lastAnnounce.zone[biome] or -math.huge)<15 then return false end
+		Desire.lastAnnounce.zone[biome]=now
+	end
+	return true
+end
+local function announce(scope,biome,kind,text,extra)
+	for other,session in pairs(sessions) do
+		if session.ready and other.Parent==Players and session.mode~="trial" and (scope=="server" or session.biome==biome) then
+			Feedback:FireClient(other,{kind=kind,text=text,extra=extra})
+		end
+	end
+end
+function Desire.flushSpawns()
+	local now=os.clock()
+	local queue=Desire.spawnQueue; Desire.spawnQueue={}
+	for _,q in ipairs(queue) do
+		local c=q.c
+		if now-q.at<=5 and not c.claimed and not c.gone and announceAllowed(q.scope,c.biome,now) then
+			local rarity=Traits.RARITIES[c.traits.r]
+			local where=Config.Biomes[c.biome] and Config.Biomes[c.biome].name or "the arena"
+			announce(q.scope,c.biome,"RareSpawn",string.format("A %s %s appeared in %s!",rarity.name,c.def.name or c.def.id,where),
+				{species=c.def.id,r=c.traits.r,biome=c.biome,id=c.id,x=c.x,z=c.z})
+		end
+	end
+end
+function Desire.onKeep(player,s,creature)
+	local tier=Collection.tier(creature.traits and creature.traits.r or 1)
+	if not tier.announce then return end
+	local now=os.clock()
+	if not announceAllowed(tier.announce,creature.biome,now) then return end
+	local rarity=Traits.RARITIES[creature.traits.r]
+	announce(tier.announce,creature.biome,"Announce",string.format("%s lassoed a %s %s!",player.DisplayName,rarity.name,creature.def.name or creature.def.id),
+		{species=creature.def.id,r=creature.traits.r,userId=player.UserId})
+	analytics.custom(player,"rare_catch_"..rarity.name,1)
+end
+-- Bank hooks (C2). Buddies are never auto-sold; Bubble Bounty raises sell value.
+function Desire.depositOpts(s)
+	local buddy=Desire.powers(s)
+	return {protect=s.profile.tycoon.buddies,sellBonus=buddy.sell or 0}
+end
+-- After a deposit: record the Sparkdex, pay Prism Payout. Returns
+-- {cells = {{species, r}...} newly filled, milestones = {names}, prism = cash}.
+function Desire.onBank(player,s,entries)
+	local t=s.profile.tycoon
+	local before=Desire.rewards(s)
+	local out={cells={},milestones={},prism=0}
+	for _,entry in ipairs(entries) do
+		local item=Traits.decode(entry)
+		if item and TYCOON_CATALOG[item.species] and Collection.record(t.dex,item.species,item.r) then
+			table.insert(out.cells,{species=item.species,r=item.r})
+		end
+	end
+	Desire.dirty(s)
+	local after=Desire.rewards(s)
+	for _,m in ipairs(Collection.newlyDone(before,after)) do table.insert(out.milestones,m.name) end
+	local seconds=Desire.powers(s).bank or 0
+	if seconds>0 then
+		out.prism=Tycoon.addCash(t,math.floor(incomeRate(player,s)*seconds))
+		if out.prism>0 then cashFlow(player,s,"source",out.prism,"prism_payout") end
+	end
+	return out
 end
 -- Exact cash each cash product would pay right now (base income x passes, no
 -- storm or friend boost), so the shop shows the real amount before purchase.
@@ -669,7 +823,13 @@ local function send(player,s)
 				slotCost=Tycoon.slotCost(t.slots),zoneCost=Tycoon.zoneCost(t.zone+1),rebirthCost=Tycoon.rebirthCost(t.rebirths),
 				giftReady=Tycoon.giftReady(t,math.floor(os.time()/86400)),giftAmount=(Tycoon.giftAmount(t,incomeRate(player,s))),
 				friends=s.friendCount or 0,mult=Tycoon.multiplier(t,s.incomeCtx),storm=stormModes[s.biome],
-				passes=s.passes,offers=shopOffers(player,s),stormInfo=Storm.summary(os.time()),biome=s.biome,pendingBiome=s.pendingBiome,plot=player:GetAttribute("SparkPlot") or 0,welcome=(function() local w=s.welcomeBack; s.welcomeBack=nil; return w end)()}
+				passes=s.passes,offers=shopOffers(player,s),stormInfo=Storm.summary(os.time()),biome=s.biome,pendingBiome=s.pendingBiome,plot=player:GetAttribute("SparkPlot") or 0,
+				-- Sent only when it changed (the client keeps the last one).
+				collection=(function()
+					Desire.powers(s)
+					if s.dexSent==s.dexVersion then return nil end
+					s.dexSent=s.dexVersion; return s.dexPayload
+				end)(),welcome=(function() local w=s.welcomeBack; s.welcomeBack=nil; return w end)()}
 		end)(),
 		hazard=hazard,
 		rally=if trialMode then nil else ArenaRally.snapshot(rallies[s.biome],now,player.UserId),
@@ -796,9 +956,10 @@ local function bank(player,s,automatic)
 	s.roundNewSpecies=(s.roundNewSpecies or 0)+newSpecies
 	-- Hype release: the parade moves into the pen (auto-keep-best, overflow sold).
 	local penEntries=if #caughtTraits==#catches then caughtTraits else catches
-	local deposit=Tycoon.deposit(s.profile.tycoon,TYCOON_CATALOG,penEntries,s.profile.tycoon.slots+Shop.effects(s.passes).slots)
+	local deposit=Tycoon.deposit(s.profile.tycoon,TYCOON_CATALOG,penEntries,s.profile.tycoon.slots+Shop.effects(s.passes).slots,Desire.depositOpts(s))
 	s.incomeDirty=true; s.penDirty=true
 	if deposit.soldCash>0 then cashFlow(player,s,"source",deposit.soldCash,"sell") end
+	local dex=Desire.onBank(player,s,penEntries)
 	if s.profile.totalBanked>=3 then clearStarters(player.UserId) end
 	s.score+=reward
 	if not automatic then s.active=true end
@@ -808,7 +969,7 @@ local function bank(player,s,automatic)
 		else string.format("+%d • x%s bank%s",points,tostring(mult),if newSpecies>0 then " • NEW SPARK!" else ""),nil,ringPosition,
 		{count=#catches,skill=points,points=points,glow=reward,newSpecies=newSpecies,position=ringPosition,ring=ring,multiplier=mult,
 			automatic=automatic==true,pen={placed=deposit.placed,replaced=deposit.replaced,sold=deposit.sold,soldCash=deposit.soldCash,
-				best=deposit.best,bestRate=deposit.bestRate}})
+				best=deposit.best,bestRate=deposit.bestRate},dex=dex})
 	Lifecycle.markDirty(s)
 	if not automatic and #catches>0 then
 		-- Everyone in the arena sees this player's Bank Burst celebration.
@@ -863,6 +1024,15 @@ local function settleRound(player,s,now)
 		s.newPersonalBest=Profile.recordMastery(s.profile,biomeId,summary,s.profile.rounds,partial)
 		local result=Progression.applyRound(s.profile,summary,s.challengeBiome,s.roundHeat or 0,s.profile.rounds,os.time(),partial)
 		if result then
+			-- Wish Star Buddy: a stated % of round XP on top (C2).
+			local wish=Desire.powers(s).xp or 0
+			if wish>0 and (result.xp or 0)>0 then
+				local extra=math.floor(result.xp*wish)
+				if extra>0 then
+					Progression.awardXp(s.profile,extra)
+					result.xp+=extra; result.buddyXp=extra; result.rankAfter=Progression.rank(s.profile.xp)
+				end
+			end
 			result.score=summary.score; result.medal=summary.medal; result.heat=s.roundHeat or 0; result.buzzer=forfeited
 			result.full=not partial
 			result.titles={}
@@ -1117,6 +1287,10 @@ local function makeCreature(biome,def,x,z,extras)
 	if extras.traits then c.traits=Traits.clean(extras.traits) end
 	c.rarityFlee=Traits.RARITIES[c.traits.r].flee
 	c.position=arena.origin+Vector3.new(x,GroundMap.height(arena.ground,x,z),z)
+	-- Legendary+ (C2): periodic show-off poses and an arrival announcement.
+	local tier=Collection.tier(c.traits.r)
+	if tier.pose then c.poseFor=tier.poseFor or 1.4; c.poseNext=arenaClock()+Collection.poseOffset(c.traits.r,c.seed) end
+	if tier.announce and not c.starterOwner and not c.trialOwner then Desire.queueSpawn(c,tier.announce) end
 	herd[c.id]=c
 	return c
 end
@@ -1169,6 +1343,7 @@ local function take(player,s,creature,kept)
 		table.insert(s.carry,if creature.golden then "*"..creature.def.id else creature.def.id)
 		s.carryTraits=s.carryTraits or {}
 		table.insert(s.carryTraits,Traits.encode(creature.def.id,creature.traits,creature.golden))
+		Desire.onKeep(player,s,creature)
 	end
 	creature.gone=true
 	herd[creature.id]=nil
@@ -1485,8 +1660,13 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 			local added
 			ok,message,added=Tycoon.redeem(t,payload.code,Config.Codes or {},incomeRate(player,s),os.time())
 			if ok then cashFlow(player,s,"source",added,"code") end
+		elseif op=="buddy" and type(payload.entry)=="string" and #payload.entry<=40 then
+			-- Buddies (C2): pick from your own pen; slots come from Sparkdex milestones.
+			local list
+			ok,message,list=Collection.toggleBuddy(t.buddies,t.pen,Desire.rewards(s).buddySlots,payload.entry)
+			if ok then t.buddies=list; analytics.custom(player,"buddy_set",#list) end
 		end
-		if ok then Lifecycle.markDirty(s); s.incomeDirty=true; s.penDirty=true end
+		if ok then Lifecycle.markDirty(s); s.incomeDirty=true; s.penDirty=true; Desire.dirty(s); applyBuddies(player,s) end
 		feedback(player,if ok then "Tycoon" else "Hint",message,nil,nil,{op=op,ok=ok})
 		send(player,s)
 	elseif action=="Capture" or action=="Bank" then
@@ -1521,6 +1701,20 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 			stormState.checkedAt=-math.huge
 			if nextMode==nil then stormState.mode="ended" end
 			feedback(player,"Hint","STUDIO TEST: storm "..tostring(nextMode or "off"))
+		elseif payload.op=="legend" and herdCtx[s.biome] then
+			-- F4: a Legendary -> Mythic -> Secret Spark 14 studs ahead (expires in 90 s).
+			local root=rootOf(player)
+			local arena=world.arenas[s.biome]
+			if root then
+				s.testLegend=((s.testLegend or 4)%7)+1; if s.testLegend<5 then s.testLegend=5 end
+				local pool={}
+				for _,d in ipairs(DesignCreatures.species) do if (d.biome or 1)==s.biome then table.insert(pool,d) end end
+				local def=pool[(s.testLegend-5)%#pool+1]
+				local at=root.Position+root.CFrame.LookVector*14-arena.origin
+				local c=makeCreature(s.biome,def,at.X,at.Z,{extra=true,expiresAt=arenaClock()+90,traits={r=s.testLegend,s=2,m=1}})
+				c.poseNext=arenaClock()+2
+				feedback(player,"Hint","STUDIO TEST: "..Traits.RARITIES[s.testLegend].name.." "..(def.name or def.id))
+			end
 		end
 		send(player,s)
 	elseif action=="Tune" then
@@ -1713,6 +1907,7 @@ local function applyPasses(player,s)
 	player:SetAttribute("SparkLasso",if s.passes.vip then "rainbow" elseif s.passes.mega then "gold" else nil)
 	local _,humanoid=rootOf(player); if humanoid then humanoid.WalkSpeed=speed(s) end
 	applyStyle(player,s)
+	applyBuddies(player,s)
 end
 local function ownsPass(player,id)
 	local ok,owns=pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId,id) end)
@@ -1844,7 +2039,14 @@ local function join(player)
 	s.passes=s.passes or {}
 	if loadPasses then loadPasses(player,s) end
 	refreshFriends()
-	local away,seconds=Tycoon.offline(profile.lastSeen,os.time(),incomeRate(player,s))
+	-- Sparkdex backfill (C2): Sparks already in the pen count as caught.
+	for _,entry in ipairs(profile.tycoon.pen) do
+		local item=Traits.decode(entry)
+		if item and TYCOON_CATALOG[item.species] then Collection.record(profile.tycoon.dex,item.species,item.r) end
+	end
+	Desire.dirty(s)
+	-- Sunny Savings Buddy: a few more minutes of away cash.
+	local away,seconds=Tycoon.offline(profile.lastSeen,os.time(),incomeRate(player,s),(Desire.powers(s).offline or 0)*60)
 	if away>0 then
 		local added=Tycoon.addCash(profile.tycoon,away)
 		s.welcomeBack={amount=added,seconds=seconds}
@@ -1854,6 +2056,7 @@ local function join(player)
 	metric(player,s,"join")
 	if profile.lastSeen and profile.lastSeen>0 then metric(player,s,"return") end
 	applyStyle(player,s)
+	applyBuddies(player,s)
 	if s.clientReady then startNow(player,s) end
 end
 
@@ -2125,6 +2328,15 @@ function stepHerd(step,herdNow,_now)
 			local cctx=shared
 			if c.starterOwner then cctx=owners[c.starterOwner] or {players={},blockers=ctx.blockers,boundary=ctx.boundary,
 				clampInside=ctx.clampInside,pods=pods,speedScale=1} end
+			if c.poseNext and herdNow>=c.poseNext then
+				-- Only calm Sparks pose; a chased one tries again shortly.
+				if c.state=="graze" or c.state=="perched" or c.state=="idle" then
+					c.poseUntil=herdNow+c.poseFor
+					c.poseNext=c.poseUntil+Collection.poseOffset(c.traits.r,c.seed+herdNow*0.37)
+				else
+					c.poseNext=herdNow+1.5
+				end
+			end
 			Herd.step(c,cctx,step,herdNow)
 			local g=GroundMap.height(arena.ground,c.x,c.z)
 			c.g=g
@@ -2169,6 +2381,7 @@ function broadcastHerd(herdNow)
 			if c.state=="alert" or c.state=="crouch" or c.state=="lean" then flags+=HerdNet.Flags.startled end
 			if c.trialOwner then flags+=HerdNet.Flags.trial end
 			if c.starterOwner then flags+=HerdNet.Flags.private end
+			if c.poseUntil and herdNow<c.poseUntil then flags+=HerdNet.Flags.posing end
 			table.insert(entries,{id=c.id,x=c.x,z=c.z,heading=c.heading or 0,flags=flags,species=c.def.id,
 				state=CODES[c.state] or 0,height=c.height or 0,traits=Traits.toByte(c.traits)})
 		end
@@ -2371,6 +2584,7 @@ heartbeatTick=function(dt)
 			end
 		end
 	end
+	Desire.flushSpawns()
 	broadcastHerd(herdNow)
 	if now-networkAt>=0.5 then
 		networkAt=now

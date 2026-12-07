@@ -22,7 +22,7 @@ HerdNet.HeaderBytes = 8
 HerdNet.EntryBytes = 13
 -- 68 entries -> 892 bytes, the most that fits under MaxPacketBytes.
 HerdNet.EntriesPerPacket = math.floor((HerdNet.MaxPacketBytes - HerdNet.HeaderBytes) / HerdNet.EntryBytes)
-HerdNet.Flags = {fleeing=1, dazed=2, golden=4, runner=8, startled=16, trial=32, private=64}
+HerdNet.Flags = {fleeing=1, dazed=2, golden=4, runner=8, startled=16, trial=32, private=64, posing=128}
 -- Species index table (0-based on the wire).
 HerdNet.Species = {}
 for _, list in ipairs({Creatures.species, Creatures.legends, Creatures.hazards}) do

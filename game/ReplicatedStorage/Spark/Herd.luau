@@ -455,6 +455,9 @@ function Herd.step(c, ctx, dt, now)
 	if c.alertUntil and now < c.alertUntil and c.state ~= "airborne" and c.state ~= "flying" then
 		setState(c, "alert", now); c.speed = 0; return
 	end
+	-- Show-off pose (Legendary+, scheduled by the server): the Spark stops and
+	-- strikes its flourish. Still catchable, so spotting it is rewarded.
+	if c.poseUntil and now < c.poseUntil then c.speed = 0; c.catchable = true; return end
 	if c.state == "huddle" then setState(c, "graze", now) end -- released from a huddle
 	local behavior = species[Herd.behaviorOf(c)] or species.clump
 	behavior(c, ctx, dt, now)

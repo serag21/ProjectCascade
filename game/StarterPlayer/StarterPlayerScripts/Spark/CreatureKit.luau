@@ -6,6 +6,7 @@
 -- Cosmetic only: every catch is decided from server positions.
 local CreatureKit = {}
 local Traits = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Traits"))
+local RarityFx = require(script.Parent:WaitForChild("RarityFx"))
 
 local INK = {27, 36, 64}
 local WHITE = {255, 249, 231}
@@ -88,6 +89,9 @@ function CreatureKit.build(speciesId, ctx)
 			rgb = CreatureKit.mutationColor(rgb, traits.m, partIndex)
 		end
 		p.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		-- RarityFx reads these: accents turn neon (Epic+), body parts go void (Secret).
+		if spec.color == "accent" then p:SetAttribute("Accent", true) end
+		if spec.color == "body" or spec.color == "bodyDark" then p:SetAttribute("BodyColor", true) end
 		p.Material = if string.sub(spec.name, 1, 4) == "eye_" then Enum.Material.Glass else Enum.Material.SmoothPlastic
 		p.Anchored = false
 		p.Massless = true
@@ -134,7 +138,11 @@ function CreatureKit.build(speciesId, ctx)
 			label.Parent = gui
 			gui.Parent = model.PrimaryPart
 		end
-		if traits.r >= 4 then
+		-- Rarity effects (C3): ctx.fx = "full" (wild), "lite" (pen/parade/Buddy) or false.
+		if ctx.fx ~= false and traits.r >= 2 then
+			RarityFx.attach(model, {r = traits.r, lite = ctx.fx ~= "full", reduced = ctx.reduced == true, beacon = ctx.beacon})
+		end
+		if traits.r >= 4 and not model.PrimaryPart:FindFirstChild("RarityGlow") then
 			local light = Instance.new("PointLight")
 			light.Name = "RarityGlow"; light.Range = 6 + traits.r; light.Brightness = 1.2
 			light.Color = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])

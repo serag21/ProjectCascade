@@ -83,6 +83,7 @@ function Harness.ingestHerd(h, userId, packet)
 		m.attrs.Fleeing = HerdNet.has(entry.flags, "fleeing") or nil
 		if HerdNet.has(entry.flags, "private") then m.attrs.StarterOwnerId = userId end
 		m.attrs.Trial = HerdNet.has(entry.flags, "trial") or nil
+		m.attrs.Posing = HerdNet.has(entry.flags, "posing") or nil
 		m.attrs.Traits = entry.traits
 		m.Parent = h.world
 	end
@@ -141,6 +142,10 @@ function Harness.collect(h)
 				end
 				if type(data.trial) == "table" and data.trial.board == nil and type(previous.trial) == "table" and previous.trial.board then
 					data.trial = table.clone(data.trial); data.trial.board = previous.trial.board
+				end
+				-- Sparkdex payload (C2) arrives only when it changes (TycoonUi keeps it).
+				if type(data.tycoon) == "table" and data.tycoon.collection == nil and type(previous.tycoon) == "table" then
+					data.tycoon = table.clone(data.tycoon); data.tycoon.collection = previous.tycoon.collection
 				end
 			end
 			h.states[userId] = data

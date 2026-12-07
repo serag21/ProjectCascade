@@ -29,7 +29,7 @@ CreatureView.StaleSeconds = 3 -- forget model-less ids / last poses after this (
 CreatureView.BuiltStaleSeconds = 1.0 -- client-built models leave 1 s after their id stops arriving
 CreatureView.Flags = {fleeing = 1, dazed = 2, golden = 4, runner = 8, startled = 16, trial = 32}
 
-local FLAG_FLEE, FLAG_DAZED, FLAG_RUNNER, FLAG_STARTLED = 1, 2, 8, 16
+local FLAG_FLEE, FLAG_DAZED, FLAG_RUNNER, FLAG_STARTLED, FLAG_POSING = 1, 2, 8, 16, 128
 
 local FAMILY = {
 	orb = "hopper", ears = "hopper", cube = "hopper",
@@ -378,6 +378,11 @@ function CreatureView.new(ctx)
 		rec.body = model:FindFirstChild("Body")
 		rec.eyes = eyes
 		rec.family = CreatureView.family(model:GetAttribute("Silhouette"))
+		-- Rarity (C3): Mythic/Secret hover; Legendary+ have a show-off flourish;
+		-- ctx.fxOf returns the RarityFx state animated after each full PivotTo.
+		rec.hover = tonumber(model:GetAttribute("Hover")) or 0
+		rec.flourish = model:GetAttribute("Flourish")
+		rec.fx = if ctx.fxOf then ctx.fxOf(model) else nil
 		rec.wasFull, rec.blinking, rec.masked = false, false, false
 		rec.nextFar, rec.maskAt = 0, 0
 		byModel[model] = rec
@@ -551,11 +556,14 @@ function CreatureView.new(ctx)
 		local px, pz = origin.X + e.x, origin.Z + e.z
 		-- Client-built creatures stand on GroundMap ground (+ hop / flight height).
 		local baseY = origin.Y + (if ctx.groundAt then ctx.groundAt(e.x, e.z) else CreatureView.GroundY) + (e.height or 0)
+			+ (rec.hover or 0)
 		if rec.nopeAt and now - rec.nopeAt < 0.35 then
 			local k = (now - rec.nopeAt) / 0.35
 			baseY += 10 * k * (1 - k) -- 2.5-stud peak
 		end
 		local flags = e.flags
+		local posing = hasFlag(flags, FLAG_POSING)
+		if posing and not rec.poseAt then rec.poseAt = now elseif not posing then rec.poseAt = nil end
 		local startled = hasFlag(flags, FLAG_STARTLED)
 		local rising = startled and not hasFlag(rec.lastFlags, FLAG_STARTLED)
 		rec.lastFlags = flags
@@ -638,6 +646,23 @@ function CreatureView.new(ctx)
 			squash, bob = 0.86, 0
 			if not reduced then lean = math.sin(now * 38 + rec.seed) * 0.07 end
 		end
+		if (rec.hover or 0) > 0 and not reduced then bob += math.sin(now * 1.8 + rec.seed) * 0.25 end
+		if posing and rec.poseAt then
+			-- Show-off pose (server flag): the tier's flourish over ~1.5 s.
+			local k = clamp((now - rec.poseAt) / 1.5, 0, 1)
+			local arc = math.sin(math.pi * k)
+			if reduced then
+				bob += 0.4 * arc
+			elseif rec.flourish == "rear" then
+				bob += 1.1 * arc; pitch = -0.4 * arc; squash = 1 + 0.1 * arc
+			elseif rec.flourish == "loop" then
+				bob += 2.2 * arc; spin += k * math.pi * 2; pitch = -0.35 * math.sin(math.pi * 2 * k)
+			elseif rec.flourish == "phase" then
+				bob += 1.4 * arc; spin += k * math.pi * 4
+			else
+				bob += 1.3 * arc; spin += k * math.pi * 2
+			end
+		end
 		if not reduced then
 			lean = clamp(lean + clamp(rec.turn * BANK[rec.family], -0.25, 0.25), -0.35, 0.35)
 		end
@@ -661,6 +686,7 @@ function CreatureView.new(ctx)
 			* angles(-tilt, 0, -lean)
 		model:PivotTo(cf)
 		rec.cf = cf
+		if rec.fx and ctx.fxStep then ctx.fxStep(rec.fx, cf, now, reduced, posing) end
 		if d2 <= frame.blinkR2 then
 			local want = CreatureView.blinkAt(rec.seed, now)
 			if want ~= rec.blinking then setEyes(rec, want) end

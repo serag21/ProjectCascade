@@ -2,7 +2,7 @@
 
 Build: the installer from `python tools/build_studio_install.py` on branch `claude/meadow-stage1-checkpoint1`. Nothing here has been run in Studio by the agent; this test is the first engine run of the hype release.
 
-**Studio test kit:** F6 gives the cash for your next goal. F7 cycles a forced storm → mega storm → off. F8 shows the overlay with the build ID. All three work in Studio only; live servers refuse them.
+**Studio test kit:** F6 gives the cash for your next goal. F7 cycles a forced storm → mega storm → off. F4 spawns a Legendary → Mythic → Secret Spark ahead of you. F8 shows the overlay with the build ID. The F-key shortcuts work in Studio only; live servers refuse them.
 
 Mark each step ✅ / ❌ and write one line on anything that felt wrong. A screenshot beats a description.
 
@@ -24,6 +24,14 @@ Reset your test profile first (new Studio session; Studio saves are isolated).
 9. Catch a Rare or better (use F7 to force a storm): the reveal card appears and goes away by itself.
 10. GIFT: claim it once; a second claim is refused.
 11. CODES: LASSO works once.
+
+## B2. Creatures and Buddies — 8 min
+
+11a. Press F4: "A Legendary … appeared" line, a light pillar, and the Spark has a bead halo, light wings and a beacon. Within a few seconds it stops and rears up (show-off pose). Catch it: "lassoed a Legendary" line.
+11b. F4 again (Mythic: hovers, motes orbit) and again (Secret: dark body, neon edges). Do they look clearly better than an Epic? Is anything too bright or cluttered?
+11c. Bank them: the reveal card says NEW! and names the Buddy power.
+11d. PEN → OPEN DEX: tick count, milestones, the grid. MAKE BUDDY on a Spark: it floats beside you. Try a second species: refused with a hint (1 slot).
+11e. Rejoin: the Buddy is still there.
 
 ## C. Zones and rebirth — 8 min
 

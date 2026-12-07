@@ -13,10 +13,10 @@ local function clampQ(v) return math.clamp(math.floor(v*10+0.5),-32768,32767)/10
 check(HerdNet.Version==3 and HerdNet.MaxPacketBytes==900 and HerdNet.HeaderBytes==8 and HerdNet.EntryBytes==13,"Wire constants")
 check(HerdNet.EntriesPerPacket==68 and HerdNet.HeaderBytes+HerdNet.EntriesPerPacket*HerdNet.EntryBytes<=HerdNet.MaxPacketBytes
 	and HerdNet.HeaderBytes+(HerdNet.EntriesPerPacket+1)*HerdNet.EntryBytes>HerdNet.MaxPacketBytes,"Packet capacity is maximal")
-local bits={fleeing=1,dazed=2,golden=4,runner=8,startled=16,trial=32,private=64}
+local bits={fleeing=1,dazed=2,golden=4,runner=8,startled=16,trial=32,private=64,posing=128}
 local count=0
 for name,bit in pairs(HerdNet.Flags) do count+=1; check(bits[name]==bit,"Flag "..name) end
-check(count==7,"Exactly seven flags")
+check(count==8,"Exactly eight flags (one byte)")
 
 -- Basic round trip -------------------------------------------------------------
 local sample={

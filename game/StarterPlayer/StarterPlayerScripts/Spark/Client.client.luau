@@ -47,6 +47,8 @@ local Coach = require(script.Parent:WaitForChild("Coach"))
 local AudioCatalog = require(Shared:WaitForChild("AudioCatalog"))
 local Perf = require(Shared:WaitForChild("Perf"))
 local Traits = require(Shared:WaitForChild("Traits"))
+local Collection = require(Shared:WaitForChild("Collection"))
+local RarityFx = require(script.Parent:WaitForChild("RarityFx"))
 local PenView = require(script.Parent:WaitForChild("PenView"))
 local TycoonUi = require(script.Parent:WaitForChild("TycoonUi"))
 local ShopView = require(script.Parent:WaitForChild("ShopView"))
@@ -251,8 +253,11 @@ creatureView = CreatureView.new({folder = creaturesFolder, camera = function() r
 	reducedMotion = reduced, localUserId = player.UserId, guiParent = playerGui,
 	build = function(entry)
 		return CreatureKit.build(entry.species, {Models = DesignModels, Creatures = DesignCreatures,
-			scale = creatureScale(), golden = HerdNet.has(entry.flags, "golden"), traits = Traits.fromByte(entry.traits)})
+			scale = creatureScale(), golden = HerdNet.has(entry.flags, "golden"), traits = Traits.fromByte(entry.traits),
+			fx = "full", reduced = reduced()})
 	end,
+	fxOf = RarityFx.of,
+	fxStep = RarityFx.step,
 	release = function(model) model:Destroy() end,
 	groundAt = function(x, z) return GroundMap.height(mapFor(arenaIndex()), x, z) end,
 	quality = function()
@@ -296,18 +301,19 @@ end)
 -- Parade: each player's carried Sparks follow them (client-built, bounded 12) ----
 local followers = {}
 local function speciesOf(entry)
-	if type(entry) ~= "string" then return nil end
-	return if string.sub(entry, 1, 1) == "*" then string.sub(entry, 2) else entry
+	local item = Traits.decode(entry)
+	return item and item.species
 end
 local function updateParade(other)
 	local previous = followers[other]
 	if previous then for _, m in ipairs(previous.models) do m:Destroy() end end
 	local models = {}
 	for _, entry in ipairs(string.split(other:GetAttribute("SparkParade") or "", ",")) do
-		local id = speciesOf(entry)
-		if id and id ~= "" and #models < 12 then
-			local m = CreatureKit.build(id, {Models = DesignModels, Creatures = DesignCreatures, scale = 0.62,
-				golden = string.sub(entry, 1, 1) == "*"})
+		local item = Traits.decode(entry)
+		if item and #models < 12 then
+			-- Real rarity/size/colour (C3), light effects only, no tag.
+			local m = CreatureKit.build(item.species, {Models = DesignModels, Creatures = DesignCreatures, scale = 0.62,
+				golden = item.golden, traits = item, tag = false, fx = "lite", reduced = reduced()})
 			if m then m.Parent = paradeFolder; table.insert(models, m) end
 		end
 	end
@@ -324,6 +330,85 @@ Players.PlayerRemoving:Connect(function(other)
 	if f then for _, m in ipairs(f.models) do m:Destroy() end end
 	followers[other] = nil
 end)
+
+-- Buddies (C3): each player's equipped Buddies float beside them (everyone sees
+-- them; bounded 4 per player, light effects).
+local buddyModels = {}
+local function updateBuddies(other)
+	local previous = buddyModels[other]
+	if previous then for _, m in ipairs(previous) do m:Destroy() end end
+	local models = {}
+	for _, entry in ipairs(string.split(other:GetAttribute("SparkBuddies") or "", ",")) do
+		local item = Traits.decode(entry)
+		if item and #models < 4 then
+			local m = CreatureKit.build(item.species, {Models = DesignModels, Creatures = DesignCreatures, scale = 0.55,
+				golden = item.golden, traits = item, tag = false, fx = "lite", reduced = reduced()})
+			if m then m.Name = "Buddy_" .. item.species; m.Parent = paradeFolder; table.insert(models, m) end
+		end
+	end
+	buddyModels[other] = models
+end
+local function watchBuddies(other)
+	other:GetAttributeChangedSignal("SparkBuddies"):Connect(function() updateBuddies(other) end)
+	updateBuddies(other)
+end
+for _, other in ipairs(Players:GetPlayers()) do watchBuddies(other) end
+Players.PlayerAdded:Connect(watchBuddies)
+Players.PlayerRemoving:Connect(function(other)
+	for _, m in ipairs(buddyModels[other] or {}) do m:Destroy() end
+	buddyModels[other] = nil
+end)
+-- Rare Radar (Flutterwink Buddy): an arrow at your feet points to the nearest
+-- Rare+ Spark within the range the server set (SparkRadar).
+local radar = {part = nil, label = nil, nextScan = 0, target = nil}
+local function radarStep(now, root)
+	local range = player:GetAttribute("SparkRadar")
+	if type(range) ~= "number" or not root then
+		if radar.part then radar.part.Parent = nil end
+		return
+	end
+	if now >= radar.nextScan then
+		radar.nextScan = now + 0.25
+		local best, bestD, bestR = nil, range, 0
+		for _, m in ipairs(creaturesFolder:GetChildren()) do
+			local r = m:GetAttribute("Rarity")
+			if type(r) == "number" and r >= 3 and m.PrimaryPart then
+				local d = (m.PrimaryPart.Position - root.Position).Magnitude
+				if d < bestD or (r > bestR and d < range) then best, bestD, bestR = m, d, r end
+			end
+		end
+		radar.target = best
+	end
+	local target = radar.target
+	if not target or not target.Parent or not target.PrimaryPart then
+		if radar.part then radar.part.Parent = nil end
+		return
+	end
+	if not radar.part then
+		local part = Instance.new("Part")
+		part.Name = "RareRadar"; part.Anchored = true; part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+		part.Material = Enum.Material.Neon; part.Size = Vector3.new(1.1, 0.2, 1.6); part.CastShadow = false
+		local mesh = Instance.new("SpecialMesh"); mesh.MeshType = Enum.MeshType.Wedge; mesh.Parent = part
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromOffset(120, 28); gui.StudsOffset = Vector3.new(0, 1.2, 0); gui.AlwaysOnTop = true; gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true; label.TextStrokeTransparency = 0; label.Parent = gui
+		gui.Parent = part
+		radar.part, radar.label = part, label
+	end
+	local r = target:GetAttribute("Rarity") or 3
+	local rgb = Traits.RARITIES[r].color
+	local color = if r == 7 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	local flat = (target.PrimaryPart.Position - root.Position) * Vector3.new(1, 0, 1)
+	if flat.Magnitude < 1 then flat = Vector3.new(0, 0, -1) end
+	local base = root.Position + flat.Unit * 3.2 - Vector3.new(0, 2.4, 0)
+	radar.part.Color = color
+	radar.part.CFrame = CFrame.lookAt(base, base - flat.Unit) -- wedge slope points forward
+	radar.label.TextColor3 = color
+	radar.label.Text = string.format("%s %dm", string.upper(Traits.RARITIES[r].name), math.floor(flat.Magnitude))
+	radar.part.Parent = fxFolder
+end
 
 -- First-round coaching (WP-08): ghost ring + three hints ---------------------------
 coach = Coach.new({hud = hud, loopFx = loopFx, fxFolder = fxFolder, data = function() return latest end,
@@ -430,13 +515,41 @@ Feedback.OnClientEvent:Connect(function(data)
 					end
 					tycoonUi.pop(message, Color3.fromRGB(rgb[1], rgb[2], rgb[3]))
 					-- Rare or better: the reveal card (H4).
-					if item.r >= 3 then
-						tycoonUi.reveal({rarity = rarity, tier = item.r, rate = pen.bestRate,
+					local dex = type(extra.dex) == "table" and extra.dex or {}
+					local isNew = false
+					for _, cell in ipairs(dex.cells or {}) do
+						if cell.species == item.species and cell.r == item.r then isNew = true end
+					end
+					local power = Collection.POWERS[item.species]
+					local _, powerText = Collection.power(item.species, item)
+					if item.r >= 3 or isNew then
+						tycoonUi.reveal({rarity = rarity, tier = item.r, rate = pen.bestRate, new = isNew,
+							power = if power then "Buddy power • " .. power.name .. ": " .. powerText else nil,
 							detail = (if extraName ~= "" then extraName .. " " else "") .. def.name,
 							color = if item.r == 7 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(rgb[1], rgb[2], rgb[3])})
 					end
 				end
 			end
+		end
+		local dex = type(extra.dex) == "table" and extra.dex or nil
+		if dex and tycoonUi then
+			for _, name in ipairs(dex.milestones or {}) do
+				tycoonUi.pop("SPARKDEX MILESTONE: " .. name .. "!", Color3.fromRGB(255, 214, 72))
+				sfx.play("stampede_stinger")
+			end
+			if (dex.prism or 0) > 0 then tycoonUi.pop("Prism Payout +" .. Traits.money(dex.prism), Color3.fromRGB(150, 255, 230)) end
+		end
+	elseif data.kind == "RareSpawn" or data.kind == "Announce" then
+		-- Legendary+ arrivals and catches (server rate-limited): a coloured line,
+		-- a sting, and for an arrival in your arena a light pillar to chase.
+		local r = tonumber(extra.r) or 5
+		local rgb = Traits.RARITIES[math.clamp(r, 1, #Traits.RARITIES)].color
+		local color = if r == 7 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		if tycoonUi then tycoonUi.pop(data.text or "", color) end
+		sfx.play(if data.kind == "RareSpawn" then "bloom_open" else "tech_stinger")
+		if data.kind == "RareSpawn" and extra.biome == arenaIndex() and type(extra.x) == "number" and type(extra.z) == "number" then
+			local origin = Vector3.new((extra.biome - 1) * 300, 0, 0)
+			loopFx.pillar(origin + Vector3.new(extra.x, GroundMap.height(mapFor(extra.biome), extra.x, extra.z), extra.z), 6)
 		end
 	elseif data.kind == "Storm" then
 		local mode = type(data.extra) == "table" and data.extra.mode or nil
@@ -538,12 +651,14 @@ penView = PenView.new({plaza = DesignArenas.meadow.penPlaza, origin = Vector3.ne
 	reducedMotion = reduced, camera = function() return workspace.CurrentCamera end,
 	build = function(item)
 		return CreatureKit.build(item.species, {Models = DesignModels, Creatures = DesignCreatures, scale = creatureScale(),
-			golden = item.golden, traits = item, tag = item.r >= 4})
+			golden = item.golden, traits = item, tag = item.r >= 4, fx = "lite", reduced = reduced()})
 	end})
 tycoonUi = TycoonUi.new({gui = gui, money = Traits.money, reducedMotion = reduced,
 	fire = function(action, payload) Action:FireServer(action, payload) end,
 	sfx = function(name) sfx.play(name) end,
 	traits = Traits,
+	collection = Collection,
+	creatures = DesignCreatures,
 	zones = (function()
 		local list = {}
 		for i, biome in ipairs(Config.Biomes) do
@@ -555,12 +670,14 @@ tycoonUi = TycoonUi.new({gui = gui, money = Traits.money, reducedMotion = reduce
 		money = Traits.money})})
 
 -- Studio-only test kit for the pre-release test: F6 = cash for the next goal,
--- F7 = cycle storm / mega storm / off. The server refuses both outside Studio.
+-- F7 = cycle storm / mega storm / off, F4 = spawn a Legendary/Mythic/Secret ahead.
+-- The server refuses all of them outside Studio.
 if RunService:IsStudio() then
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then return end
 		if input.KeyCode == Enum.KeyCode.F6 then Action:FireServer("TestKit", {op = "cash"})
-		elseif input.KeyCode == Enum.KeyCode.F7 then Action:FireServer("TestKit", {op = "storm"}) end
+		elseif input.KeyCode == Enum.KeyCode.F7 then Action:FireServer("TestKit", {op = "storm"})
+		elseif input.KeyCode == Enum.KeyCode.F4 then Action:FireServer("TestKit", {op = "legend"}) end
 	end)
 end
 
@@ -589,6 +706,22 @@ RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 	end
+	-- Buddies float at shoulder height, alternating sides, with a slow bob.
+	for other, models in pairs(buddyModels) do
+		local otherRoot = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+		for index, m in ipairs(models) do
+			if otherRoot then
+				local side = if index % 2 == 1 then 1 else -1
+				local row = math.ceil(index / 2)
+				local bob = if reduced() then 0 else math.sin(now * 2 + index * 1.7) * 0.35
+				local offset = otherRoot.CFrame * CFrame.new(side * (2.6 + (row - 1) * 1.4), 1.2 + bob, 0.6 + (row - 1) * 1.2)
+				m:PivotTo(CFrame.new(offset.Position) * otherRoot.CFrame.Rotation)
+			else
+				m:PivotTo(CFrame.new(0, -1000, 0))
+			end
+		end
+	end
+	radarStep(now, root)
 	if latest then
 		local elapsed = now - stateAt
 		local remaining = if latest.phase == "Results" then (latest.nextRoundIn or 0) - elapsed else (latest.remaining or 0) - elapsed

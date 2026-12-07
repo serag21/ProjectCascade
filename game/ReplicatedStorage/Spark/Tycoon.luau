@@ -42,8 +42,10 @@ end
 
 function Tycoon.new()
 	return {cash = 0, earned = 0, pen = {}, slots = Tycoon.SLOT_BASE, rebirths = 0, zone = 1,
-		gift = {day = 0, count = 0}, codes = {}, receipts = {}}
+		gift = {day = 0, count = 0}, codes = {}, receipts = {}, dex = {}, buddies = {}}
 end
+Tycoon.MAX_BUDDIES = 4
+Tycoon.MAX_DEX_SPECIES = 32
 
 -- Whitelist: unknown keys are dropped, every value is bounded.
 function Tycoon.sanitize(raw)
@@ -70,6 +72,22 @@ function Tycoon.sanitize(raw)
 			if v == true and type(code) == "string" and #code <= 24 and n < Tycoon.MAX_CODES then t.codes[code] = true; n += 1 end
 		end
 	end
+	-- Phase C: Sparkdex bitmasks (species -> rarities banked) and Buddy entries.
+	if type(raw.dex) == "table" then
+		local n = 0
+		for id, v in pairs(raw.dex) do
+			if n >= Tycoon.MAX_DEX_SPECIES then break end
+			if type(id) == "string" and #id <= 24 and string.match(id, "^[%a_]+$") and type(v) == "number" and v == v and v >= 1 then
+				t.dex[id] = math.clamp(math.floor(v), 0, 127); n += 1
+			end
+		end
+	end
+	if type(raw.buddies) == "table" then
+		for i = 1, math.min(#raw.buddies, Tycoon.MAX_BUDDIES) do
+			local item = Traits.decode(raw.buddies[i])
+			if item then table.insert(t.buddies, Traits.encode(item.species, item, item.golden)) end
+		end
+	end
 	if type(raw.receipts) == "table" then
 		for i = math.max(1, #raw.receipts - Tycoon.MAX_RECEIPTS + 1), #raw.receipts do
 			local id = raw.receipts[i]
@@ -94,7 +112,8 @@ function Tycoon.penRate(t, catalog)
 	return total
 end
 
--- ctx: {double = bool (2x Cash pass), vip = bool, friends = n, mega = bool}
+-- ctx: {double = bool (2x Cash pass), vip = bool, friends = n, mega = bool,
+--   bonus = additive collection bonus (Sparkdex milestones + Buddy powers, 0.1 = +10%)}
 function Tycoon.multiplier(t, ctx)
 	ctx = ctx or {}
 	local m = 1 + Tycoon.REBIRTH_BONUS * t.rebirths
@@ -102,6 +121,7 @@ function Tycoon.multiplier(t, ctx)
 	if ctx.vip then m *= 1.25 end
 	m *= 1 + Tycoon.FRIEND_BONUS * math.min(Tycoon.FRIEND_MAX, math.max(0, ctx.friends or 0))
 	if ctx.mega then m *= 3 end
+	m *= 1 + math.clamp(ctx.bonus or 0, 0, 5)
 	return m
 end
 
@@ -122,8 +142,13 @@ end
 -- Bank: new Sparks go into the pen. When it is full, a new Spark replaces the
 -- weakest one if it earns more (the weaker one is sold), otherwise it is sold.
 -- No inventory chores. -> {placed, replaced, sold, soldCash, best = entry|nil, bestRate}
-function Tycoon.deposit(t, catalog, entries, slots)
+-- opts.protect: pen entries never auto-sold (Buddies); opts.sellBonus: +fraction
+-- on sold Sparks (Bubble Bounty).
+function Tycoon.deposit(t, catalog, entries, slots, opts)
 	slots = slots or t.slots
+	opts = opts or {}
+	local protect = {}
+	for _, e in ipairs(opts.protect or {}) do protect[e] = (protect[e] or 0) + 1 end
 	local out = {placed = 0, replaced = 0, sold = 0, soldCash = 0, best = nil, bestRate = 0}
 	for _, raw in ipairs(entries) do
 		local item = Traits.decode(raw)
@@ -135,9 +160,14 @@ function Tycoon.deposit(t, catalog, entries, slots)
 			table.insert(t.pen, entry); out.placed += 1
 		else
 			local weakest, weakestRate = nil, math.huge
+			local skip = table.clone(protect)
 			for i, e in ipairs(t.pen) do
-				local r = Tycoon.rateOf(catalog, e)
-				if r < weakestRate then weakest, weakestRate = i, r end
+				if (skip[e] or 0) > 0 then
+					skip[e] -= 1
+				else
+					local r = Tycoon.rateOf(catalog, e)
+					if r < weakestRate then weakest, weakestRate = i, r end
+				end
 			end
 			if weakest and rate > weakestRate then
 				t.pen[weakest] = entry
@@ -149,7 +179,7 @@ function Tycoon.deposit(t, catalog, entries, slots)
 			end
 		end
 	end
-	if out.soldCash > 0 then out.soldCash = Tycoon.addCash(t, out.soldCash) end
+	if out.soldCash > 0 then out.soldCash = Tycoon.addCash(t, out.soldCash * (1 + math.clamp(opts.sellBonus or 0, 0, 1))) end
 	return out
 end
 
@@ -165,9 +195,9 @@ function Tycoon.sorted(t, catalog)
 end
 
 -- Offline income at full rate, capped. -> amount, seconds counted
-function Tycoon.offline(lastSeen, now, rate)
+function Tycoon.offline(lastSeen, now, rate, extraCap)
 	if type(lastSeen) ~= "number" or lastSeen <= 0 or type(now) ~= "number" or now <= lastSeen then return 0, 0 end
-	local seconds = math.min(now - lastSeen, Tycoon.OFFLINE_CAP)
+	local seconds = math.min(now - lastSeen, Tycoon.OFFLINE_CAP + num(extraCap, 0, 3600, 0))
 	return math.floor(num(rate, 0, Tycoon.MAX_CASH, 0) * seconds), seconds
 end
 

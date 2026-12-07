@@ -74,3 +74,13 @@ The HUD shows a countdown to the next storm. Storm Sparks expire 10 s after the 
 
 **H-22 Receipts wait for the save.** Roblox calls `ProcessReceipt` when a buyer joins and does not retry `NotProcessedYet` until the next purchase or rejoin, so the handler yields (up to 120 s, while the buyer is in the server) for the profile to load.
 
+## C: creature desirability
+
+**H-23 Rarity is visible as light and behaviour.** Each rarity adds effects (Collection.TIERS) within a 20-part budget, and Legendary+ pose, hover and carry a sky beacon. Labels and recolours alone did not make a Legendary feel special.
+
+**H-24 Buddies instead of trading.** Owning a great Spark changes how you play (12 capped powers). No trading or stealing, so nothing can be taken from a child and there is no grey-market value.
+
+**H-25 Sparkdex rewards are permanent and stated.** Milestones give fixed % bonuses, Buddy slots and titles. No paid shortcuts.
+
+**H-26 Announcements are rate-limited.** Zone 15 s, server 20 s, so a lucky streak never floods the screen.
+
