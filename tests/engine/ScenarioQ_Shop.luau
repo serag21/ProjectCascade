@@ -108,5 +108,28 @@ e.advance(0.5)
 check(owned == 1 and prices == 7, "3 passes for sale + 1 owned + 4 products (" .. owned .. "/" .. prices .. ")")
 check(rows >= 4, "Products show their exact reward (" .. rows .. ")")
 check((e.calls["MarketplaceService.GetProductInfoAsync"] or 0) >= 7, "Live prices requested")
+-- PEN -> SEE ODDS and ZONES panels build without errors and show the tables.
+local function click(name)
+	for _, d in ipairs(c.PlayerGui:GetDescendants()) do
+		if d:IsA("TextButton") and (d.Name == name or d.Text == name) and d.Visible then
+			e.asClient(c, function() e.fire(e.eventSignal(d, "Activated")) end)
+			e.advance(0.3)
+			return true
+		end
+	end
+	return false
+end
+check(click("PEN") and click("SEE ODDS"), "PEN -> SEE ODDS")
+local oddsRows = 0
+for _, d in ipairs(c.PlayerGui:GetDescendants()) do
+	if d:IsA("TextLabel") and (string.find(d.Text, "Mythic", 1, true) or string.find(d.Text, "Secret", 1, true)) and string.find(d.Text, "%", 1, true) then oddsRows += 1 end
+end
+check(oddsRows >= 2, "odds table lists Mythic and Secret with percentages (" .. oddsRows .. ")")
+check(click("ZONES"), "ZONES panel opens")
+local zoneRows = 0
+for _, d in ipairs(c.PlayerGui:GetDescendants()) do
+	if d:IsA("TextLabel") and string.find(d.Text, "Sparks here earn", 1, true) then zoneRows += 1 end
+end
+check(zoneRows == 3, "three zones listed (" .. zoneRows .. ")")
 h:assertClean("shop scenario")
 print("PASS ScenarioQ_Shop: " .. Harness.count() .. " checks")

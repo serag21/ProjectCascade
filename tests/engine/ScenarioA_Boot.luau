@@ -14,11 +14,15 @@ end
 check(h.world ~= nil and h.world:IsA("Model"), "SparkWorld built")
 local arenas = 0
 for _, child in ipairs(h.world:GetChildren()) do if child:GetAttribute("BiomeIndex") then arenas += 1 end end
--- Build 2: only the reachable Meadow is built; Canyon, Aurora and the Trial
--- Grounds are geometry-free stubs while arena travel and the Daily Stampede are off.
-check(arenas == 1 and h.world:FindFirstChild("meadow") ~= nil, "Only the Meadow is built (" .. arenas .. ")")
-check(h.world:FindFirstChild("canyon") == nil and h.world:FindFirstChild("aurora") == nil and h.world:FindFirstChild("trials") == nil,
-	"Unreachable arenas carry no geometry")
+-- Hype release H3: Meadow, Canyon and Aurora are built from their arena data
+-- (cash-unlocked zones); the Trial Grounds stay a geometry-free stub.
+check(arenas == 3 and h.world:FindFirstChild("meadow") and h.world:FindFirstChild("canyon") and h.world:FindFirstChild("aurora"),
+	"Three data-driven zones built (" .. arenas .. ")")
+check(h.world:FindFirstChild("trials") == nil, "Unreachable Trial Grounds carry no geometry")
+local parts = 0
+for _, d in ipairs(h.world:GetDescendants()) do if d:IsA("BasePart") then parts += 1 end end
+print("INFO world parts (3 zones): " .. parts)
+check(parts < 4000, "World part budget for 3 zones (" .. parts .. " < 4000)")
 -- WP-06: creatures are server data only (T-N2). The Meadow holds its pods from
 -- meadow.json (13, <= the 14 base cap); Canyon/Aurora are unreachable in the slice.
 local serverModels = 0

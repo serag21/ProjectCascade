@@ -57,6 +57,9 @@ local Config = {
 		SPARKS = {minutes = 3, min = 500},
 		STAMPEDE = {minutes = 5, min = 1000},
 	},
+	-- Hype release (H3): Spark Storm (schedule in Storm.luau). burst = extra
+	-- storm-rolled Sparks per occupied zone at the start of each storm.
+	Storm = {enabled = true, burst = 4, megaBurst = 6},
 	Quests = {
 		{id="first_haul", name="A parade begins", metric="totalBanked", target=3, reward=10},
 		{id="first_round", name="Take a victory lap", metric="rounds", target=1, reward=15},

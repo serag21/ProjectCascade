@@ -12,13 +12,23 @@ local function len(x, z) return math.sqrt(x * x + z * z) end
 -- arena: Design.Arenas[id]; creatures: Design.Creatures; density: Tuning.density.
 function Habitat.new(arena, creatures, density, seed)
 	local habitats = {}
-	for _, h in ipairs(arena.habitats) do habitats[h.id] = h end
+	local routes = {}
+	for _, r in ipairs(arena.routes or {}) do routes[r.id] = r end
+	for _, h in ipairs(arena.habitats) do
+		-- Route habitats (Canyon's "the_run") spawn at the route's first point.
+		if h.x == nil and h.route and routes[h.route] and routes[h.route].points[1] then
+			local p = routes[h.route].points[1]
+			h = table.clone(h); h.x, h.z, h.r = p[1], p[2], h.r or 6
+		end
+		if type(h.x) == "number" and type(h.z) == "number" then habitats[h.id] = h end
+	end
 	local perches = {}
 	for _, f in ipairs(arena.features) do
 		if f.type == "perch_flower" then table.insert(perches, {id = f.id, x = f.x, z = f.z, h = f.h or 6}) end
 	end
 	local pods = {}
 	for index, pod in ipairs(arena.pods) do
+		if not habitats[pod.habitat] or not creatures.byId[pod.species] then continue end
 		table.insert(pods, {id = arena.id .. ":" .. index, species = pod.species, habitat = pod.habitat, count = pod.count,
 			members = {}, respawnAt = nil, def = creatures.byId[pod.species]})
 	end

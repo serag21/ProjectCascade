@@ -17,7 +17,7 @@ Tycoon.OFFLINE_CAP = 7200 -- 2 h of offline income at full rate
 -- Paced by tools/economy_sim.py (median: zone 2 ~10 min, zone 3 ~38 min,
 -- rebirth 1 ~56 min, rebirth 2 ~1.7 h at 18 catches per 2-minute round).
 Tycoon.ZONE_COST = {0, 500000, 150000000}
-Tycoon.ZONE_NAMES = {"Sunny Meadow", "Sunset Canyon", "Aurora Glade"}
+Tycoon.ZONE_NAMES = {"Pop Meadow", "Fizz Canyon", "Aurora Arcade"} -- = Config.Biomes names
 Tycoon.REBIRTH_BASE = 3e9
 Tycoon.REBIRTH_GROWTH = 12
 Tycoon.REBIRTH_BONUS = 0.5 -- +50 % income per rebirth

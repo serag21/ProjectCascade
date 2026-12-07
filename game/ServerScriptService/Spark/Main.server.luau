@@ -27,6 +27,7 @@ local RoundRecap = require(Shared.RoundRecap)
 local Traits = require(Shared.Traits)
 local Tycoon = require(Shared.Tycoon)
 local Shop = require(Shared.Shop)
+local Storm = require(Shared.Storm)
 local Design = Shared:WaitForChild("Design")
 local DesignTuning = require(Design.Tuning)
 local Slice = require(Design.Slice)
@@ -520,6 +521,7 @@ local function traitNext() return traitRandom:NextNumber() end
 local stormModes={} -- [biome]=nil|"storm"|"mega" (H3)
 local loadPasses=nil -- assigned by the Marketplace block (H2)
 local SHOP_ENABLED=Shop.anyEnabled() -- false until the owner sets real IDs
+local updateLeaderstats
 local function incomeContext(_player,s)
 	return {double=s.passes and s.passes.double==true,vip=s.passes and s.passes.vip==true,friends=s.friendCount or 0,mega=stormModes[s.biome]=="mega"}
 end
@@ -561,6 +563,22 @@ local function shopOffers(player,s)
 	end
 	offers.skip_zone=if Shop.productId("skip_zone") and t.zone<#Tycoon.ZONE_COST then Tycoon.ZONE_NAMES[t.zone+1] else nil
 	return offers
+end
+-- Player-list stats (genre standard): Rebirths sorts the list, Cash is shown
+-- abbreviated. Public and display-only; the profile stays the source of truth.
+updateLeaderstats=function(player,s)
+	local folder=player:FindFirstChild("leaderstats")
+	if not folder then
+		folder=Instance.new("Folder"); folder.Name="leaderstats"
+		local rebirths=Instance.new("IntValue"); rebirths.Name="Rebirths"; rebirths.Parent=folder
+		local cash=Instance.new("StringValue"); cash.Name="Cash"; cash.Parent=folder
+		folder.Parent=player
+	end
+	local t=s.profile.tycoon
+	local rebirths,cash=folder:FindFirstChild("Rebirths"),folder:FindFirstChild("Cash")
+	if rebirths and rebirths.Value~=t.rebirths then rebirths.Value=t.rebirths end
+	local text=Traits.money(t.cash)
+	if cash and cash.Value~=text then cash.Value=text end
 end
 -- END TYCOON
 local function send(player,s)
@@ -649,7 +667,7 @@ local function send(player,s)
 				slotCost=Tycoon.slotCost(t.slots),zoneCost=Tycoon.zoneCost(t.zone+1),rebirthCost=Tycoon.rebirthCost(t.rebirths),
 				giftReady=Tycoon.giftReady(t,math.floor(os.time()/86400)),giftAmount=(Tycoon.giftAmount(t,incomeRate(player,s))),
 				friends=s.friendCount or 0,mult=Tycoon.multiplier(t,s.incomeCtx),storm=stormModes[s.biome],
-				passes=s.passes,offers=shopOffers(player,s),plot=player:GetAttribute("SparkPlot") or 0,welcome=(function() local w=s.welcomeBack; s.welcomeBack=nil; return w end)()}
+				passes=s.passes,offers=shopOffers(player,s),stormInfo=Storm.summary(os.time()),biome=s.biome,pendingBiome=s.pendingBiome,plot=player:GetAttribute("SparkPlot") or 0,welcome=(function() local w=s.welcomeBack; s.welcomeBack=nil; return w end)()}
 		end)(),
 		hazard=hazard,
 		rally=if trialMode then nil else ArenaRally.snapshot(rallies[s.biome],now,player.UserId),
@@ -861,9 +879,9 @@ local function settleRound(player,s,now)
 	end
 	-- Build 2 recap (B2-12): XP, rank, PB, new species, glow and one next goal.
 	local recapSpecies={}
-	for _,id in ipairs(Slice.species) do
-		local def=DesignCreatures.byId[id]
-		table.insert(recapSpecies,{id=id,name=def and def.name or id})
+	-- "FIND <species>" only names species in zones this player has unlocked (H3).
+	for _,def in ipairs(DesignCreatures.species) do
+		if (def.biome or 1)<=s.profile.tycoon.zone then table.insert(recapSpecies,{id=def.id,name=def.name}) end
 	end
 	local previousBest=if s.lastResult and type(s.lastResult.previousRecord)=="number" then s.lastResult.previousRecord
 		else (s.profile.mastery.bestByBiome[biomeId] or 0)
@@ -881,6 +899,12 @@ end
 beginRound=function(player,s,plan)
 	if not s.ready then return end
 	local now=os.clock()
+	-- Queued zone travel (H3) happens between rounds, never mid-score.
+	if s.pendingBiome and s.mode~="trial" and s.pendingBiome<=s.profile.tycoon.zone and s.pendingBiome~=s.biome then
+		clearPersonal(player,s)
+		s.biome=s.pendingBiome; s.challengeBiome=s.pendingBiome; s.placed=false
+	end
+	s.pendingBiome=nil
 	local warm=plan.mode=="warmup"
 	-- Frozen funnel step 6: the player's second scored round begins.
 	if not warm and s.profile.rounds>=1 then metric(player,s,"second_round_start") end
@@ -1445,7 +1469,11 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 			if ok then cashFlow(player,s,"sink",before-t.cash,"zone_"..t.zone) end
 		elseif op=="rebirth" then
 			ok,message=Tycoon.rebirth(t)
-			if ok then cashFlow(player,s,"sink",before,"rebirth") end
+			if ok then
+				cashFlow(player,s,"sink",before,"rebirth")
+				-- Zones reset with a rebirth: head home to the Meadow at the round's end.
+				if s.biome>t.zone then s.pendingBiome=1 end
+			end
 			if ok then analytics.progression(player,"Rebirth",t.rebirths,"Rebirth "..t.rebirths) end
 		elseif op=="gift" then
 			local added
@@ -1634,10 +1662,18 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 		s.profile.heat=payload; if s.mode~="trial" then s.stats=statsFor(s) end; Lifecycle.markDirty(s)
 		feedback(player,"Upgrade","Heat "..payload.." • "..Loadout.Heat[payload].name); send(player,s)
 	elseif action=="Biome" and type(payload)=="number" and payload%1==0 and Config.Biomes[payload] then
-		if s.phase=="Playing" then feedback(player,"Hint","Choose your next arena after this round"); return end
 		if s.mode=="trial" then feedback(player,"Hint","Leave the Daily Stampede first"); return end
+		-- Hype release (H3): zones are unlocked with cash (PEN panel), not banked count.
+		if payload>s.profile.tycoon.zone then feedback(player,"Hint","Unlock "..Tycoon.ZONE_NAMES[payload].." in the PEN panel first"); return end
+		if payload==s.biome then s.pendingBiome=nil; send(player,s); return end
+		if s.phase=="Playing" or s.phase=="Warmup" then
+			-- Mid-round: travel when this round ends (the round's score stays fair).
+			s.pendingBiome=payload
+			feedback(player,"Tycoon","Off to "..Tycoon.ZONE_NAMES[payload].." when this round ends!")
+			send(player,s); return
+		end
 		if #s.carry>0 then feedback(player,"Hint","Bank your parade before travelling"); return end
-		if s.profile.totalBanked < Config.Biomes[payload].unlock then feedback(player,"Hint","Bank more Sparks to unlock this arena"); return end
+		s.pendingBiome=nil
 		clearPersonal(player,s)
 		s.biome=payload; s.challengeBiome=payload; teleport(player,s); send(player,s)
 	elseif action~="Dash" then
@@ -1918,13 +1954,19 @@ function stepEvents(herdNow)
 				local cx,cz=plan.bud.x,plan.bud.z+6 -- the 7-stud feeding cluster at the bud's base
 				local ids={}
 				local spawnList={"pip","pip","pip","pip","pip","cubloom","cubloom","cubloom"}
+				if biome~=1 then
+					-- H3: other zones bloom with their own species.
+					local pool={}
+					for _,d in ipairs(DesignCreatures.species) do if (d.biome or 1)==biome then table.insert(pool,d.id) end end
+					if #pool>0 then for i=1,#spawnList do spawnList[i]=pool[(i-1)%#pool+1] end end
+				end
 				for i,id in ipairs(spawnList) do
 					if i>room then break end
 					local a=i*math.pi*2/#spawnList
 					local def=DesignCreatures.byId[id]
 					local cr=makeCreature(biome,def,cx+math.cos(a)*2.8,cz+math.sin(a)*2.8,{extra=true,event="bloom_burst",
 						home={x=cx,z=cz,r=3.5},behavior="feeder",feedUntil=herdNow+6,
-						behaviorAfter=Herd.species[if id=="cubloom" then "clump" else def.behavior],
+						behaviorAfter=Herd.species[if id=="cubloom" then "clump" else Herd.behaviorOf({def=def})] or Herd.species.clump,
 						expiresAt=herdNow+EV_BLOOM.duration+8})
 					ids[cr.id]=true
 				end
@@ -1945,6 +1987,7 @@ function stepEvents(herdNow)
 				local def=arena.def
 				local best,bestD=nil,-1
 				for _,h in ipairs(def.habitats) do
+					if type(h.x)~="number" or type(h.z)~="number" then continue end -- route habitats
 					local nearest=math.huge
 					for _,pl in ipairs(players) do
 						local r=rootOf(pl)
@@ -2106,6 +2149,58 @@ local podiumCycle={}
 -- Server heartbeat cost (Build 2 performance pass): averaged per second and sent
 -- to clients for the Studio-only F8 overlay.
 local heartbeatTick
+-- BEGIN STORMS (hype release H3). Schedule from Storm.luau (same on every server).
+local stormState={mode=nil,checkedAt=-math.huge}
+local function stormBurst(biome,ctx,mode,duration)
+	local pool={}
+	for _,def in ipairs(DesignCreatures.species) do if (def.biome or 1)==biome then table.insert(pool,def) end end
+	if #pool==0 then pool={DesignCreatures.byId.pip} end
+	local spots={}
+	for _,h in pairs(ctx.habitat.habitats) do table.insert(spots,h) end
+	if #spots==0 then return 0 end
+	table.sort(spots,function(a,b) return a.id<b.id end)
+	local herdNow=arenaClock()
+	local count=if mode=="mega" then Config.Storm.megaBurst else Config.Storm.burst
+	for i=1,count do
+		local def=pool[random:NextInteger(1,#pool)]
+		local spot=spots[random:NextInteger(1,#spots)]
+		local a=random:NextNumber(0,math.pi*2)
+		local r=(spot.r or 4)*0.5
+		-- Mega Storm: the first Spark of each burst is a guaranteed Mythic.
+		local traits=if mode=="mega" and i==1 then {r=6,s=3,m=1} else nil
+		makeCreature(biome,def,spot.x+math.cos(a)*r,spot.z+math.sin(a)*r,{extra=true,traitMode=mode,traits=traits,
+			home={x=spot.x,z=spot.z,r=spot.r or 6},perches=if def.behavior=="percher" then ctx.habitat.perches else nil,
+			expiresAt=herdNow+duration+10,event="storm"})
+	end
+	return count
+end
+local function updateStorm()
+	if not Config.Storm.enabled then return end
+	local mode,endsAt=Storm.at(os.time())
+	if mode==stormState.mode then return end
+	stormState.mode=mode
+	for biome=1,#world.arenas do stormModes[biome]=mode end
+	for _,s in pairs(sessions) do s.incomeDirty=true end
+	local text
+	if mode then
+		local duration=math.max(10,(endsAt or os.time())-os.time())
+		-- Burst in every zone with a player present (any phase: a storm can start
+		-- during the results intermission).
+		local occupied={}
+		for _,s in pairs(sessions) do if s.ready and s.mode~="trial" then occupied[s.biome]=true end end
+		for biome,ctx in pairs(herdCtx) do
+			if occupied[biome] then stormBurst(biome,ctx,mode,duration) end
+		end
+		text=if mode=="mega" then "MEGA STORM! Income x3 and a MYTHIC Spark in every zone!" else "SPARK STORM! Rare Sparks for 60 seconds!"
+	else
+		local nextAt=Storm.nextStart(os.time())
+		text="The storm passes. Next one in "..math.ceil(((nextAt or os.time())-os.time())/60).." min"
+	end
+	for player,s in pairs(sessions) do
+		if s.ready then feedback(player,"Storm",text,nil,nil,{mode=mode}); send(player,s) end
+	end
+end
+-- END STORMS
 RunService.Heartbeat:Connect(function(dt)
 	local t0=os.clock()
 	heartbeatTick(dt)
@@ -2122,6 +2217,7 @@ heartbeatTick=function(dt)
 	if accumulator<0.1 then return end
 	local step=math.min(accumulator,0.25); accumulator=0
 	local now=os.clock()
+	if now-stormState.checkedAt>=1 then stormState.checkedAt=now; updateStorm() end
 	for player,s in pairs(sessions) do
 		if not s.ready then continue end
 		if not Lifecycle.leaseValid(persistence:leaseDeadline(player.UserId),os.time()) then haltForLease(player,s,"acknowledged lease expired"); continue end
@@ -2131,6 +2227,8 @@ heartbeatTick=function(dt)
 			local rate=incomeRate(player,s)
 			if rate>0 then Tycoon.addCash(t,rate*step); s.cashTick=(s.cashTick or 0)+step end
 			s.profile.lastSeen=os.time()
+			s.statsTick=(s.statsTick or 0)+step
+			if s.statsTick>=1 then s.statsTick=0; updateLeaderstats(player,s) end
 			if s.penDirty and pens then
 				s.penDirty=false
 				pens:publish(player,Tycoon.sorted(t,TYCOON_CATALOG),rate,Traits.money)

@@ -37,3 +37,23 @@ Plan and roadmap: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Each entry gives the
 **H-10 Never sell nothing.** Cash products show the exact cash they will pay right now (computed on the server). "Unlock Next Zone" pays 100 minutes of income if every zone is already open. The shop says purchases are optional.
 
 **H-11 Cash analytics.** Cash events were logged as "Glow" in H1. `Services.economy` now takes a currency and transaction type: pen income, gifts, codes and sells log "Cash"; slot, zone and rebirth spends log Cash sinks; products log Cash sources with transaction type IAP.
+
+## H3: zones, storms, leaderstats, odds
+
+**H-12 Canyon and Aurora are live, cash-unlocked zones.** Both arenas are now built from their arena data (they were stubs). Travel is gated by the cash zone (`tycoon.zone`), not by banked count. Travel asked for mid-round is queued for the next round, so a round's score stays in one arena. A rebirth resets zones and sends the player home to the Meadow at the round's end. Zone species earn ×25 and ×600 (`Traits.ZONE_MULT`).
+- World budget: 1,414 parts in the workspace with all three zones (budget check < 4,000 world parts in ScenarioA).
+
+**H-13 Behaviour fallbacks for the 8 new species.** Their bespoke behaviours (anchor, cutter, burrower, leader, floater, blinker, charger, wild runner) aren't built yet. `Herd.behaviorOf` maps each to the closest existing wild behaviour (clump or hopper). Route habitats (Canyon's "the_run") spawn at the route's first point. Bloom Burst outside the Meadow spawns that zone's species.
+- *Known gap:* bespoke Canyon/Aurora behaviours are later polish; the fallbacks are playable, not distinctive.
+
+**H-14 Spark Storms on a fixed, free schedule.** `Storm.luau` is pure and clock-based, so every server agrees without messaging:
+- **Spark Storm:** the first 60 s of every 15 minutes. Rare-and-up odds ×2.5, plus 4 storm-rolled Sparks per occupied zone.
+- **Mega Storm:** Saturday 18:00–18:15 UTC (10:00 Pacific standard time). Odds ×5, income ×3, 6 extra Sparks, the first a guaranteed big Mythic.
+
+The HUD shows a countdown to the next storm. Storm Sparks expire 10 s after the storm. There is no paid trigger. Reason: appointment play is the strongest return driver in the researched genre, and a fixed schedule is honest and cheap.
+- *Offline:* `SparkStorm.spec` (79 assertions: weekday maths, 96 storms a day, mega precedence, warnings); ScenarioR (20 checks: zone refusal, $500K unlock, queued travel, Canyon herd, Mega Storm ×3 income, Mythic spawn, storm end, rebirth sends home, leaderstats).
+- The soaks pass repeatedly with storms active (E 52 checks; L 112 checks).
+
+**H-15 leaderstats.** The player list shows Rebirths (sort key) and abbreviated Cash, as genre players expect. These are display-only; the profile stays authoritative.
+
+**H-16 Odds panel.** PEN → SEE ODDS shows every rarity at normal, storm and mega-storm odds, plus size and colour odds and their cash multipliers, from the same `Traits.odds` tables the server rolls with. The panel says odds never change with purchases.

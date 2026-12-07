@@ -84,9 +84,10 @@ equal(Models.cinch_effect.ring.segments,24)
 equal(Slice.arena,"meadow")
 check(Slice.on("pip") and Slice.on("bunvolt") and Slice.on("cubloom") and Slice.on("flutter"),"slice species on")
 check(Slice.on("bloom_burst") and Slice.on("stampede") and Slice.on("golden_runaway"),"slice events on (Build 2 adds the Golden Runaway)")
-for _,id in ipairs({"static_puff","legend","first_spark","daily_stampede","heat_and_perks","weekly_remix","arena_travel","PINCH"}) do
+for _,id in ipairs({"static_puff","legend","first_spark","daily_stampede","heat_and_perks","weekly_remix","PINCH"}) do
 	check(not Slice.on(id),"off/stubbed must be off: "..id)
 end
+check(Slice.on("arena_travel"),"hype release H3: arena travel on (cash-unlocked zones)")
 check(not Slice.on("sunshell"),"canyon species not in the slice")
 check(not Slice.on("definitely_unknown"),"unknown ids fail closed")
 for _,id in ipairs(Slice.species) do check(Creatures.byId[id]~=nil,"slice species resolves "..id) end

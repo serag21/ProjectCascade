@@ -185,10 +185,15 @@ local Slice: any = {
 			"3-2-1 start",
 			"results sheet (score, medal from medalsProvisional, best loop size, next round countdown)",
 		},
-		world = {"full Meadow from meadow.json", "client decor", "arena lighting profile", "hedge and canopy fade"},
+		world = {
+			"full Meadow from meadow.json",
+			"arena_travel",
+			"client decor",
+			"arena lighting profile",
+			"hedge and canopy fade",
+		},
 	},
 	off = {
-		arena_travel = "Canyon and Aurora are locked in the menu (old layouts still exist behind worldLegacy but are not reachable)",
 		daily_stampede = "menu entry hidden (tuning.features.trialEnabled = false)",
 		first_spark = "disabled",
 		heat_and_perks = "forced to Heat 0, no perks; Play Setup tab hidden",

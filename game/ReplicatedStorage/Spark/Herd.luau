@@ -34,6 +34,19 @@ Herd.K = {
 }
 -- Species that huddle when encircled (hoppers and perchers keep their own counterplay).
 Herd.HUDDLERS = {clump = true, flock = true, feeder = true}
+-- Hype release (H3): Canyon and Aurora species whose bespoke behaviours are not
+-- built yet use the closest wild behaviour. "runner" is the route stampede
+-- behaviour, so a wild runner (no route) hops instead. Flock and percher need
+-- spawn-time state (flock record, perch flowers), so they are not targets here.
+Herd.FALLBACK = {anchor = "clump", runner = "hopper", cutter = "hopper", burrower = "clump",
+	leader = "clump", floater = "hopper", blinker = "hopper", charger = "clump"}
+function Herd.behaviorOf(c)
+	local key = c.behavior or (c.def and c.def.behavior) or "clump"
+	if key == "runner" and c.route then return "runner" end
+	if key == "flock" and not c.flock then return "clump" end
+	if key == "percher" and not c.perches then return "hopper" end
+	return Herd.FALLBACK[key] or key
+end
 
 local function len(x, z) return math.sqrt(x * x + z * z) end
 local function norm(x, z)
@@ -421,7 +434,7 @@ function Herd.step(c, ctx, dt, now)
 	if c.gone then return end
 	if c.cinchedUntil and now < c.cinchedUntil then setState(c, "cinched", now); return end
 	if c.dazedUntil and now < c.dazedUntil then setState(c, "dazed", now); c.speed = 0; return end
-	if c.huddleUntil and now < c.huddleUntil and Herd.HUDDLERS[c.behavior or c.def.behavior] then
+	if c.huddleUntil and now < c.huddleUntil and Herd.HUDDLERS[Herd.behaviorOf(c)] then
 		-- Encircled: drift toward the ring's middle, never outward.
 		local dx, dz = c.huddleX - c.x, c.huddleZ - c.z
 		local d = len(dx, dz)
@@ -443,7 +456,7 @@ function Herd.step(c, ctx, dt, now)
 		setState(c, "alert", now); c.speed = 0; return
 	end
 	if c.state == "huddle" then setState(c, "graze", now) end -- released from a huddle
-	local behavior = species[c.behavior or c.def.behavior] or species.clump
+	local behavior = species[Herd.behaviorOf(c)] or species.clump
 	behavior(c, ctx, dt, now)
 	c.catchable = not Herd.UNCATCHABLE[c.state]
 end

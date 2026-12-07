@@ -17,7 +17,7 @@ function Harness.count() return checks end
 
 function Harness.boot(options)
 	options = options or {}
-	local engine = Fake.new({studio = options.studio ~= false, echo = options.echo})
+	local engine = Fake.new({studio = options.studio ~= false, echo = options.echo, baseTime = options.baseTime})
 	-- options.patch = {[game-relative path] = replacement source} (e.g. test-only
 	-- MonetizationIds). The committed game sources are never modified.
 	local sources = Sources
@@ -83,6 +83,7 @@ function Harness.ingestHerd(h, userId, packet)
 		m.attrs.Fleeing = HerdNet.has(entry.flags, "fleeing") or nil
 		if HerdNet.has(entry.flags, "private") then m.attrs.StarterOwnerId = userId end
 		m.attrs.Trial = HerdNet.has(entry.flags, "trial") or nil
+		m.attrs.Traits = entry.traits
 		m.Parent = h.world
 	end
 end

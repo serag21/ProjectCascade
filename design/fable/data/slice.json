@@ -9,7 +9,7 @@
     "loop": ["ribbon", "snap and crossing closure", "snap preview", "cinch", "server claim validation with lag compensation", "techniques SNAP, TIGHT, MEDLEY", "size multiplier", "chain links and multiplier", "empty-loop whiff", "escape 'nope' hop"],
     "progression": ["upgrades", "rank and XP on the results sheet", "personal best", "new species reveal", "next goal line"],
     "parade": ["capacity 12 (+3 per Parade Pack level)", "overflow", "two run-through bank rings", "bank multiplier", "auto-bank at the buzzer"],
-    "world": ["full Meadow from meadow.json", "client decor", "arena lighting profile", "hedge and canopy fade"],
+    "world": ["full Meadow from meadow.json", "arena_travel", "client decor", "arena lighting profile", "hedge and canopy fade"],
     "events": ["bloom_burst", "stampede", "golden_runaway"],
     "round": ["shared 110 s clock and 10 s intermission (existing Cycle)", "3-2-1 start", "results sheet (score, medal from medalsProvisional, best loop size, next round countdown)"],
     "hud": ["timer", "phase", "parade", "score", "chain", "menu", "toast", "dash", "hint", "dashButton"],
@@ -28,7 +28,6 @@
     "daily_stampede": "menu entry hidden (tuning.features.trialEnabled = false)",
     "heat_and_perks": "forced to Heat 0, no perks; Play Setup tab hidden",
     "weekly_remix": "forced to none",
-    "arena_travel": "Canyon and Aurora are locked in the menu (old layouts still exist behind worldLegacy but are not reachable)",
     "profile_changes": "profile stays v3; glow and XP still accrue through the existing bank/round paths; quests keyed to old counters keep counting TIGHT as precision and SNAP as dashCatches"
   },
   "cues": {

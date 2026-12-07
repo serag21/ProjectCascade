@@ -705,9 +705,10 @@ function Menu.new(ctx)
 			note(locked, "ArenasLocked")
 		else
 			for index, biome in ipairs(Config.Biomes) do
-				local unlocked = p.totalBanked >= biome.unlock
+				-- Hype release (H3): zones are unlocked with cash in the PEN panel.
+				local unlocked = index <= ((type(d.tycoon) == "table" and d.tycoon.zone) or 1)
 				local r = row(118, "Arena_"..biome.id); rowText(r, biome.name, 19, 6); rowText(r, biome.description, 13, 34)
-				rowButton(r, if unlocked then (if d.biome == index then "YOU ARE HERE" else "TRAVEL") else "Bank "..biome.unlock.." Sparks to unlock",
+				rowButton(r, if unlocked then (if d.biome == index then "YOU ARE HERE" else "TRAVEL") else "Unlock in the PEN panel",
 					72, Color3.fromRGB(table.unpack(biome.accent)), function()
 						if unlocked then ctx.fire("Biome", index); self.open(nil) end
 					end, "TravelButton")

@@ -429,6 +429,10 @@ Feedback.OnClientEvent:Connect(function(data)
 				end
 			end
 		end
+	elseif data.kind == "Storm" then
+		local mode = type(data.extra) == "table" and data.extra.mode or nil
+		if tycoonUi then tycoonUi.pop(data.text or "", if mode == "mega" then Color3.fromRGB(255, 140, 220) else Color3.fromRGB(150, 210, 255)) end
+		if mode then sfx.play("stampede_horn") end
 	elseif data.kind == "Tycoon" then
 		if tycoonUi then tycoonUi.pop(data.text or "", Color3.fromRGB(120, 255, 140)) end
 		sfx.play("chain_up")
@@ -530,6 +534,14 @@ penView = PenView.new({plaza = DesignArenas.meadow.penPlaza, origin = Vector3.ne
 tycoonUi = TycoonUi.new({gui = gui, money = Traits.money, reducedMotion = reduced,
 	fire = function(action, payload) Action:FireServer(action, payload) end,
 	sfx = function(name) sfx.play(name) end,
+	traits = Traits,
+	zones = (function()
+		local list = {}
+		for i, biome in ipairs(Config.Biomes) do
+			table.insert(list, {name = biome.name, description = biome.description, mult = Traits.ZONE_MULT[i] or 1})
+		end
+		return list
+	end)(),
 	shop = ShopView.builder({Shop = Shop, marketplace = game:GetService("MarketplaceService"), player = player,
 		money = Traits.money})})
 

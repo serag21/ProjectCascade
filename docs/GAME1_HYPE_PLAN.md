@@ -46,7 +46,7 @@ The round clock stays (110 s rounds). Bloom Burst, Stampede and Golden Runaway k
 - **Pen:** displays your best Sparks (12 slots, up to 36). Any catch that doesn't fit is auto-sold or replaces your weakest Spark, so there's no inventory chore. Income is shown above the pen for everyone (social flex).
 - **Cash** (shown as `$1.2K`, `$3.4M`): earned per second, plus offline income (100 % for 2 h, then nothing), the daily gift and codes.
 - **Sinks:** lasso upgrades, dash upgrades, pen slots, zone unlocks, rebirth.
-- **Zones:** Meadow (start) → Sunset Canyon → Aurora Glade. The arenas already exist in the design data; zones unlock with cash and hold richer species.
+- **Zones:** Pop Meadow (start) → Fizz Canyon → Aurora Arcade. The arenas already exist in the design data; zones unlock with cash and hold richer species.
 
 **Retention hooks (aimed at the discovery signals):**
 - **Daily Gift:** a calendar with no streak loss. Missing a day restarts nothing.

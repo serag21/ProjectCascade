@@ -70,7 +70,7 @@ local Tuning = {
 	},
 	features = {
 		trialEnabled = false,
-		worldLegacy = {"canyon", "aurora"},
+		worldLegacy = {},
 		worldPartsOnly = false,
 	},
 	movement = {

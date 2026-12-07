@@ -12,12 +12,9 @@
       "note": "true = no runtime Terrain; part-slab fallback"
     },
     "worldLegacy": {
-      "value": [
-        "canyon",
-        "aurora"
-      ],
+      "value": [],
       "status": "fixed",
-      "note": "arenas still built by the old buildArena during stage 1"
+      "note": "empty since the hype release H3: Canyon and Aurora are built from their arena data"
     }
   },
   "movement": {
