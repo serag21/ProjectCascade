@@ -117,7 +117,7 @@ function Overlay.start(ctx)
 		local row = Instance.new("TextLabel")
 		row.Name = "Tune_" .. control.key
 		row.Size = UDim2.new(1, -96, 0, 34); row.Position = UDim2.fromOffset(8, 8 + (index - 1) * 40)
-		row.BackgroundTransparency = 1; row.TextColor3 = Color3.fromRGB(255, 249, 231); row.Font = Enum.Font.GothamMedium
+		row.BackgroundTransparency = 1; row.TextColor3 = Color3.fromRGB(255, 249, 231); row.Font = Enum.Font.BuilderSansMedium
 		row.TextSize = 14; row.TextXAlignment = Enum.TextXAlignment.Left
 		row.Text = string.format("%s: %s", control.label, tostring(control.value))
 		row.Parent = panel
@@ -125,7 +125,7 @@ function Overlay.start(ctx)
 			local b = Instance.new("TextButton")
 			b.Name = if sign < 0 then "Minus" else "Plus"
 			b.Size = UDim2.fromOffset(38, 30); b.Position = UDim2.new(1, -88 + (side - 1) * 44, 0, 10 + (index - 1) * 40)
-			b.Text = if sign < 0 then "−" else "+"; b.Font = Enum.Font.GothamBold; b.TextSize = 18
+			b.Text = if sign < 0 then "−" else "+"; b.Font = Enum.Font.BuilderSansBold; b.TextSize = 18
 			b.BackgroundColor3 = Color3.fromRGB(255, 217, 90); b.Parent = panel
 			b.Activated:Connect(function()
 				control.value = Overlay.stepValue(control, sign)

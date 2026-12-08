@@ -70,11 +70,11 @@ function PenService:build()
 		gui.AlwaysOnTop = false; gui.MaxDistance = 140; gui.LightInfluence = 0; gui.Parent = signPost
 		local title = Instance.new("TextLabel")
 		title.Name = "Owner"; title.BackgroundTransparency = 1; title.Size = UDim2.fromScale(1, 0.5)
-		title.Font = Enum.Font.GothamBlack; title.TextScaled = true; title.TextColor3 = WHITE
+		title.Font = Enum.Font.BuilderSansExtraBold; title.TextScaled = true; title.TextColor3 = WHITE
 		title.TextStrokeTransparency = 0.2; title.Text = "EMPTY PEN"; title.Parent = gui
 		local income = Instance.new("TextLabel")
 		income.Name = "Income"; income.BackgroundTransparency = 1; income.Size = UDim2.fromScale(1, 0.5); income.Position = UDim2.fromScale(0, 0.5)
-		income.Font = Enum.Font.GothamBold; income.TextScaled = true; income.TextColor3 = Color3.fromRGB(120, 255, 140)
+		income.Font = Enum.Font.BuilderSansBold; income.TextScaled = true; income.TextColor3 = Color3.fromRGB(120, 255, 140)
 		income.TextStrokeTransparency = 0.2; income.Text = ""; income.Parent = gui
 		self.plots[index] = {model = m, owner = title, income = income, layout = l}
 	end

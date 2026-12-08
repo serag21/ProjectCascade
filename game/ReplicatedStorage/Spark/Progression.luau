@@ -41,30 +41,117 @@ function Progression.roundXp(score, completed)
 	return math.floor(math.sqrt(int(score)) * 4) + (if completed == false then 0 else 60)
 end
 
--- Earned cosmetics. Prices are guaranteed and shown; nothing is random or paid.
+-- Earned cosmetics. Prices are guaranteed and shown; nothing is random. One
+-- optional guaranteed pack (pass="trails") lists its six trails up front and is
+-- hidden until the owner creates it; everything else is earned in play.
+--
+-- Designs (D4, inspired by arcade boost trails, all original): each changes the
+-- trail's shape and an optional bounded particle accent. Tier is display-only.
+-- Nothing strobes: transparency pulses are spatial (along the trail), not timed.
+Progression.TrailTiers = {
+	{id = 1, name = "Classic", color = {200, 210, 230}},
+	{id = 2, name = "Bright", color = {110, 220, 150}},
+	{id = 3, name = "Vivid", color = {90, 170, 255}},
+	{id = 4, name = "Radiant", color = {190, 120, 255}},
+	{id = 5, name = "Prismatic", color = {255, 190, 70}},
+}
+-- width: studs at the head; taper: width at the tail (0..1 of head); life: s;
+-- glow: LightEmission; fade: {head, tail} transparency; segments: >0 makes a
+-- dashed ribbon (spatial alternation); twin: second offset stream; particles:
+-- {rate <= 14, size, speed, life, spread, squash} using the default sparkle.
+Progression.TrailDesigns = {
+	ribbon = {name = "Ribbon", width = 1.8, taper = 1, life = 0.4, glow = 0.5, fade = {0.25, 1}},
+	streak = {name = "Speed Streak", width = 0.7, taper = 0.2, life = 0.55, glow = 0.7, fade = {0.1, 1}},
+	flame = {name = "Flame", width = 2.2, taper = 0.1, life = 0.35, glow = 0.9, fade = {0.05, 1},
+		particles = {rate = 10, size = 0.7, speed = 2, life = 0.45, spread = 25, squash = 0}},
+	sparkle = {name = "Sparkle", width = 1.2, taper = 0.6, life = 0.5, glow = 0.8, fade = {0.35, 1},
+		particles = {rate = 12, size = 0.35, speed = 1, life = 0.7, spread = 180, squash = 0}},
+	bubbles = {name = "Bubbles", width = 1.4, taper = 0.8, life = 0.45, glow = 0.3, fade = {0.45, 1},
+		particles = {rate = 7, size = 0.6, speed = 1.5, life = 0.9, spread = 60, squash = 0}},
+	bolt = {name = "Lightning", width = 0.9, taper = 0.5, life = 0.3, glow = 1, fade = {0, 1}, segments = 6},
+	twin = {name = "Twin Jet", width = 0.8, taper = 0.4, life = 0.45, glow = 0.7, fade = {0.15, 1}, twin = true},
+	comet = {name = "Comet", width = 2.6, taper = 0, life = 0.6, glow = 0.8, fade = {0, 1},
+		particles = {rate = 6, size = 0.9, speed = 0.5, life = 0.5, spread = 10, squash = 0}},
+	pixel = {name = "Pixel Dash", width = 1.5, taper = 1, life = 0.45, glow = 0.4, fade = {0.1, 0.9}, segments = 10},
+	hearts = {name = "Heart Puffs", width = 1.0, taper = 0.6, life = 0.4, glow = 0.6, fade = {0.3, 1},
+		particles = {rate = 6, size = 0.55, speed = 2.5, life = 0.8, spread = 50, squash = 0.4}},
+	smoke = {name = "Stardust Cloud", width = 2.8, taper = 1.4, life = 0.7, glow = 0.15, fade = {0.4, 1},
+		particles = {rate = 8, size = 1.1, speed = 1, life = 1, spread = 90, squash = 0}},
+	prism = {name = "Prism", width = 1.9, taper = 0.7, life = 0.5, glow = 0.85, fade = {0.15, 1}, twin = true,
+		particles = {rate = 10, size = 0.4, speed = 1.5, life = 0.6, spread = 120, squash = 0}},
+}
+-- colors: head/tail gradient (2 entries, always); palette: optional 3-5 stop
+-- gradient used instead (rainbow designs).
 Progression.Trails = {
 	{id="none", name="No trail", colors={{255,255,255},{255,255,255}}},
-	{id="sunbeam", name="Sunbeam", price=300, colors={{255,226,92},{255,170,64}}},
-	{id="mintwave", name="Mint Wave", price=500, colors={{110,240,190},{80,200,255}}},
-	{id="lagoon", name="Lagoon", rank=5, colors={{70,205,255},{120,255,220}}},
-	{id="bubblegum", name="Bubblegum", price=800, colors={{255,140,200},{255,214,240}}},
-	{id="ember", name="Ember Fizz", price=1200, colors={{255,120,80},{255,200,90}}},
-	{id="aurora", name="Aurora Ribbon", rank=9, colors={{140,120,255},{255,150,230}}},
-	{id="candyfloss", name="Candyfloss", price=1500, colors={{255,190,230},{190,220,255}}},
-	{id="comet", name="Comet Tail", price=2000, colors={{200,240,255},{120,160,255}}},
-	{id="prism", name="Prism Split", rank=13, colors={{255,120,120},{120,200,255}}},
-	{id="tidepool", name="Tidepool", price=2500, colors={{60,190,200},{230,255,250}}},
-	{id="neonmint", name="Neon Mint", price=3500, rank=10, colors={{120,255,170},{255,255,140}}},
-	{id="starlight", name="Starlight", rank=20, colors={{255,255,220},{170,220,255}}},
-	{id="sunset", name="Sunset Parade", price=5000, rank=15, colors={{255,150,90},{200,110,220}}},
-	{id="royal", name="Royal Parade", price=6000, rank=30, colors={{180,120,255},{255,214,90}}},
-	{id="galaxy", name="Galaxy Swirl", price=8000, rank=25, colors={{80,70,200},{255,170,250}}},
-	{id="rainbowroad", name="Rainbow Road", price=12000, rank=35, colors={{255,110,110},{110,200,255}}},
-	{id="gilded", name="Gilded Dash", achievement="golden_10", colors={{255,214,80},{255,245,180}}},
-	{id="gildedalbum", name="Golden Herd", achievement="gilded_album", colors={{255,236,140},{255,190,60}}},
-	{id="radiant", name="Radiant Bloom", achievement="radiant_medal", colors={{255,255,255},{255,190,250}}},
-	{id="heartbeat", name="Heartbeat", achievement="heat_5", colors={{255,90,120},{255,180,120}}},
-	{id="legend", name="Legend Stream", rank=50, colors={{255,255,255},{255,214,90}}},
+	-- Classic ribbons (cheap glow buys and early ranks).
+	{id="sunbeam", name="Sunbeam", price=300, tier=1, design="ribbon", colors={{255,226,92},{255,170,64}}},
+	{id="mintwave", name="Mint Wave", price=500, tier=1, design="ribbon", colors={{110,240,190},{80,200,255}}},
+	{id="lagoon", name="Lagoon", rank=5, tier=1, design="ribbon", colors={{70,205,255},{120,255,220}}},
+	{id="bubblegum", name="Bubblegum", price=800, tier=1, design="bubbles", colors={{255,140,200},{255,214,240}}},
+	{id="ember", name="Ember Fizz", price=1200, tier=2, design="flame", colors={{255,120,80},{255,200,90}}},
+	{id="aurora", name="Aurora Ribbon", rank=9, tier=2, design="ribbon", colors={{140,120,255},{255,150,230}}},
+	{id="candyfloss", name="Candyfloss", price=1500, tier=2, design="smoke", colors={{255,190,230},{190,220,255}}},
+	{id="comet", name="Comet Tail", price=2000, tier=2, design="comet", colors={{200,240,255},{120,160,255}}},
+	{id="prism", name="Prism Split", rank=13, tier=3, design="twin", colors={{255,120,120},{120,200,255}}},
+	{id="tidepool", name="Tidepool", price=2500, tier=2, design="bubbles", colors={{60,190,200},{230,255,250}}},
+	{id="neonmint", name="Neon Mint", price=3500, rank=10, tier=3, design="streak", colors={{120,255,170},{255,255,140}}},
+	{id="starlight", name="Starlight", rank=20, tier=3, design="sparkle", colors={{255,255,220},{170,220,255}}},
+	{id="sunset", name="Sunset Parade", price=5000, rank=15, tier=3, design="ribbon", colors={{255,150,90},{200,110,220}}},
+	{id="royal", name="Royal Parade", price=6000, rank=30, tier=4, design="sparkle", colors={{180,120,255},{255,214,90}}},
+	{id="galaxy", name="Galaxy Swirl", price=8000, rank=25, tier=4, design="smoke", colors={{80,70,200},{255,170,250}}},
+	{id="rainbowroad", name="Rainbow Road", price=12000, rank=35, tier=4, design="pixel", colors={{255,110,110},{110,200,255}},
+		palette={{255,110,110},{255,214,90},{120,240,140},{110,200,255},{200,140,255}}},
+	-- New in D4: more designs on the rank ladder (free as you level).
+	{id="zippy", name="Zippy Streak", rank=3, tier=1, design="streak", colors={{255,255,255},{150,220,255}}},
+	{id="dandelion", name="Dandelion Drift", rank=7, tier=1, design="sparkle", colors={{255,250,200},{255,220,120}}},
+	{id="fizzpop", name="Fizz Pop", rank=11, tier=2, design="bubbles", colors={{140,255,230},{255,255,255}}},
+	{id="zapline", name="Zapline", rank=17, tier=2, design="bolt", colors={{255,250,150},{120,200,255}}},
+	{id="twinmint", name="Twin Mint", rank=22, tier=3, design="twin", colors={{120,255,190},{200,255,240}}},
+	{id="sugarflame", name="Sugar Flame", rank=28, tier=3, design="flame", colors={{255,150,220},{255,230,140}}},
+	{id="pixelpop", name="Pixel Pop", rank=33, tier=3, design="pixel", colors={{120,240,255},{255,140,220}}},
+	{id="cometking", name="Comet Crown", rank=38, tier=4, design="comet", colors={{255,240,170},{255,170,80}}},
+	{id="thunderhead", name="Thunderhead", rank=43, tier=4, design="bolt", colors={{200,180,255},{255,255,255}}},
+	{id="prismaurora", name="Aurora Prism", rank=47, tier=5, design="prism", colors={{120,240,220},{220,150,255}},
+		palette={{120,240,220},{140,170,255},{220,150,255},{255,170,210}}},
+	-- New glow buys: every design at every price band.
+	{id="lemonzest", name="Lemon Zest", price=600, tier=1, design="streak", colors={{255,245,120},{200,255,120}}},
+	{id="peachpuff", name="Peach Puff", price=900, tier=1, design="smoke", colors={{255,200,160},{255,240,220}}},
+	{id="sweetheart", name="Sweetheart", price=1800, tier=2, design="hearts", colors={{255,110,150},{255,190,210}}},
+	{id="sparkler", name="Sparkler", price=2200, tier=2, design="sparkle", colors={{255,210,120},{255,255,230}}},
+	{id="bluejet", name="Blue Jet", price=3000, rank=8, tier=2, design="twin", colors={{110,180,255},{220,240,255}}},
+	{id="hotpink", name="Hot Pink Flame", price=4200, rank=12, tier=3, design="flame", colors={{255,90,180},{255,200,240}}},
+	{id="voltage", name="Voltage", price=5500, rank=18, tier=3, design="bolt", colors={{170,255,120},{255,255,255}}},
+	{id="arcade", name="Arcade Dash", price=7000, rank=23, tier=3, design="pixel", colors={{255,120,220},{120,255,240}}},
+	{id="lovestorm", name="Love Storm", price=9500, rank=29, tier=4, design="hearts", colors={{255,80,130},{255,214,90}}},
+	{id="supernova", name="Supernova", price=15000, rank=40, tier=5, design="comet", colors={{255,255,255},{255,140,90}},
+		palette={{255,255,255},{255,230,140},{255,140,90},{200,90,200}}},
+	-- Earned by achievements.
+	{id="gilded", name="Gilded Dash", achievement="golden_10", tier=4, design="sparkle", colors={{255,214,80},{255,245,180}}},
+	{id="gildedalbum", name="Golden Herd", achievement="gilded_album", tier=5, design="comet", colors={{255,236,140},{255,190,60}}},
+	{id="radiant", name="Radiant Bloom", achievement="radiant_medal", tier=4, design="prism", colors={{255,255,255},{255,190,250}}},
+	{id="heartbeat", name="Heartbeat", achievement="heat_5", tier=4, design="hearts", colors={{255,90,120},{255,180,120}}},
+	{id="dashmaster", name="Dash Master", achievement="quad_dash", tier=3, design="streak", colors={{255,255,255},{255,120,170}}},
+	{id="stampedetrail", name="Stampede Rush", achievement="stampede", tier=3, design="flame", colors={{255,170,80},{255,110,150}}},
+	{id="rallyjet", name="Rally Jet", achievement="rally_captain", tier=3, design="twin", colors={{255,214,90},{120,220,255}}},
+	{id="sagetrail", name="Sage Stream", achievement="spark_sage", tier=5, design="prism", colors={{170,255,220},{255,255,255}}},
+	-- Earned by Sparkdex milestones (granted when the milestone completes).
+	{id="spotter", name="Spotter Sparks", milestone="first_four", tier=2, design="sparkle", colors={{150,230,255},{255,255,255}}},
+	{id="herdtrail", name="Herder's Ribbon", milestone="all_species", tier=3, design="ribbon", colors={{140,240,150},{255,240,140}},
+		palette={{140,240,150},{120,220,255},{255,240,140}}},
+	{id="legendtrail", name="Legend Comet", milestone="legend_trio", tier=4, design="comet", colors={{255,214,90},{255,255,255}}},
+	{id="mythictrail", name="Mythic Wake", milestone="mythic", tier=5, design="prism", colors={{120,80,200},{255,140,255}}},
+	{id="voidtrail", name="Void Static", milestone="secret", tier=5, design="bolt", colors={{40,30,70},{170,255,255}}},
+	-- Optional guaranteed pack (hidden until the owner creates the pass).
+	{id="neonpulse", name="Neon Pulse", pass="trails", tier=4, design="pixel", colors={{0,255,200},{255,0,170}}},
+	{id="sunfire", name="Sunfire", pass="trails", tier=4, design="flame", colors={{255,240,120},{255,90,40}}},
+	{id="frostbite", name="Frostbite", pass="trails", tier=4, design="sparkle", colors={{220,250,255},{120,190,255}}},
+	{id="jellyjet", name="Jelly Jet", pass="trails", tier=4, design="twin", colors={{255,150,240},{150,255,240}}},
+	{id="stormcell", name="Storm Cell", pass="trails", tier=4, design="bolt", colors={{180,120,255},{120,255,255}}},
+	{id="candyrainbow", name="Candy Rainbow", pass="trails", tier=5, design="smoke", colors={{255,140,180},{140,200,255}},
+		palette={{255,140,180},{255,220,140},{170,255,170},{140,200,255}}},
+	{id="legend", name="Legend Stream", rank=50, tier=5, design="prism", colors={{255,255,255},{255,214,90}},
+		palette={{255,255,255},{255,214,90},{255,150,200},{150,220,255}}},
 }
 local trailById = {}
 for _, trail in ipairs(Progression.Trails) do trailById[trail.id] = trail end
@@ -394,6 +481,7 @@ function Progression.styleUnlocked(profile, trail)
 	if trail.id == "none" then return true end
 	if profile.style.owned[trail.id] then return true end
 	if trail.achievement then return profile.achievements[trail.achievement] == true end
+	if trail.milestone or trail.pass then return false end -- granted into style.owned by the server
 	if trail.rank and not trail.price then return Progression.rank(profile.xp) >= trail.rank end
 	return false
 end
@@ -405,6 +493,8 @@ function Progression.style(profile, id)
 		profile.style.trail = trail.id
 		return true, trail.name.." equipped", 0
 	end
+	if trail.pass then return false, "Part of the Neon Trail Pack" end
+	if trail.milestone then return false, "Complete the Sparkdex goal to earn this" end
 	if not trail.price then return false, "Earn this style through play" end
 	if trail.rank and Progression.rank(profile.xp) < trail.rank then return false, "Reach rank "..trail.rank.." first" end
 	if profile.coins < trail.price then return false, "Collect more glow" end

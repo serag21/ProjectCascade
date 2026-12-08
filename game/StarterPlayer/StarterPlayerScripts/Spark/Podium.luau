@@ -40,11 +40,11 @@ function Podium.mount(parent, make, round, palette)
 		round(card, 12)
 		make("UIStroke", card, {Thickness = 2, Color = palette.gold})
 		local title = make("TextLabel", card, {Name = "AwardTitle", BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 18),
-			Position = UDim2.fromOffset(4, 4), Font = Enum.Font.GothamBlack, TextScaled = true, TextColor3 = palette.ink, Text = ""})
+			Position = UDim2.fromOffset(4, 4), Font = Enum.Font.BuilderSansExtraBold, TextScaled = true, TextColor3 = palette.ink, Text = ""})
 		local name = make("TextLabel", card, {Name = "AwardName", BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 22),
-			Position = UDim2.fromOffset(4, 22), Font = Enum.Font.GothamBold, TextScaled = true, TextColor3 = palette.purple, Text = ""})
+			Position = UDim2.fromOffset(4, 22), Font = Enum.Font.BuilderSansBold, TextScaled = true, TextColor3 = palette.purple, Text = ""})
 		local value = make("TextLabel", card, {Name = "AwardValue", BackgroundTransparency = 1, Size = UDim2.new(1, -8, 0, 16),
-			Position = UDim2.fromOffset(4, 45), Font = Enum.Font.GothamMedium, TextScaled = true, TextColor3 = palette.ink, Text = ""})
+			Position = UDim2.fromOffset(4, 45), Font = Enum.Font.BuilderSansMedium, TextScaled = true, TextColor3 = palette.ink, Text = ""})
 		for _, labelObject in ipairs({title, name, value}) do
 			make("UITextSizeConstraint", labelObject, {MinTextSize = 8, MaxTextSize = 16})
 		end

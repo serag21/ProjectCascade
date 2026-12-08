@@ -12,6 +12,7 @@ local Profile = require(Shared:WaitForChild("Profile"))
 local Loadout = require(Shared:WaitForChild("Loadout"))
 local Progression = require(Shared:WaitForChild("Progression"))
 local Cosmetics = require(Shared:WaitForChild("Cosmetics"))
+local Shop = require(Shared:WaitForChild("Shop"))
 local Trial = require(Shared:WaitForChild("Trial"))
 local Ui = require(script.Parent.Ui)
 -- Checkpoint 1 slice scope (outside the pure block): hidden tabs.
@@ -50,7 +51,7 @@ Menu.TrialGoal = "d_trial"
 Menu.ClaimPrefix = "claim:"
 Menu.VolumeStep = 0.1
 Menu.SettingKeys = {"reducedMotion", "music", "sfx", "competition", "showOnPodium", "holdCatch", "highContrast",
-	"uiScale", "musicVolume", "sfxVolume"}
+	"bumps", "uiScale", "musicVolume", "sfxVolume"}
 Menu.DefaultSignatureStars = {10, 25, 50}
 Menu.SignatureHints = {
 	DASH="Dash-catch it",
@@ -227,6 +228,14 @@ function Menu.itemStatus(p, rank, item, unlocked, equipped)
 		local name = if achievement then achievement.name else tostring(item.achievement)
 		return {status="ACHIEVEMENT: "..name, button="LOCKED • ACHIEVEMENT", action="locked",
 			hint=if achievement then name..": "..achievement.description else "Earn "..name}
+	end
+	if item.milestone then
+		return {status="SPARKDEX GOAL • free when completed", button="LOCKED • SPARKDEX GOAL", action="locked",
+			hint="Complete the Sparkdex goal (open PEN > OPEN DEX)"}
+	end
+	if item.pass then
+		return {status="NEON TRAIL PACK • guaranteed", button="IN THE NEON TRAIL PACK", action="locked",
+			hint="Part of the Neon Trail Pack in the shop"}
 	end
 	if item.price then
 		if item.rank and rank < item.rank then
@@ -554,7 +563,7 @@ function Menu.new(ctx)
 		b.Name = name; b.TextSize = 13; b.ZIndex = 8; b.TextScaled = true
 		make("UITextSizeConstraint", b, {MinTextSize=10, MaxTextSize=14})
 		-- "!" is text, not colour alone.
-		local badge = make("TextLabel", b, {Name="Badge", Text="!", TextSize=12, Font=Enum.Font.GothamBlack, TextColor3=palette.ink,
+		local badge = make("TextLabel", b, {Name="Badge", Text="!", TextSize=12, Font=Enum.Font.BuilderSansExtraBold, TextColor3=palette.ink,
 			BackgroundColor3=palette.warm, BorderSizePixel=0, Position=UDim2.new(1,-19,0,2), Size=UDim2.fromOffset(16,16),
 			Visible=false, ZIndex=9})
 		round(badge, 8)
@@ -587,7 +596,7 @@ function Menu.new(ctx)
 		return b
 	end
 	local function header(text, name)
-		local r = make("TextLabel", content, {Name=name or "Header", Text=text, TextSize=15, Font=Enum.Font.GothamBlack,
+		local r = make("TextLabel", content, {Name=name or "Header", Text=text, TextSize=15, Font=Enum.Font.BuilderSansExtraBold,
 			BackgroundTransparency=1, TextColor3=palette.purple, Size=UDim2.new(1,-6,0,26), TextXAlignment=Enum.TextXAlignment.Left, ZIndex=8})
 		return r
 	end
@@ -637,7 +646,7 @@ function Menu.new(ctx)
 				local mine = me ~= nil and entry.userId == me.UserId
 				local line = rowText(list, "#"..tostring(entry.rank or index).."  "..tostring(entry.name or "Player").."  •  "
 					..tostring(entry.score or 0)..(if mine then "  (you)" else ""), 13, 32 + (index-1) * 24, if mine then palette.purple else palette.ink)
-				if mine then line.Font = Enum.Font.GothamBlack end
+				if mine then line.Font = Enum.Font.BuilderSansExtraBold end
 			end
 		end
 		return list
@@ -650,7 +659,7 @@ function Menu.new(ctx)
 		local card = row(178, "DailyStampede")
 		card.BackgroundColor3 = TRIAL_CARD
 		local heading = rowText(card, "DAILY STAMPEDE", 19, 6)
-		heading.Font = Enum.Font.GothamBlack
+		heading.Font = Enum.Font.BuilderSansExtraBold
 		local text, medal = bestLine(trial)
 		if medal ~= "Unranked" then
 			heading.Size = UDim2.new(1,-128,0,33)
@@ -689,7 +698,7 @@ function Menu.new(ctx)
 		if type(remix) == "table" and type(remix.name) == "string" then
 			local card = row(70, "WeeklyRemix")
 			local heading = rowText(card, "THIS WEEK'S REMIX • "..string.upper(remix.name), 15, 6)
-			heading.Font = Enum.Font.GothamBlack
+			heading.Font = Enum.Font.BuilderSansExtraBold
 			local days = math.floor(number(remix.endsIn) / 86400)
 			rowText(card, tostring(remix.description or "")..(if days >= 1 then " • "..days.."d left" else " • ends today"), 13, 36, palette.purple)
 		end
@@ -949,7 +958,7 @@ function Menu.new(ctx)
 	local function tagPreview(r, item)
 		local framed = type(item.frame) == "table"
 		local preview = make("TextLabel", r, {Name="TagPreview", Text=if me then me.DisplayName else "Sparky", TextScaled=true,
-			Font=Enum.Font.GothamBlack, TextColor3=Color3.fromRGB(table.unpack(item.text)), TextStrokeColor3=Color3.fromRGB(table.unpack(item.stroke)),
+			Font=Enum.Font.BuilderSansExtraBold, TextColor3=Color3.fromRGB(table.unpack(item.text)), TextStrokeColor3=Color3.fromRGB(table.unpack(item.stroke)),
 			TextStrokeTransparency=0, BackgroundColor3=if framed then Color3.fromRGB(table.unpack(item.frame)) else palette.ink,
 			BackgroundTransparency=if framed then (item.frameTransparency or 0.4) else 0.2, BorderSizePixel=0,
 			Position=UDim2.new(1,-138,0,8), Size=UDim2.fromOffset(124,28), ZIndex=9})
@@ -1012,10 +1021,35 @@ function Menu.new(ctx)
 
 		local category = self.styleCategory
 		if category == "trail" then
-			header("TRAILS • follow you as you run")
-			for _, trail in ipairs(Progression.Trails) do
-				styleRow("Trail_"..trail.id, trail, Menu.trailUnlocked(p, trail), style.trail == trail.id, rank, p,
-					function() ctx.fire("Style", trail.id) end, nil, function(r) return swatches(r, trail.colors) end)
+			-- D4: grouped by how you get them; each row names its design and tier.
+			local groups = {
+				{title = "TRAILS • free as you rank up", test = function(t) return t.rank ~= nil and not t.price and not t.achievement end},
+				{title = "GLOW TRAILS • fixed glow price", test = function(t) return t.price ~= nil end},
+				{title = "ACHIEVEMENT TRAILS • earned in play", test = function(t) return t.achievement ~= nil end},
+				{title = "SPARKDEX TRAILS • complete collection goals", test = function(t) return t.milestone ~= nil end},
+				{title = "NEON TRAIL PACK • 6 guaranteed trails", test = function(t) return t.pass ~= nil end},
+			}
+			local owned = Menu.trailUnlocked(p, Progression.TrailById.none)
+			styleRow("Trail_none", Progression.TrailById.none, owned, style.trail == "none", rank, p, function() ctx.fire("Style", "none") end)
+			for _, group in ipairs(groups) do
+				local list = {}
+				for _, trail in ipairs(Progression.Trails) do
+					if trail.id ~= "none" and group.test(trail) then
+						-- The pack shows only once it is on sale (or owned).
+						if not trail.pass or Shop.passId(trail.pass) or Menu.trailUnlocked(p, trail) then table.insert(list, trail) end
+					end
+				end
+				if #list > 0 then
+					header(group.title)
+					for _, trail in ipairs(list) do
+						local design = Progression.TrailDesigns[trail.design or "ribbon"]
+						local tier = Progression.TrailTiers[trail.tier or 1]
+						styleRow("Trail_"..trail.id, trail, Menu.trailUnlocked(p, trail), style.trail == trail.id, rank, p,
+							function() ctx.fire("Style", trail.id) end,
+							(tier and tier.name or "Classic").." • "..(design and design.name or "Ribbon"),
+							function(r) return swatches(r, trail.palette or trail.colors) end)
+					end
+				end
 			end
 		elseif category == "title" then
 			header("TITLES • one tag above your head")
@@ -1113,6 +1147,7 @@ function Menu.new(ctx)
 		header("COMFORT")
 		toggle("reducedMotion", "Reduced motion")
 		toggle("highContrast", "High-contrast targets")
+		toggle("bumps", "Player bumps (dash into others)")
 		if ctx.cameraClassic then
 			-- Raised chase camera by default; Classic restores the Roblox camera (session only).
 			local on = ctx.cameraClassic()

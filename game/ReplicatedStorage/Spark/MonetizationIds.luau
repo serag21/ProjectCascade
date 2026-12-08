@@ -2,6 +2,6 @@
 -- 0 means "not created yet": that item stays hidden and can never be prompted
 -- or granted. Do not edit by hand; run the tool (see docs/GAME1_OWNER_TASKS.md).
 return {
-	passes = {double = 0, vip = 0, mega = 0, swift = 0},
+	passes = {double = 0, vip = 0, mega = 0, swift = 0, trails = 0},
 	products = {cash_s = 0, cash_m = 0, cash_l = 0, skip_zone = 0},
 }

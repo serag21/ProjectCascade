@@ -43,7 +43,7 @@ function ShopView.builder(ctx)
 			order += 1
 			local r = ui.row(body, order, 34)
 			r.BackgroundTransparency = 1
-			ui.rowText(r, textValue, {Size = UDim2.new(1, -24, 1, -4), Font = Enum.Font.GothamBlack})
+			ui.rowText(r, textValue, {Size = UDim2.new(1, -24, 1, -4), Font = Enum.Font.BuilderSansExtraBold})
 		end
 		header("GAME PASSES • yours forever")
 		for _, item in ipairs(Shop.PASSES) do

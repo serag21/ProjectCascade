@@ -78,7 +78,7 @@ function Coach.new(ctx)
 		sign.StudsOffsetWorldSpace = Vector3.new(0, 6, 0); sign.Adornee = dots[1]
 		local text = Instance.new("TextLabel")
 		text.Size = UDim2.fromScale(1, 1); text.BackgroundColor3 = Color3.fromRGB(27, 36, 64); text.BackgroundTransparency = 0.2
-		text.TextColor3 = Color3.fromRGB(255, 236, 96); text.Font = Enum.Font.GothamBlack; text.TextSize = 20
+		text.TextColor3 = Color3.fromRGB(255, 236, 96); text.Font = Enum.Font.BuilderSansExtraBold; text.TextSize = 20
 		text.Text = "WALK AROUND US!"; text.Parent = sign
 		local corner = Instance.new("UICorner"); corner.CornerRadius = UDim.new(0, 12); corner.Parent = text
 		sign.Parent = ctx.fxFolder

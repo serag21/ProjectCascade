@@ -291,7 +291,7 @@ B.records_board = function(m, f, def, origin, pal)
 		label.BackgroundTransparency = 1
 		label.Position = UDim2.fromScale(0.05, 0.04 + row * 0.115)
 		label.Size = UDim2.fromScale(0.9, if row == 0 then 0.14 else 0.1)
-		label.Font = if row == 0 then Enum.Font.GothamBlack else Enum.Font.GothamMedium
+		label.Font = if row == 0 then Enum.Font.BuilderSansExtraBold else Enum.Font.BuilderSansMedium
 		label.TextScaled = true
 		label.TextColor3 = if row == 0 then rgb(pal.accent):Lerp(WHITE, 0.4) else WHITE
 		label.TextXAlignment = if row == 0 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
@@ -326,7 +326,7 @@ function WorldKit.bankRing(parent, ring, def, origin, pal)
 	label.MaxDistance = 120; label.LightInfluence = 0
 	label.Parent = m:FindFirstChild("RingSegment")
 	local text = Instance.new("TextLabel")
-	text.Size = UDim2.fromScale(1, 1); text.BackgroundTransparency = 1; text.Font = Enum.Font.GothamBlack
+	text.Size = UDim2.fromScale(1, 1); text.BackgroundTransparency = 1; text.Font = Enum.Font.BuilderSansExtraBold
 	text.TextScaled = true; text.Text = "BANK"; text.TextColor3 = GOLD; text.TextStrokeColor3 = INK; text.TextStrokeTransparency = 0.2
 	text.Parent = label
 	return m, center

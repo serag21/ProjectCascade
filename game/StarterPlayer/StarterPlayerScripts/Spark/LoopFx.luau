@@ -96,12 +96,12 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 	tag.Size = UDim2.fromOffset(240, 64); tag.LightInfluence = 0; tag.AlwaysOnTop = true; tag.Enabled = false
 	tag.MaxDistance = 160; tag.Parent = payoutHost
 	local line1 = Instance.new("TextLabel")
-	line1.BackgroundTransparency = 1; line1.Size = UDim2.fromScale(1, 0.62); line1.Font = Enum.Font.GothamBlack
+	line1.BackgroundTransparency = 1; line1.Size = UDim2.fromScale(1, 0.62); line1.Font = Enum.Font.BuilderSansExtraBold
 	line1.TextSize = 36; line1.TextColor3 = Color3.fromRGB(255, 249, 231); line1.TextStrokeColor3 = Color3.fromRGB(27, 36, 64)
 	line1.TextStrokeTransparency = 0; line1.Parent = tag
 	local line2 = line1:Clone()
 	line2.Position = UDim2.fromScale(0, 0.62); line2.Size = UDim2.fromScale(1, 0.38); line2.TextSize = 15
-	line2.TextColor3 = Color3.fromRGB(255, 227, 107); line2.Font = Enum.Font.GothamBold; line2.Parent = tag
+	line2.TextColor3 = Color3.fromRGB(255, 227, 107); line2.Font = Enum.Font.BuilderSansBold; line2.Parent = tag
 	local burstHost = hostPart("PopBurst", Vector3.new(0.2, 0.2, 0.2))
 	local pop = Instance.new("ParticleEmitter")
 	pop.Name = "Pop"; pop.Enabled = false; pop.Rate = 0

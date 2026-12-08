@@ -58,6 +58,7 @@ PASS_TEXT = {
     "vip": "+6 pen slots, +25% cash, a VIP tag and a rainbow lasso. Forever.",
     "mega": "Carry 2 more Sparks per trip, +1 stud snap reach and a golden lasso. Forever.",
     "swift": "Run speed +4 and your dash recharges 0.4 s faster. Forever.",
+    "trails": "6 exclusive trails, yours forever: Neon Pulse, Sunfire, Frostbite, Jelly Jet, Storm Cell and Candy Rainbow. Looks only.",
 }
 PRODUCT_TEXT = {
     "cash_s": "Instant cash: 10 minutes of your pen's income (at least $5,000).",

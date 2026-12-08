@@ -44,7 +44,7 @@ local loops=LoopService.new(Loop,LOOP_T,{rate=3})
 local currentRemix={}
 local Players={}
 local Feedback={FireClient=function() end}
-local Desire={onBank=function() return {} end,depositOpts=function() return nil end,onKeep=function() end,powers=function() return {} end}
+local Desire={onBank=function() return {} end,depositOpts=function() return nil end,onKeep=function() end,powers=function() return {} end,luck=function() end}
 local arenaEpoch=0
 local now=1
 local os={clock=function() return now end,time=function() return 1000 end}

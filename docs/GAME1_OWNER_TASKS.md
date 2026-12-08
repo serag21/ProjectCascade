@@ -52,6 +52,7 @@ Uploads the description and, if Open Cloud allows it for your source language, t
 | `vip` | VIP | 349 R$ | +6 pen slots, +25% cash, a VIP tag and a rainbow lasso. Forever. |
 | `mega` | Mega Lasso | 249 R$ | Carry 2 more Sparks per trip, +1 stud snap reach and a golden lasso. Forever. |
 | `swift` | Swift Boots | 199 R$ | Run speed +4 and your dash recharges 0.4 s faster. Forever. |
+| `trails` | Neon Trail Pack | 149 R$ | 6 exclusive trails, yours forever: Neon Pulse, Sunfire, Frostbite, Jelly Jet, Storm Cell and Candy Rainbow. Looks only. |
 
 ### Developer products
 

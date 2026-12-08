@@ -42,7 +42,7 @@ function Effects.new(ctx)
 			AlwaysOnTop=true, LightInfluence=0, MaxDistance=90, Enabled=false, ResetOnSpawn=false})
 		local text = Ui.label(board, "", 20, UDim2.new(), UDim2.fromScale(1,1), palette.gold)
 		text.TextXAlignment = Enum.TextXAlignment.Center
-		text.TextStrokeTransparency = 0.2; text.TextStrokeColor3 = palette.ink; text.Font = Enum.Font.GothamBlack
+		text.TextStrokeTransparency = 0.2; text.TextStrokeColor3 = palette.ink; text.Font = Enum.Font.BuilderSansExtraBold
 		tags[index] = {board=board, text=text, serial=0}
 	end
 	-- position: Vector3 world point; lines: array of strings (one billboard each, stacked)
@@ -202,7 +202,7 @@ function Effects.new(ctx)
 
 	-- Golden edge-of-screen compass (only with the Golden Nose perk).
 	local compass = make("TextLabel", ctx.gui, {Name="GoldenCompass", Size=UDim2.fromOffset(46,46), AnchorPoint=Vector2.new(.5,.5),
-		BackgroundColor3=palette.gold, BackgroundTransparency=.05, Text="▲", TextSize=24, Font=Enum.Font.GothamBlack,
+		BackgroundColor3=palette.gold, BackgroundTransparency=.05, Text="▲", TextSize=24, Font=Enum.Font.BuilderSansExtraBold,
 		TextColor3=palette.ink, Visible=false, ZIndex=2})
 	Ui.round(compass, 23)
 

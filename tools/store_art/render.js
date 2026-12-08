@@ -46,6 +46,7 @@ const SHOTS = [
   ['pass_vip', 512, 512],
   ['pass_mega', 512, 512],
   ['pass_swift', 512, 512],
+  ['pass_trails', 512, 512],
   ['product_cash_s', 512, 512],
   ['product_cash_m', 512, 512],
   ['product_cash_l', 512, 512],
@@ -426,6 +427,20 @@ function shots(L, name, W, H) {
     const z = L.creature('ziptail', { glow: 0.2, scale: 1.7 }); z.position.set(-0.4, 0.6, 0); z.rotation.y = -0.75; scene.add(z);
     for (let i = 0; i < 5; i++) { const m = new T.Mesh(new T.BoxGeometry(2.6 - i * 0.3, 0.16, 0.16), new T.MeshBasicMaterial({ color: L.col([255, 255, 255]) })); m.position.set(4.3 + i * 0.25, 1.4 + i * 0.6, 0); scene.add(m); }
     L.text('FAST!', { left: '0', right: '0', top: '330px', fontSize: '130px', textAlign: 'center' }, 'pop');
+    r.render(scene, c); return;
+  }
+  if (name === 'pass_trails') {
+    const c = iconBase([[0, '#f4e9ff'], [0.55, '#9b6bff'], [1, '#2a1a6e']], [240, 230, 255]);
+    // Six neon streams fanning out behind a running Ziptail.
+    const cols = [[0, 255, 200], [255, 120, 40], [170, 220, 255], [255, 150, 240], [150, 120, 255], [255, 220, 140]];
+    cols.forEach((col, i) => {
+      const pts = []; const y0 = -1.2 + i * 0.62;
+      for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push([4.8 - t * 4.4, (y0 * (1.15 - t * 0.85)) + Math.sin(t * 3 + i) * 0.2 + 1.9, -0.6]); }
+      const rib = L.ribbon(pts, { color: col, haloColor: col, width: 0.16, glow: 1.4, closed: false }); scene.add(rib);
+    });
+    const z = L.creature('ziptail', { glow: 0.25, scale: 0.95 }); z.position.set(-1.3, 0.9, 0.4); z.rotation.y = -1.2; scene.add(z);
+    L.sparkles(scene, 12, { center: [0, 3, 0], spread: [5, 3, 1], colors: [[0, 255, 200], [255, 150, 240], [255, 240, 150]] });
+    L.text('x6', { left: '0', right: '0', top: '330px', fontSize: '130px', textAlign: 'center' }, 'pop');
     r.render(scene, c); return;
   }
   const coinPile = (n, spread) => {

@@ -221,25 +221,68 @@ end
 local function cashFlow(player,s,flow,amount,sku,transaction)
 	if s.profile then analytics.economy(player,flow,amount,s.profile.tycoon.cash,sku,"Cash",transaction) end
 end
+-- Trail designs (D4): shape, glow, dashes, twin streams and a bounded sparkle
+-- accent, all from Progression.TrailDesigns. No textures, nothing timed-flashing.
+local function trailColors(def)
+	local stops=def.palette or def.colors
+	local keys={}
+	for i,c in ipairs(stops) do
+		table.insert(keys,ColorSequenceKeypoint.new((i-1)/math.max(1,#stops-1),Color3.fromRGB(c[1],c[2],c[3])))
+	end
+	return ColorSequence.new(keys)
+end
+local function buildTrail(root,def)
+	local d=Progression.TrailDesigns[def.design or "ribbon"] or Progression.TrailDesigns.ribbon
+	local color=trailColors(def)
+	local fade
+	if (d.segments or 0)>0 then
+		-- Dashed: alternate solid/clear bands along the trail (spatial, not a flash).
+		local keys,n={},d.segments*2
+		for i=0,n do
+			local t=i/n
+			local base=d.fade[1]+(d.fade[2]-d.fade[1])*t
+			table.insert(keys,NumberSequenceKeypoint.new(t,if i%2==0 then base else math.min(1,base+0.55)))
+		end
+		fade=NumberSequence.new(keys)
+	else
+		fade=NumberSequence.new(d.fade[1],d.fade[2])
+	end
+	local function stream(name,offset,width)
+		local half=width/2
+		local a=Instance.new("Attachment"); a.Name="SparkTrail"..(if name=="SparkTrail" then "A" else "C"); a.Position=Vector3.new(offset,half,0); a.Parent=root
+		local b=Instance.new("Attachment"); b.Name="SparkTrail"..(if name=="SparkTrail" then "B" else "D"); b.Position=Vector3.new(offset,-half,0); b.Parent=root
+		local trail=Instance.new("Trail"); trail.Name=name; trail.Attachment0=a; trail.Attachment1=b
+		trail.Color=color; trail.Transparency=fade; trail.Lifetime=d.life; trail.LightEmission=d.glow
+		trail.WidthScale=NumberSequence.new(1,math.max(0,d.taper)); trail.MinLength=0.05
+		trail.FaceCamera=true; trail.Parent=root
+	end
+	if d.twin then
+		stream("SparkTrail",-0.7,d.width); stream("SparkTrail2",0.7,d.width)
+	else
+		stream("SparkTrail",0,d.width)
+	end
+	local fx=d.particles
+	if fx then
+		local e=Instance.new("ParticleEmitter"); e.Name="SparkTrailFx"
+		e.Color=color; e.LightEmission=d.glow; e.Rate=math.min(14,fx.rate)
+		e.Lifetime=NumberRange.new(fx.life*0.7,fx.life); e.Speed=NumberRange.new(fx.speed*0.5,fx.speed)
+		e.SpreadAngle=Vector2.new(fx.spread,fx.spread); e.Squash=NumberSequence.new(fx.squash or 0)
+		e.Size=NumberSequence.new(fx.size,0); e.Transparency=NumberSequence.new(0.2,1)
+		e.Drag=2; e.LockedToPart=false; e.Parent=root
+	end
+end
 -- Earned cosmetics replicate to everyone: a trail behind the root and a title tag.
 local function applyStyle(player,s)
 	local character=player.Character
 	local root=character and character:FindFirstChild("HumanoidRootPart")
 	if not root or not s.profile then return end
-	for _,name in ipairs({"SparkTrail","SparkTrailA","SparkTrailB"}) do
+	for _,name in ipairs({"SparkTrail","SparkTrailA","SparkTrailB","SparkTrail2","SparkTrailC","SparkTrailD","SparkTrailFx"}) do
 		local old=root:FindFirstChild(name); if old then old:Destroy() end
 	end
 	local head=character:FindFirstChild("Head")
 	local oldTitle=head and head:FindFirstChild("SparkTitle"); if oldTitle then oldTitle:Destroy() end
 	local trailDef=Progression.TrailById[s.profile.style.trail]
-	if trailDef and trailDef.id~="none" then
-		local a=Instance.new("Attachment"); a.Name="SparkTrailA"; a.Position=Vector3.new(0,0.9,0); a.Parent=root
-		local b=Instance.new("Attachment"); b.Name="SparkTrailB"; b.Position=Vector3.new(0,-0.9,0); b.Parent=root
-		local trail=Instance.new("Trail"); trail.Name="SparkTrail"; trail.Attachment0=a; trail.Attachment1=b
-		trail.Color=ColorSequence.new(Color3.fromRGB(table.unpack(trailDef.colors[1])),Color3.fromRGB(table.unpack(trailDef.colors[2])))
-		trail.Transparency=NumberSequence.new(0.25,1); trail.Lifetime=0.4; trail.LightEmission=0.5
-		trail.FaceCamera=true; trail.Parent=root
-	end
+	if trailDef and trailDef.id~="none" then buildTrail(root,trailDef) end
 	-- Visible social flex (D20): formation and burst replicate as attributes;
 	-- the name tag style frames the equipped title (rank title or achievement title).
 	local cos=s.profile.cosmetics
@@ -258,7 +301,7 @@ local function applyStyle(player,s)
 		local text=Instance.new("TextLabel"); text.Size=UDim2.fromScale(1,1)
 		text.BackgroundTransparency=if tag.frame then (tag.frameTransparency or 0.3) else 1
 		text.BackgroundColor3=rgb(tag.frame,Color3.new(0,0,0))
-		text.Font=Enum.Font.GothamBold; text.TextSize=14; text.TextColor3=rgb(tag.text,Color3.fromRGB(255,219,90))
+		text.Font=Enum.Font.BuilderSansBold; text.TextSize=14; text.TextColor3=rgb(tag.text,Color3.fromRGB(255,219,90))
 		text.TextStrokeColor3=rgb(tag.stroke,Color3.new(0,0,0)); text.TextStrokeTransparency=0.3
 		text.Text=if title~="" then title else player.DisplayName; text.Parent=gui
 		local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,8); corner.Parent=text
@@ -291,6 +334,12 @@ function Desire.refresh(s)
 	local items={}
 	for _,entry in ipairs(t.buddies) do local item=Traits.decode(entry); if item then table.insert(items,item) end end
 	s.buddyItems=items; s.buddyPowers=Collection.powers(items); s.collectionDirty=false
+	-- Sparkdex milestone trails (D4): granted for good once the goal is done.
+	for _,trail in ipairs(Progression.Trails) do
+		if trail.milestone and s.dexRewards.done[trail.milestone] and not s.profile.style.owned[trail.id] then
+			s.profile.style.owned[trail.id]=true; Lifecycle.markDirty(s)
+		end
+	end
 	-- Client payload (Sparkdex panel, Buddy list), rebuilt only when dirty.
 	local milestones={}
 	for _,m in ipairs(Collection.MILESTONES) do
@@ -360,7 +409,10 @@ local function capacity(s) return stats(s).capacity end
 local function speed(s)
 	if s.walkOverride then return s.walkOverride end
 	local buddy=if s.profile and s.profile.tycoon then Desire.powers(s) else {}
-	return DesignTuning.movement.walkSpeed+Shop.effects(s.passes).walk+(buddy.walk or 0)
+	local walk=DesignTuning.movement.walkSpeed+Shop.effects(s.passes).walk+(buddy.walk or 0)
+	-- Static zap (D1): every WalkSpeed refresh keeps the slow until it ends.
+	if os.clock()<(s.slowUntil or 0) then walk*=0.55 end
+	return walk
 end
 local function dashCooldown(s) return stats(s).dashCooldown end
 -- Parade followers show each carried Spark's real rarity/size/mutation.
@@ -401,7 +453,7 @@ local function clearTrial(userId)
 		if c.trialOwner==userId then c.claimed=true; c.gone=true; herd[id]=nil end
 	end
 end
-local issueStarters,spawnCreature,stepHerd,broadcastHerd,stepEvents
+local issueStarters,spawnCreature,stepHerd,broadcastHerd,stepEvents,tryBump
 local bloomSets={} -- [biome] = set of Bloom Burst creature ids this cycle (FULL BLOOM +40)
 local clearPersonal,onRoundRecorded
 local settleTrial,startTrial,leaveTrial
@@ -679,6 +731,36 @@ function Desire.onKeep(player,s,creature)
 		{species=creature.def.id,r=creature.traits.r,userId=player.UserId})
 	analytics.custom(player,"rare_catch_"..rarity.name,1)
 end
+-- Lucky Lasso (D2 catch-up luck): every kept catch may upgrade one rarity step
+-- (never past Legendary). The chance is 2 % plus 1.5 % per catch since your last
+-- Rare-or-better (max 25 %), +10 % while you are last in a shared arena. So
+-- everyone gets rare moments, and players who are struggling get them sooner.
+local luckRandom=Random.new(7177)
+function Desire.luckChance(s,trailing)
+	return math.min(0.25,0.02+0.015*(s.luckStreak or 0)+(if trailing then 0.1 else 0))
+end
+function Desire.luck(player,s,creature)
+	if s.mode=="trial" or creature.starterOwner or not creature.traits then return end
+	local r=creature.traits.r
+	if r>=3 then s.luckStreak=0 end
+	local trailing=false
+	-- Trailing: everyone else in this arena's round is strictly ahead of you.
+	local others,ahead=0,0
+	for other,o in pairs(sessions) do
+		if other~=player and o.ready and o.biome==s.biome and o.phase==s.phase then
+			others+=1; if (o.score or 0)>(s.score or 0) then ahead+=1 end
+		end
+	end
+	trailing=others>0 and ahead==others
+	if r<5 and luckRandom:NextNumber()<Desire.luckChance(s,trailing) then
+		creature.traits=Traits.clean({r=r+1,s=creature.traits.s,m=creature.traits.m})
+		s.luckStreak=0
+		feedback(player,"Lucky",string.format("LUCKY LASSO! Upgraded to %s",Traits.RARITIES[r+1].name),nil,creature.position,{r=r+1})
+		analytics.custom(player,"lucky_lasso",1)
+	elseif r<3 then
+		s.luckStreak=(s.luckStreak or 0)+1
+	end
+end
 -- Bank hooks (C2). Buddies are never auto-sold; Bubble Bounty raises sell value.
 function Desire.depositOpts(s)
 	local buddy=Desire.powers(s)
@@ -698,7 +780,11 @@ function Desire.onBank(player,s,entries)
 	end
 	Desire.dirty(s)
 	local after=Desire.rewards(s)
-	for _,m in ipairs(Collection.newlyDone(before,after)) do table.insert(out.milestones,m.name) end
+	for _,m in ipairs(Collection.newlyDone(before,after)) do
+		local reward=""
+		for _,trail in ipairs(Progression.Trails) do if trail.milestone==m.id then reward="  +  Trail: "..trail.name end end
+		table.insert(out.milestones,m.name..reward)
+	end
 	local seconds=Desire.powers(s).bank or 0
 	if seconds>0 then
 		out.prism=Tycoon.addCash(t,math.floor(incomeRate(player,s)*seconds))
@@ -1286,6 +1372,8 @@ local function makeCreature(biome,def,x,z,extras)
 	c.traits=if extras.starterOwner or extras.plain then Traits.PLAIN else Traits.roll(traitNext,extras.traitMode or stormModes[biome])
 	if extras.traits then c.traits=Traits.clean(extras.traits) end
 	c.rarityFlee=Traits.RARITIES[c.traits.r].flee
+	-- Wariness (D1): wild Sparks notice, edge away and (Rare+) dart; starters stay easy.
+	if not extras.starterOwner then c.wary=c.traits.r end
 	c.position=arena.origin+Vector3.new(x,GroundMap.height(arena.ground,x,z),z)
 	-- Legendary+ (C2): periodic show-off poses and an arrival announcement.
 	local tier=Collection.tier(c.traits.r)
@@ -1303,6 +1391,7 @@ spawnCreature=function(biome,_index,starterPlayer,options)
 	local c=makeCreature(biome,def,position.X-arena.origin.X,position.Z-arena.origin.Z,{
 		golden=options.golden,extra=true,expiresAt=options.expiresAt,starterOwner=starterPlayer and starterPlayer.UserId})
 	c.trialOwner=options.trialOwner; c.trialPlan=options.trialPlan==true
+	if c.trialOwner then c.wary=nil end -- Daily Stampede stays a fixed, fair course
 	return c
 end
 -- Starter Pips (existing finite allowance): a private trio on the south lawn,
@@ -1327,6 +1416,55 @@ for biome,arena in ipairs(world.arenas) do
 	end
 end
 
+-- Bump (D2): dashing into another player knocks them back and cuts their open
+-- ribbon. Clean, not spammy: it rides on the dash (charges + cooldown), a player
+-- who also dashed in the last 0.35 s BLOCKS it (a clash, both bounce, nothing
+-- cut), a bumped player is immune for 3 s, and each pair has an 8 s cooldown.
+-- Bumps off (setting), new players (< 3 banks) and Daily Stampede are exempt.
+-- The bumped player gets a dash charge back (a fair chance to answer).
+local BUMP={reach=7,width=3.2,push=9,immune=3,pair=8,clash=0.35}
+local function bumpable(s)
+	return s.ready and s.mode~="trial" and s.profile and s.profile.settings.bumps~=false and (s.profile.totalBanked or 0)>=3
+end
+tryBump=function(player,s,root,dir,now)
+	if not bumpable(s) then return end
+	local best,bestAlong=nil,math.huge
+	for other,o in pairs(sessions) do
+		if other~=player and o.biome==s.biome and bumpable(o) and other.Parent==Players and now>=(o.bumpImmuneUntil or 0)
+			and now>=((s.bumpPairs or {})[other.UserId] or 0) and roundPlaying(o,now) then
+			local oroot=rootOf(other)
+			if oroot then
+				local rel=oroot.Position-root.Position
+				local along=rel.X*dir.X+rel.Z*dir.Z
+				local side=math.abs(rel.X*(-dir.Z)+rel.Z*dir.X)
+				if along>0 and along<BUMP.reach and side<BUMP.width and math.abs(rel.Y)<5 and along<bestAlong then best,bestAlong=other,along end
+			end
+		end
+	end
+	if not best then return end
+	local o=sessions[best]
+	s.bumpPairs=s.bumpPairs or {}; s.bumpPairs[best.UserId]=now+BUMP.pair
+	local function knock(target,ts,d,strength)
+		-- The target's own client applies the impulse (it owns its character);
+		-- the server grants the matching movement budget like a dash.
+		if ts.motion then ts.motion.dashStarted=now; ts.motion.dashUntil=now+0.6 end
+		Feedback:FireClient(target,{kind="Bumped",text="",extra={dir=Vector3.new(d.X,0,d.Z),strength=strength}})
+	end
+	if o.lastDashAt and now-o.lastDashAt<=BUMP.clash then
+		knock(best,o,dir,BUMP.push*0.5); knock(player,s,-dir,BUMP.push*0.5)
+		feedback(player,"Hint","CLASH! Blocked"); feedback(best,"Hint","CLASH! You blocked "..player.DisplayName)
+		analytics.custom(player,"bump_clash",1)
+		return
+	end
+	o.bumpImmuneUntil=now+BUMP.immune
+	knock(best,o,dir,BUMP.push)
+	if o.loop then LoopService.reset(loops,o.loop,now); Feedback:FireClient(best,{kind="RibbonCut",text="",extra={}}) end
+	if o.dash then o.dash.charges=math.min(o.dash.max or o.dash.charges+1,o.dash.charges+1) end
+	feedback(best,"Hint","BUMPED by "..player.DisplayName.."! +1 dash to get back at it")
+	feedback(player,"Hint","BUMP! You knocked "..best.DisplayName)
+	analytics.custom(player,"bump",1)
+	send(best,o)
+end
 -- BEGIN CATCH TRANSACTIONS (extracted by tests/test_spark_gameplay_integration.py)
 local function sessionFor(userId)
 	for other,session in pairs(sessions) do if other.UserId==userId then return other,session end end
@@ -1340,6 +1478,7 @@ local function take(player,s,creature,kept)
 	s.roundCatches=(s.roundCatches or 0)+1; s.active=true
 	if creature.starterOwner then s.starterRemaining=math.max(0,(s.starterRemaining or 0)-1) end
 	if kept then
+		Desire.luck(player,s,creature)
 		table.insert(s.carry,if creature.golden then "*"..creature.def.id else creature.def.id)
 		s.carryTraits=s.carryTraits or {}
 		table.insert(s.carryTraits,Traits.encode(creature.def.id,creature.traits,creature.golden))
@@ -1766,6 +1905,7 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 					end
 				end
 			end
+			if dir.Magnitude>0.01 then tryBump(player,s,root,dir.Unit,now) end
 			metric(player,s,"first_action"); feedback(player,"Dash","WHOOSH!")
 		else
 			s.exploit.dashRefused=(s.exploit.dashRefused or 0)+1
@@ -1786,7 +1926,7 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 		feedback(player,if ok then "Quest" else "Hint",message); send(player,s)
 	elseif action=="Settings" and type(payload)=="table" then
 		local changed=false
-		for _,key in ipairs({"reducedMotion","music","sfx","competition","showOnPodium","holdCatch","highContrast"}) do
+		for _,key in ipairs({"reducedMotion","music","sfx","competition","showOnPodium","holdCatch","highContrast","bumps"}) do
 			if type(payload[key])=="boolean" and payload[key]~=s.profile.settings[key] then
 				s.profile.settings[key]=payload[key]; changed=true
 				if payload[key] and (key=="reducedMotion" or key=="holdCatch") then
@@ -1902,6 +2042,14 @@ end)
 local MarketplaceService=game:GetService("MarketplaceService")
 local function applyPasses(player,s)
 	if s.mode~="trial" then s.stats=statsFor(s) end
+	-- Neon Trail Pack (guaranteed, listed up front): its trails become owned.
+	if s.passes and s.profile then
+		for _,trail in ipairs(Progression.Trails) do
+			if trail.pass and s.passes[trail.pass]==true and not s.profile.style.owned[trail.id] then
+				s.profile.style.owned[trail.id]=true; Lifecycle.markDirty(s)
+			end
+		end
+	end
 	s.incomeDirty=true; s.penDirty=true
 	player:SetAttribute("SparkVip",s.passes.vip==true)
 	player:SetAttribute("SparkLasso",if s.passes.vip then "rainbow" elseif s.passes.mega then "gold" else nil)
@@ -2124,6 +2272,34 @@ local function playersIn(biome)
 	end
 	return list
 end
+-- Static zap (D1): crowd an Uncommon-or-better Spark that is running from you and
+-- it zaps you: 1.2 s at 55 % speed. Each Spark zaps once per 5 s, a zapped player
+-- is immune for 2.5 s, and starters/Daily Stampede Sparks never zap.
+local ZAP={radius=2.3,perRarity=0.25,seconds=1.2,spark=5,immune=2.5}
+local function staticZap(c,players,herdNow)
+	if not c.wary or c.wary<2 or c.claimed or (c.state~="flee" and c.state~="alert" and c.state~="crouch") then return end
+	if (c.zapReadyAt or 0)>herdNow then return end
+	local r=ZAP.radius+ZAP.perRarity*(c.wary-2)
+	for _,p in ipairs(players) do
+		if (p.x-c.x)^2+(p.z-c.z)^2<=r*r then
+			local player,s=sessionFor(p.id)
+			local now=os.clock()
+			if player and s and s.mode~="trial" and now>=(s.zapImmuneUntil or 0) then
+				c.zapReadyAt=herdNow+ZAP.spark
+				s.zapImmuneUntil=now+ZAP.immune; s.slowUntil=now+ZAP.seconds
+				local _,humanoid=rootOf(player)
+				if humanoid then humanoid.WalkSpeed=speed(s) end -- speed() applies the 55 % slow
+				task.delay(ZAP.seconds,function()
+					if sessions[player]==s and os.clock()>=(s.slowUntil or 0)-0.01 then
+						local _,h=rootOf(player); if h then h.WalkSpeed=speed(s) end
+					end
+				end)
+				feedback(player,"Zapped","ZAP! Slowed",nil,c.position,{seconds=ZAP.seconds,r=c.wary})
+				return
+			end
+		end
+	end
+end
 local function removeCreature(c)
 	c.claimed=true; c.gone=true
 	herd[c.id]=nil
@@ -2338,6 +2514,7 @@ function stepHerd(step,herdNow,_now)
 				end
 			end
 			Herd.step(c,cctx,step,herdNow)
+			staticZap(c,players,herdNow)
 			local g=GroundMap.height(arena.ground,c.x,c.z)
 			c.g=g
 			c.position=arena.origin+Vector3.new(c.x,g+(c.height or 0),c.z)

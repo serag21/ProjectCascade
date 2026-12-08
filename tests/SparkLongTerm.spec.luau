@@ -166,9 +166,42 @@ check(not Progression.setTitle(st,"first_spark"),"Achievement without title")
 check(Progression.setTitle(st,"") and Progression.titleText(st)=="","Clear title")
 -- Every trail has an obtainable path.
 for _,trail in ipairs(Progression.Trails) do
-	check(trail.id=="none" or trail.price or trail.rank or trail.achievement,"Trail obtainable "..trail.id)
+	check(trail.id=="none" or trail.price or trail.rank or trail.achievement or trail.milestone or trail.pass,"Trail obtainable "..trail.id)
 	if trail.achievement then check(Progression.AchievementById[trail.achievement]~=nil,"Trail achievement exists") end
 	check(#trail.colors==2,"Trail colors")
+	-- D4: exactly one way to get each trail; designs/tiers exist; palettes bounded.
+	local ways=0
+	for _,k in ipairs({"price","achievement","milestone","pass"}) do if trail[k] then ways+=1 end end
+	if trail.rank and not trail.price then ways+=1 end
+	check(trail.id=="none" or ways==1,"Exactly one unlock path: "..trail.id)
+	if trail.id~="none" then
+		check(Progression.TrailDesigns[trail.design]~=nil,"Trail design exists: "..trail.id)
+		check(Progression.TrailTiers[trail.tier]~=nil,"Trail tier exists: "..trail.id)
+	end
+	if trail.palette then check(#trail.palette>=3 and #trail.palette<=5,"Palette 3-5 stops: "..trail.id) end
+	if trail.pass then check(trail.pass=="trails","Only the Neon Trail Pack sells trails") end
+	check(not (trail.pass and (trail.price or trail.rank)),"Pack trails are not also earnable or glow-priced: "..trail.id)
+end
+-- D4 breadth: a wide catalog across every design; particle accents bounded.
+do
+	local designs,used,total=0,{},0
+	for _ in pairs(Progression.TrailDesigns) do designs+=1 end
+	for _,trail in ipairs(Progression.Trails) do if trail.id~="none" then total+=1; used[trail.design]=true end end
+	local usedCount=0; for _ in pairs(used) do usedCount+=1 end
+	check(total>=45,"At least 45 trails ("..total..")")
+	check(designs>=10 and usedCount==designs,"Every design is used ("..usedCount.."/"..designs..")")
+	for id,d in pairs(Progression.TrailDesigns) do
+		check(d.width>0 and d.width<=3 and d.life>0 and d.life<=0.8,"Trail design bounded: "..id)
+		if d.particles then check(d.particles.rate<=14 and d.particles.size<=1.2,"Particle accent bounded: "..id) end
+	end
+	local Collection=require("../game/ReplicatedStorage/Spark/Collection")
+	local ms={}; for _,m in ipairs(Collection.MILESTONES) do ms[m.id]=true end
+	for _,trail in ipairs(Progression.Trails) do if trail.milestone then check(ms[trail.milestone],"Milestone exists: "..trail.milestone) end end
+	-- Milestone/pack trails can't be bought with glow or equipped before they're granted.
+	local q=Profile.new()
+	local ok=Progression.style(q,"legendtrail"); check(not ok,"Milestone trail refused until granted")
+	q.coins=10^6; check(not Progression.style(q,"neonpulse"),"Pack trail never sold for glow")
+	q.style.owned.legendtrail=true; check(Progression.style(q,"legendtrail"),"Granted milestone trail equips")
 end
 -- Unlock callouts
 local unlocks=Progression.unlocksBetween(1,15)

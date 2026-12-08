@@ -31,7 +31,31 @@ Herd.K = {
 	-- wraps >= huddleCoverage of the way round a Pip or Cubloom makes it stop
 	-- fleeing and huddle toward the ring's middle, shivering, until released.
 	huddleCoverage = 0.55, huddleGrace = 0.7, huddleSpeed = 2.5,
+	-- Wariness (D1, owner playtest: "caught pretty much the entire map"). c.wary is
+	-- the rarity index (1 Common .. 7 Secret) set by the server; starters have none.
+	awareScale = 1.3,            -- wild Sparks notice you from further away
+	awarePerRarity = 0.07,       -- +7 % awareness per rarity step
+	nervousRange = 1.6,          -- calm Sparks edge away inside awareness x this
+	nervousSpeed = 0.55,         -- ... at this fraction of their idle speed
+	dartFrom = 3,                -- Rare and better dart while fleeing
+	dartEvery = 1.6, dartEveryPerRarity = 0.15, dartSeconds = 0.35, dartBoost = 1.4,
+	-- Huddle breakout: Rare+ only stay huddled this long, then burst out once
+	-- and ignore rings for huddleCooldown (close the loop fast!).
+	huddleHold = {[3] = 2.2, [4] = 1.6, [5] = 1.2, [6] = 1.0, [7] = 0.9},
+	huddleCooldown = 3,
 }
+-- Awareness radius for one Spark (studs).
+function Herd.awareness(c)
+	local base = c.def.awareness
+	if c.starter or not c.wary then return base end
+	return base * Herd.K.awareScale * (1 + Herd.K.awarePerRarity * (c.wary - 1))
+end
+-- Deterministic per-Spark pseudo-random in [0, 1) (no shared RNG state).
+local function jitter(c, n)
+	local v = math.sin((c.seed or 0) * 12.9898 + n * 78.233) * 43758.5453
+	return v - math.floor(v)
+end
+Herd.jitter = jitter
 -- Species that huddle when encircled (hoppers and perchers keep their own counterplay).
 Herd.HUDDLERS = {clump = true, flock = true, feeder = true}
 -- Hype release (H3): Canyon and Aurora species whose bespoke behaviours are not
@@ -135,6 +159,17 @@ local function graze(c, ctx, dt, now)
 	c.heading += wobble * dt
 	local dx, dz = math.cos(c.heading), math.sin(c.heading)
 	if fromHome > c.home.r then dx, dz = hx, hz end
+	-- Nervous: a wild Spark edges away from a player who is close but not yet
+	-- inside its awareness, so nothing just sits still waiting to be caught.
+	if c.wary and not c.starter and ctx.players then
+		local player, d = Herd.nearest(c, ctx.players)
+		local aware = Herd.awareness(c)
+		if player and d < aware * Herd.K.nervousRange then
+			local ax, az = norm(c.x - player.x, c.z - player.z)
+			moveToward(c, ax + dx * 0.3, az + dz * 0.3, idle * (1 + Herd.K.nervousSpeed), dt, ctx, 4)
+			return
+		end
+	end
 	moveToward(c, dx, dz, idle * (0.6 + 0.4 * math.abs(math.sin((now + c.seed) * 0.8))), dt, ctx, 2.5)
 end
 
@@ -158,6 +193,27 @@ local function flee(c, ctx, dt, player, speed)
 	local ax, az = norm(c.x - player.x, c.z - player.z)
 	local px, pz = podCentroid(c, ctx)
 	local tx, tz = norm(px - c.x, pz - c.z)
+	-- Darting (Rare+): every ~1-1.6 s (seeded, unpredictable) a sharp sideways
+	-- burst of 60-110 degrees off the escape line, faster at higher rarity.
+	local now = ctx.now or 0
+	if (c.wary or 0) >= Herd.K.dartFrom and not c.starter then
+		c.darts = c.darts or 0
+		if not c.nextDart then c.nextDart = now + 0.4 + jitter(c, 0) * 0.6 end
+		if now >= c.nextDart then
+			c.darts += 1
+			local side = if jitter(c, c.darts) < 0.5 then -1 else 1
+			local angle = math.rad(60 + 50 * jitter(c, c.darts + 50)) * side
+			local ca, sa = math.cos(angle), math.sin(angle)
+			c.dartX, c.dartZ = ax * ca - az * sa, ax * sa + az * ca
+			c.dartUntil = now + Herd.K.dartSeconds
+			local every = math.max(0.7, Herd.K.dartEvery - Herd.K.dartEveryPerRarity * (c.wary - Herd.K.dartFrom))
+			c.nextDart = now + every * (0.6 + 0.8 * jitter(c, c.darts + 100))
+		end
+		if c.dartUntil and now < c.dartUntil then
+			moveToward(c, c.dartX, c.dartZ, speed * Herd.K.dartBoost, dt, ctx, 14)
+			return
+		end
+	end
 	moveToward(c, ax + tx * Herd.K.podPull, az + tz * Herd.K.podPull, speed, dt, ctx, 6)
 end
 
@@ -188,7 +244,7 @@ local species = {}
 -- Pip Pop: clump. Alert 0.3 s, then scoot away AND toward podmates.
 species.clump = function(c, ctx, dt, now)
 	local player, d = Herd.nearest(c, ctx.players)
-	local aware = player ~= nil and d < c.def.awareness
+	local aware = player ~= nil and d < Herd.awareness(c)
 	if aware then c.lastThreat = now end
 	if c.state == "graze" or c.state == nil then
 		if aware then setState(c, "alert", now) else graze(c, ctx, dt, now) end
@@ -213,7 +269,7 @@ end
 species.hopper = function(c, ctx, dt, now)
 	local K = Herd.K
 	local player, d = Herd.nearest(c, ctx.players)
-	local aware = player ~= nil and d < c.def.awareness
+	local aware = player ~= nil and d < Herd.awareness(c)
 	if aware then c.lastThreat = now end
 	local state = c.state or "graze"
 	if state == "crouch" then
@@ -275,7 +331,7 @@ species.flock = function(c, ctx, dt, now)
 		end
 		local probe = {x = f.x, z = f.z}
 		local player, d = Herd.nearest(probe, ctx.players)
-		local aware = player ~= nil and d < c.def.awareness
+		local aware = player ~= nil and d < Herd.awareness(c)
 		if aware then
 			local want = math.atan2(f.z - player.z, f.x - player.x)
 			local delta = math.abs((want - f.heading + math.pi) % (2 * math.pi) - math.pi)
@@ -341,7 +397,7 @@ species.percher = function(c, ctx, dt, now)
 		local p = perches[c.perchIndex]
 		c.x, c.z, c.height, c.speed = p.x, p.z, p.h or 6, 0
 		local player, d = Herd.nearest(c, ctx.players)
-		if player and d < c.def.awareness and not c.takeoffAt then c.takeoffAt = now + K.takeoffDelay end
+		if player and d < Herd.awareness(c) and not c.takeoffAt then c.takeoffAt = now + K.takeoffDelay end
 		if now - c.stateAt >= K.perchSeconds or (c.takeoffAt and now >= c.takeoffAt) then
 			c.takeoffAt = nil
 			c.fromX, c.fromZ, c.fromH = c.x, c.z, c.height
@@ -432,6 +488,7 @@ end
 --   clampInside(x, z, margin), pods = {podId -> members}, speedScale, perches}.
 function Herd.step(c, ctx, dt, now)
 	if c.gone then return end
+	ctx.now = now
 	if c.cinchedUntil and now < c.cinchedUntil then setState(c, "cinched", now); return end
 	if c.dazedUntil and now < c.dazedUntil then setState(c, "dazed", now); c.speed = 0; return end
 	if c.huddleUntil and now < c.huddleUntil and Herd.HUDDLERS[Herd.behaviorOf(c)] then
@@ -514,8 +571,22 @@ end
 -- the path centroid for huddleGrace seconds. Returns true when it huddles.
 function Herd.encircle(c, path, now, enclosedFraction)
 	if #path < 4 then return false end
+	if c.huddleRefuseUntil and now < c.huddleRefuseUntil then return false end
 	local coverage = enclosedFraction(path, c.x, c.z)
-	if coverage < Herd.K.huddleCoverage then return false end
+	if coverage < Herd.K.huddleCoverage then c.huddleStart = nil; return false end
+	-- Rare+ notice the ring: after a short hold they burst out of it once.
+	local hold = Herd.K.huddleHold[c.wary or 0]
+	if hold and not c.starter then
+		c.huddleStart = c.huddleStart or now
+		if now - c.huddleStart > hold then
+			c.huddleStart = nil; c.huddleUntil = nil
+			c.huddleRefuseUntil = now + Herd.K.huddleCooldown
+			c.nextDart = now -- dart straight away
+			c.lastThreat = now
+			setState(c, "flee", now)
+			return false
+		end
+	end
 	local sx, sz = 0, 0
 	for _, p in ipairs(path) do sx += p.x; sz += p.z end
 	c.huddleX, c.huddleZ = sx / #path, sz / #path

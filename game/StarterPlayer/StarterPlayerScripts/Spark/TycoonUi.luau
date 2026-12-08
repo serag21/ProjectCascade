@@ -43,19 +43,33 @@ local function make(class, parent, props)
 	return o
 end
 local function corner(o, r) make("UICorner", o, {CornerRadius = UDim.new(0, r or 10)}) end
-local function stroke(o, color, t) make("UIStroke", o, {Color = color or INK, Thickness = t or 2}) end
+-- Border outline only: a UIStroke on a text object defaults to stroking the
+-- letters (Contextual), which smeared every button label (owner screenshot).
+local function stroke(o, color, t)
+	make("UIStroke", o, {Color = color or INK, Thickness = t or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border})
+end
+-- Labels: Builder Sans with a thin, soft outline only where they sit on the world
+-- (outline = true); labels on solid panels are plain.
 local function text(parent, props)
-	local l = make("TextLabel", parent, {BackgroundTransparency = 1, Font = Enum.Font.GothamBlack, TextColor3 = PAPER,
-		TextScaled = true, TextStrokeTransparency = 0.3, Text = ""})
+	local l = make("TextLabel", parent, {BackgroundTransparency = 1, Font = Enum.Font.BuilderSansExtraBold, TextColor3 = PAPER,
+		TextScaled = true, TextStrokeTransparency = 1, Text = ""})
+	local outline = props.outline
+	props.outline = nil
 	for k, v in pairs(props) do l[k] = v end
+	if outline then
+		make("UIStroke", l, {Color = INK, Thickness = 1.5, Transparency = 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual})
+	end
+	make("UITextSizeConstraint", l, {MaxTextSize = 40, MinTextSize = 9})
 	return l
 end
 local function button(parent, label, color, props, onClick)
-	local b = make("TextButton", parent, {AutoButtonColor = true, BackgroundColor3 = color or GOLD, Font = Enum.Font.GothamBlack,
+	local b = make("TextButton", parent, {AutoButtonColor = true, BackgroundColor3 = color or GOLD, Font = Enum.Font.BuilderSansExtraBold,
 		TextColor3 = INK, TextScaled = true, Text = label})
 	for k, v in pairs(props or {}) do b[k] = v end
-	corner(b, 10); stroke(b, INK, 2)
-	make("UITextSizeConstraint", b, {MaxTextSize = 26, MinTextSize = 10})
+	corner(b, 12); stroke(b, INK, 2)
+	-- Padding keeps scaled text off the edges; a calmer max size reads cleaner.
+	make("UIPadding", b, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6)})
+	make("UITextSizeConstraint", b, {MaxTextSize = 22, MinTextSize = 10})
 	if onClick then b.Activated:Connect(onClick) end
 	return b
 end
@@ -75,12 +89,22 @@ function TycoonUi.new(ctx)
 	local cashText = text(cashBox, {Name = "Amount", Size = UDim2.new(1, -16, 0.62, 0), Position = UDim2.fromOffset(8, 2),
 		TextColor3 = MONEY, TextXAlignment = Enum.TextXAlignment.Left})
 	local rateText = text(cashBox, {Name = "Rate", Size = UDim2.new(1, -16, 0.34, 0), Position = UDim2.new(0, 8, 0.62, 0),
-		Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left})
-	local stormBanner = text(root, {Name = "Storm", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 100),
+		Font = Enum.Font.BuilderSansBold, TextXAlignment = Enum.TextXAlignment.Left})
+	-- D3: the counter explains itself ("from N Sparks ›") and opens PEN when tapped.
+	local cashTap = make("TextButton", cashBox, {Name = "OpenPen", BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 6})
+	local gain = text(root, {Name = "RateGain", outline = true, TextColor3 = MONEY, Visible = false, ZIndex = 7,
+		TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(220, 26)})
+	local explainer = make("Frame", root, {Name = "IncomeExplainer", BackgroundColor3 = PAPER, Visible = false, ZIndex = 8,
+		Size = UDim2.fromOffset(250, 76)})
+	corner(explainer, 12); stroke(explainer, MONEY, 3)
+	text(explainer, {Text = "◀ Your caught Sparks earn this cash every second, even when you're away. Tap here or PEN to see each one.",
+		TextColor3 = INK, Font = Enum.Font.BuilderSansBold, Size = UDim2.new(1, -16, 1, -12), Position = UDim2.fromOffset(8, 6),
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 9})
+	local stormBanner = text(root, {Name = "Storm", outline = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 100),
 		Size = UDim2.fromOffset(420, 34), TextColor3 = PINK, Visible = false})
 	-- Next-storm countdown above the cash counter (storms are free and announced).
-	local stormTimer = text(root, {Name = "StormTimer", Position = UDim2.fromOffset(14, 46),
-		Size = UDim2.fromOffset(210, 20), Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(190, 220, 255),
+	local stormTimer = text(root, {Name = "StormTimer", outline = true, Position = UDim2.fromOffset(14, 46),
+		Size = UDim2.fromOffset(210, 20), Font = Enum.Font.BuilderSansBold, TextColor3 = Color3.fromRGB(190, 220, 255),
 		TextXAlignment = Enum.TextXAlignment.Left})
 
 	-- Side buttons.
@@ -95,11 +119,16 @@ function TycoonUi.new(ctx)
 		local L = MoneyLayout.compute(size.X, size.Y)
 		local function put(o, r) o.Position = UDim2.fromOffset(r[1], r[2]); o.Size = UDim2.fromOffset(r[3], r[4]) end
 		put(stormTimer, L.stormTimer); put(cashBox, L.cash); put(side, L.side)
+		local c = L.cash
+		gain.Position = UDim2.fromOffset(c[1] + c[3] + 8, c[2] + math.floor(c[4] * 0.55))
+		explainer.Position = UDim2.fromOffset(c[1] + c[3] + 10, c[2] - 4)
+		explainer.Size = UDim2.fromOffset(if L.compact then 200 else 250, if L.compact then 64 else 76)
 		grid.CellSize = UDim2.fromOffset(L.cell.w, L.cell.h)
 		grid.CellPadding = UDim2.fromOffset(L.gap, L.gap)
 	end
 	if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(relayout) end
 	local panel, panelTitle, panelBody
+	local penNew = false -- new Sparks banked since PEN was last opened
 	local openName = nil
 	local lastKey = nil -- content key of the open panel (rebuildKey)
 	local builders = {}
@@ -109,6 +138,7 @@ function TycoonUi.new(ctx)
 		if panel then panel.Visible = false end
 	end
 	local function openPanel(name)
+		if name == "PEN" then penNew = false end
 		if openName == name then closePanel(); return end
 		openName = name
 		lastKey = nil
@@ -127,6 +157,7 @@ function TycoonUi.new(ctx)
 		sideButtons[def[1]] = b
 	end
 	sideButtons.SHOP.Visible = false -- shown by state() once real products exist
+	cashTap.Activated:Connect(function() explainer.Visible = false; openPanel("PEN") end)
 	relayout()
 	cashBox.Visible = false; side.Visible = false; stormTimer.Visible = false -- until state() says otherwise
 
@@ -149,7 +180,7 @@ function TycoonUi.new(ctx)
 		return r
 	end
 	local function rowText(r, t, props)
-		local l = text(r, {Text = t, TextColor3 = INK, TextStrokeTransparency = 1, Font = Enum.Font.GothamBold, ZIndex = 23,
+		local l = text(r, {Text = t, TextColor3 = INK, TextStrokeTransparency = 1, Font = Enum.Font.BuilderSansBold, ZIndex = 23,
 			TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(0.62, -12, 1, -12), Position = UDim2.fromOffset(12, 6)})
 		for k, v in pairs(props or {}) do l[k] = v end
 		return l
@@ -184,6 +215,24 @@ function TycoonUi.new(ctx)
 		rowText(dexRow, if c then string.format("SPARKDEX %d / %d  •  Buddies %d / %d\nCollect every rarity for permanent bonuses", c.cells or 0, c.total or 84, #(c.buddies or {}), c.slots or 1)
 			else "SPARKDEX & BUDDIES")
 		rowButton(dexRow, "OPEN DEX", Color3.fromRGB(255, 200, 120), function() openPanel("SPARKDEX") end)
+		-- Your Sparks, best first, each with what it earns (D3).
+		local order = 10
+		for i, p in ipairs(c and c.pen or {}) do
+			if i > 12 then break end
+			local item = ctx.traits and ctx.traits.decode(p.entry)
+			local def = item and ctx.creatures and ctx.creatures.byId[item.species]
+			if item and def then
+				local rarity, extraName = ctx.traits.label(item)
+				local rgb = ctx.traits.RARITIES[item.r].color
+				local r = row(body, order, 40); order += 1
+				rowText(r, string.format("%s%s %s%s", if extraName ~= "" then extraName .. " " else "", rarity, def.name,
+					if (p.count or 1) > 1 then "  x" .. p.count else ""),
+					{Size = UDim2.new(0.66, -12, 1, -8), TextColor3 = if item.r == 1 then INK else Color3.fromRGB(rgb[1], rgb[2], rgb[3]),
+						TextStrokeTransparency = if item.r >= 4 then 0.7 else 1})
+				rowText(r, money(p.rate or 0) .. "/s" .. (if (p.count or 1) > 1 then " each" else ""),
+					{Size = UDim2.new(0.34, -12, 1, -8), Position = UDim2.new(0.66, 0, 0, 4), TextXAlignment = Enum.TextXAlignment.Right})
+			end
+		end
 		local oddsRow = row(body, 4, 56)
 		rowText(oddsRow, "Every Spark's rarity, size and colour is rolled when it appears.")
 		rowButton(oddsRow, "SEE ODDS", Color3.fromRGB(190, 220, 255), function() openPanel("ODDS") end)
@@ -221,7 +270,7 @@ function TycoonUi.new(ctx)
 		local normal, storm, mega = T.odds(T.RARITIES), T.odds(T.RARITIES, "storm"), T.odds(T.RARITIES, "mega")
 		local function pct(v) return if v >= 1 then string.format("%.1f%%", v) elseif v >= 0.1 then string.format("%.2f%%", v) else string.format("%.3f%%", v) end
 		local head = row(body, 1, 40)
-		rowText(head, "RARITY      normal • storm • mega storm", {Size = UDim2.new(1, -24, 1, -8), Font = Enum.Font.GothamBlack})
+		rowText(head, "RARITY      normal • storm • mega storm", {Size = UDim2.new(1, -24, 1, -8), Font = Enum.Font.BuilderSansExtraBold})
 		for i, item in ipairs(normal) do
 			local r = row(body, 1 + i, 40)
 			local c = T.RARITIES[i].color
@@ -265,7 +314,7 @@ function TycoonUi.new(ctx)
 		end
 		local head = row(body, nextOrder(), 56)
 		rowText(head, string.format("%d / %d caught  •  collection bonus +%d%% cash", c.cells or 0, c.total or 84,
-			math.floor((c.income or 0) * 100 + 0.5)), {Size = UDim2.new(1, -24, 1, -12), Font = Enum.Font.GothamBlack})
+			math.floor((c.income or 0) * 100 + 0.5)), {Size = UDim2.new(1, -24, 1, -12), Font = Enum.Font.BuilderSansExtraBold})
 		-- Buddies.
 		local equipped = {}
 		local bh = row(body, nextOrder(), 54)
@@ -340,7 +389,7 @@ function TycoonUi.new(ctx)
 	end
 	builders["CODES"] = function(body)
 		local r = row(body, 1, 70)
-		local box = make("TextBox", r, {PlaceholderText = "Enter code", Text = "", ClearTextOnFocus = false, Font = Enum.Font.GothamBold,
+		local box = make("TextBox", r, {PlaceholderText = "Enter code", Text = "", ClearTextOnFocus = false, Font = Enum.Font.BuilderSansBold,
 			TextScaled = true, TextColor3 = INK, BackgroundColor3 = PAPER, Size = UDim2.new(0.62, -12, 1, -14), Position = UDim2.fromOffset(8, 7), ZIndex = 23})
 		corner(box, 8)
 		make("UITextSizeConstraint", box, {MaxTextSize = 24})
@@ -368,7 +417,7 @@ function TycoonUi.new(ctx)
 
 	-- Floating pop text (bank, gift, code, welcome back).
 	function self.pop(message, color)
-		local l = text(root, {Text = message, TextColor3 = color or MONEY, AnchorPoint = Vector2.new(0.5, 0.5),
+		local l = text(root, {Text = message, TextColor3 = color or MONEY, outline = true, AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(520, 46), ZIndex = 30})
 		if ctx.reducedMotion() then
 			task.delay(2.2, function() l:Destroy() end)
@@ -396,10 +445,10 @@ function TycoonUi.new(ctx)
 		local lines = if info.power then 3 else 2
 		text(card, {Name = "Rarity", Text = (if info.new then "NEW! " else "") .. string.upper(info.rarity or "") .. "!", TextColor3 = color,
 			Size = UDim2.new(1, -16, 1 / lines, -4), Position = UDim2.fromOffset(8, 4), ZIndex = 26})
-		text(card, {Name = "Detail", Text = (info.detail or "") .. "  •  " .. money(info.rate or 0) .. "/s", Font = Enum.Font.GothamBold,
+		text(card, {Name = "Detail", Text = (info.detail or "") .. "  •  " .. money(info.rate or 0) .. "/s", Font = Enum.Font.BuilderSansBold,
 			Size = UDim2.new(1, -16, 1 / lines, -6), Position = UDim2.new(0, 8, 1 / lines, 2), ZIndex = 26})
 		if info.power then
-			text(card, {Name = "Power", Text = info.power, Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(255, 220, 150),
+			text(card, {Name = "Power", Text = info.power, Font = Enum.Font.BuilderSansBold, TextColor3 = Color3.fromRGB(255, 220, 150),
 				Size = UDim2.new(1, -16, 1 / lines, -8), Position = UDim2.new(0, 8, 2 / lines, 2), ZIndex = 26})
 		end
 		revealCard = card
@@ -425,17 +474,29 @@ function TycoonUi.new(ctx)
 		local started = (t.count or 0) > 0 or (t.cash or 0) > 0 or (t.rebirths or 0) > 0
 		if started ~= self.started then
 			if started and self.started == false then
-				self.pop("Your pen is earning cash! Open PEN to see your Sparks", MONEY)
+				-- First Sparks banked: point at the counter and say what it is.
+				explainer.Visible = true
+				task.delay(10, function() explainer.Visible = false end)
 			end
 			self.started = started
 			cashBox.Visible = started; side.Visible = started; stormTimer.Visible = started
 		end
+		-- Income went up after a bank: "+$X/s new Sparks" beside the counter.
+		local rate = t.rate or 0
+		if self.lastRate and rate > self.lastRate + 0.01 and (t.count or 0) > (self.lastCount or 0) then
+			gain.Text = "+" .. money(rate - self.lastRate) .. "/s from new Sparks"
+			gain.Visible = true
+			penNew = true
+			local shown = gain.Text
+			task.delay(4, function() if gain.Text == shown then gain.Visible = false end end)
+		end
+		self.lastRate, self.lastCount = rate, t.count or 0
 		sideButtons.GIFT.Badge.Visible = t.giftReady == true
 		-- The SHOP only appears once the owner has created real products.
 		sideButtons.SHOP.Visible = t.shop == true
 		if openName == "SHOP" and t.shop ~= true then closePanel() end
 		sideButtons.REBIRTH.Badge.Visible = (t.cash or 0) >= (t.rebirthCost or math.huge)
-		sideButtons.PEN.Badge.Visible = (t.slotCost and (t.cash or 0) >= t.slotCost) or false
+		sideButtons.PEN.Badge.Visible = penNew or (t.slotCost and (t.cash or 0) >= t.slotCost) or false
 		sideButtons.ZONES.Badge.Visible = (t.zoneCost and (t.cash or 0) >= t.zoneCost) or false
 		stormBanner.Visible = t.storm ~= nil
 		stormBanner.Text = if t.storm == "mega" then "MEGA STORM! x3 INCOME + RARE SPARKS!" elseif t.storm == "storm" then "SPARK STORM! Rare Sparks everywhere!" else ""
@@ -457,7 +518,7 @@ function TycoonUi.new(ctx)
 		if not latest or not latest.tycoon then return end
 		local t = latest.tycoon
 		cashText.Text = money(TycoonUi.predict(t.cash, t.rate, os.clock() - stateAt))
-		rateText.Text = "+" .. money(t.rate or 0) .. "/s"
+		rateText.Text = "+" .. money(t.rate or 0) .. "/s from " .. tostring(t.count or 0) .. " Sparks  ›"
 		stormTimer.Text = TycoonUi.stormText(t.stormInfo, os.clock() - stateAt)
 	end
 

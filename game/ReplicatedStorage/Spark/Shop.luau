@@ -19,6 +19,8 @@ Shop.PASSES = {
 		lines = {"Carry +2 Sparks per trip", "Snap reach +1 stud", "Golden lasso"}},
 	{key = "swift", name = "Swift Boots", price = 199, icon = "👟",
 		lines = {"Run speed +4", "Dash recharges 0.4 s faster"}},
+	{key = "trails", name = "Neon Trail Pack", price = 149, icon = "✨",
+		lines = {"6 exclusive trails, yours forever:", "Neon Pulse, Sunfire, Frostbite,", "Jelly Jet, Storm Cell, Candy Rainbow", "Looks only: no gameplay advantage"}},
 }
 -- Developer products: repeatable, each one a fixed, stated amount.
 Shop.PRODUCTS = {

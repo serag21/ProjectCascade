@@ -103,6 +103,16 @@
       "sha256": "ba329772a454cfcc90a9bd66f7bc752196c949e48a1c54d3c855080dd576ed6d"
     },
     {
+      "name": "pass_trails",
+      "file": "pass_trails.png",
+      "size": [
+        512,
+        512
+      ],
+      "bytes": 153000,
+      "sha256": "9a8944ee7abeb5b65534e47fe729b0b11c2a65b0820dab754e3f871025d5eb94"
+    },
+    {
       "name": "product_cash_s",
       "file": "product_cash_s.png",
       "size": [

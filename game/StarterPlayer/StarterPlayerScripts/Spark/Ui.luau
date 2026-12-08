@@ -31,12 +31,12 @@ function Ui.round(object, radius)
 	Ui.make("UICorner", object, {CornerRadius=UDim.new(0, radius or 14)})
 end
 function Ui.label(parent, text, size, position, dimensions, color)
-	return Ui.make("TextLabel", parent, {Text=text, TextSize=size, Font=Enum.Font.GothamBold,
+	return Ui.make("TextLabel", parent, {Text=text, TextSize=size, Font=Enum.Font.BuilderSansBold,
 		BackgroundTransparency=1, TextColor3=color or Ui.palette.ink, Position=position, Size=dimensions,
 		TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left})
 end
 function Ui.button(parent, text, position, dimensions, color, callback)
-	local b = Ui.make("TextButton", parent, {Text=text, TextSize=17, Font=Enum.Font.GothamBold,
+	local b = Ui.make("TextButton", parent, {Text=text, TextSize=17, Font=Enum.Font.BuilderSansBold,
 		BackgroundColor3=color or Ui.palette.paper, TextColor3=Ui.palette.ink, BorderSizePixel=0,
 		Position=position, Size=dimensions, AutoButtonColor=true, Selectable=true})
 	Ui.round(b, 12)

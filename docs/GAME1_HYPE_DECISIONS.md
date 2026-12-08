@@ -84,3 +84,19 @@ The HUD shows a countdown to the next storm. Storm Sparks expire 10 s after the 
 
 **H-26 Announcements are rate-limited.** Zone 15 s, server 20 s, so a lucky streak never floods the screen.
 
+
+## D: catch challenge, interaction, clarity, trails (2026-12-08)
+
+**H-27 Sparks fight back, scaled by rarity.** The owner caught nearly the whole map with 1–2 misses. Wild Sparks now notice you from 1.3× farther (+7 % per rarity step), edge away before that range, and Rare+ dart sideways at seeded, unpredictable intervals. Rare+ break out of a held ring after 0.9–2.2 s. Starter and Daily Stampede Sparks are unchanged, so the first minute stays easy.
+- *Offline:* SparkHerd spec (+17 checks); all 21 headless scenarios still pass with scripted bots.
+
+**H-28 Static zap.** Crowding an Uncommon+ that is running from you zaps you: 55 % speed for 1.2 s. Each Spark zaps once per 5 s and you're immune for 2.5 s after, so it's a nudge, not a stun-lock. Starters and trials never zap.
+
+**H-29 Bumps need a dash and reward timing.** Dashing into another player knocks them about 9 studs and cuts their ribbon. They get +1 dash so they can answer. If they dash within 0.35 s it's a clash: both bounce and nobody loses anything. Limits: 3 s immunity, an 8 s per-pair cooldown, exempt until you've banked 3 times, off in the Daily Stampede, and an opt-out setting. Nothing is ever stolen.
+- *Offline:* ScenarioU covers hit, clash, immunity, opt-out, the new-player exemption and the zap slow/restore.
+
+**H-30 Lucky Lasso.** Each kept catch has a 2 % chance (+1.5 % per unlucky catch, +10 % when you're trailing, capped at 25 %) to upgrade one rarity step, up to Legendary. It resets on any Rare+ catch. Earned in play, never sold, never shown as purchasable odds.
+
+**H-31 Income explains itself.** "+$X/s from N Sparks ›" opens PEN, a first-time pointer explains offline earnings, "+$X/s from new Sparks" appears after each bank, and PEN lists each Spark's $/s. Fonts moved to BuilderSans. The smeared text came from a UIStroke on buttons applying to the text (now Border mode).
+
+**H-32 Trails: 56 trails, 12 designs, 5 tiers.** Earned via rank (16), glow (21), achievements (8) and Sparkdex milestones (5, granted on completion). One optional guaranteed **Neon Trail Pack** pass (6 trails, listed by name, 149 R$ intended) is hidden until the owner creates it. No crates, no random paid trails. Particle accents are capped at 14/s and nothing flashes.

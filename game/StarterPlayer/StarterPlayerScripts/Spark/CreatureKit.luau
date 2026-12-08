@@ -129,7 +129,7 @@ function CreatureKit.build(speciesId, ctx)
 			gui.Name = "RarityTag"; gui.Size = UDim2.fromOffset(150, 40); gui.StudsOffset = Vector3.new(0, 2.6 * ctx.scale * sizeScale + 1, 0)
 			gui.MaxDistance = 90; gui.LightInfluence = 0; gui.AlwaysOnTop = traits.r >= 5
 			local label = Instance.new("TextLabel")
-			label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.Font = Enum.Font.GothamBlack
+			label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.Font = Enum.Font.BuilderSansExtraBold
 			label.TextScaled = true; label.TextColor3 = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])
 			label.TextStrokeTransparency = 0; label.TextStrokeColor3 = if traits.r == 7 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(20, 20, 40)
 			local name, extra = Traits.label({r = traits.r, s = traits.s, m = traits.m, golden = ctx.golden})

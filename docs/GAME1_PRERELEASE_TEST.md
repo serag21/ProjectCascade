@@ -33,6 +33,16 @@ Reset your test profile first (new Studio session; Studio saves are isolated).
 11d. PEN → OPEN DEX: tick count, milestones, the grid. MAKE BUDDY on a Spark: it floats beside you. Try a second species: refused with a hint (1 slot).
 11e. Rejoin: the Buddy is still there.
 
+## B3. Catch challenge, bumps, luck, trails — 10 min
+
+12a. Walk straight at a Common: it edges away before you're close. A Rare+ darts sideways unpredictably once it runs. Does catching still feel fair? (Target: you miss some, but never feel cheated.)
+12b. Ring a Rare+ and hold it: after ~1–2 s it bursts out. Close fast and it's caught. Push into a running Uncommon+: "ZAP! Slowed" for about a second.
+12c. After the first bank, a box points at the cash counter and explains it. The counter reads "+$X/s from N Sparks ›". Tap it: PEN opens with each Spark's $/s. Banking more shows "+$X/s from new Sparks".
+12d. Is the HUD text crisp now (BuilderSans, no smeared outline)? Check on a phone in the emulator too.
+12e. 2-player local server, once each player has banked 3 times: dash into the other player. They slide away, their ribbon cuts, and they get "+1 dash". Dash into each other at the same moment: "CLASH!" and nobody loses. Turn off "Player bumps" in Settings: you can't be bumped.
+12f. Over a few rounds you should see "LUCKY LASSO!" upgrades now and then, more often if you're trailing.
+12g. Menu → Style → Trails: rank, glow, achievement and Sparkdex groups. Equip a Flame, a Twin Jet and a Pixel Dash: each looks different, and none of them flash.
+
 ## C. Zones and rebirth — 8 min
 
 12. F6, then ZONES → UNLOCK Fizz Canyon → TRAVEL. If a round is running, you travel when it ends.

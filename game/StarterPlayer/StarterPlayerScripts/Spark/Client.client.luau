@@ -392,7 +392,7 @@ local function radarStep(now, root)
 		local gui = Instance.new("BillboardGui")
 		gui.Size = UDim2.fromOffset(120, 28); gui.StudsOffset = Vector3.new(0, 1.2, 0); gui.AlwaysOnTop = true; gui.LightInfluence = 0
 		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.Font = Enum.Font.GothamBlack
+		label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.Font = Enum.Font.BuilderSansExtraBold
 		label.TextScaled = true; label.TextStrokeTransparency = 0; label.Parent = gui
 		gui.Parent = part
 		radar.part, radar.label = part, label
@@ -491,6 +491,19 @@ Feedback.OnClientEvent:Connect(function(data)
 		if coach then coach.loopResult(extra) end
 	elseif data.kind == "RibbonCut" then
 		ribbon.cut()
+	elseif data.kind == "Bumped" then
+		-- Another player's dash hit you (or a clash): smooth slide + thump.
+		if movement then movement.knock(extra.dir, extra.strength) end
+		sfx.play("boop")
+	elseif data.kind == "Lucky" then
+		local rgb = Traits.RARITIES[math.clamp(tonumber(extra.r) or 3, 1, #Traits.RARITIES)].color
+		if tycoonUi then tycoonUi.pop(data.text or "LUCKY!", Color3.fromRGB(rgb[1], rgb[2], rgb[3])) end
+		sfx.play("tech_stinger")
+	elseif data.kind == "Zapped" then
+		-- Crowded a Spark: it zapped you (slowed). A crackle at the Spark and a callout.
+		hud.callout("ZAP! Slowed", now)
+		sfx.play("boop", 1.6)
+		if typeof(data.position) == "Vector3" then loopFx.hopRing(data.position) end
 	elseif data.kind == "Bank" then
 		if typeof(extra.position) == "Vector3" and not extra.automatic then loopFx.bank(extra.position, extra.count or 1) end
 		hud.toast(data.text, now)

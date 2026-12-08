@@ -229,4 +229,63 @@ do
 	for i=6,20 do Herd.step(pip,ctxWith({{x=200,z=200,id=1}}),DT,10+i*DT) end
 	check(pip.state~="huddle","huddle releases after the grace period")
 end
+
+-- D1 (catch challenge): awareness grows with rarity, nervous edging, darting, huddle breakout.
+do
+	local base=creature("pip",0,0)
+	local common=creature("pip",0,0,{wary=1})
+	local legend=creature("pip",0,0,{wary=5})
+	local starter=creature("pip",0,0,{wary=5,starter=true})
+	check(Herd.awareness(base)==base.def.awareness,"no wary field: design awareness unchanged")
+	check(Herd.awareness(common)>base.def.awareness,"wild Commons notice you sooner than the design default")
+	check(Herd.awareness(legend)>Herd.awareness(common),"Legendaries notice you sooner still")
+	check(Herd.awareness(starter)==base.def.awareness,"starter Sparks stay easy")
+	-- Nervous: a player just outside awareness makes a grazing Spark edge away.
+	local nerv=creature("pip",0,0,{wary=2})
+	local px=Herd.awareness(nerv)*1.3
+	local ctx=ctxWith({{x=px,z=0,id=1}})
+	for i=0,30 do ctx.now=i*DT; Herd.step(nerv,ctx,DT,i*DT) end
+	check(nerv.x<-0.3,"a grazing Spark edges away from a nearby player ("..string.format("%.2f",nerv.x)..")")
+	local calm=creature("pip",0,0)
+	local ctx2=ctxWith({{x=px,z=0,id=1}})
+	for i=0,30 do Herd.step(calm,ctx2,DT,i*DT) end
+	check(math.abs(calm.x)<math.abs(nerv.x),"starter-style Sparks (no wary) don't")
+	-- Darting: a fleeing Rare changes its escape heading sharply at least twice in 4 s.
+	local rare=creature("pip",0,0,{wary=4,seed=11,home={x=0,z=0,r=200}})
+	local chase=ctxWith({{x=-4,z=0,id=1}})
+	local darts,lastX,lastZ=0,rare.x,rare.z
+	local prevDir=nil
+	for i=0,math.floor(4/DT) do
+		local now=i*DT
+		chase.players[1].x=rare.x-4; chase.players[1].z=rare.z
+		Herd.step(rare,chase,DT,now)
+		local dx,dz=rare.x-lastX,rare.z-lastZ
+		local l=math.sqrt(dx*dx+dz*dz)
+		if l>1e-6 then
+			local dir=math.atan2(dz,dx)
+			if prevDir and math.abs(math.atan2(math.sin(dir-prevDir),math.cos(dir-prevDir)))>math.rad(35) then darts+=1 end
+			prevDir=dir
+		end
+		lastX,lastZ=rare.x,rare.z
+	end
+	check((rare.darts or 0)>=2,"a fleeing Rare darts repeatedly ("..tostring(rare.darts)..")")
+	check(darts>=2,"darts are sharp heading changes ("..darts..")")
+	local uncommon=creature("pip",0,0,{wary=2,home={x=0,z=0,r=200}})
+	for i=0,math.floor(4/DT) do local now=i*DT; chase.players[1].x=uncommon.x-4; chase.players[1].z=uncommon.z; Herd.step(uncommon,chase,DT,now) end
+	check((uncommon.darts or 0)==0,"Uncommons run straight (darting starts at Rare)")
+	-- Same seed, same darts: deterministic for replays and tests.
+	check(Herd.jitter({seed=11},3)==Herd.jitter({seed=11},3),"jitter is deterministic")
+	-- Huddle breakout: a Legendary only stays wrapped ~1.2 s, then refuses rings for 3 s.
+	local function ring(r) local path={} for i=0,24 do local a=i/24*math.pi*2; table.insert(path,{x=math.cos(a)*r,z=math.sin(a)*r}) end return path end
+	local leg=creature("pip",0,0,{wary=5})
+	check(Herd.encircle(leg,ring(8),10,Loop.enclosedFraction),"a fresh ring wraps a Legendary")
+	check(Herd.encircle(leg,ring(8),11,Loop.enclosedFraction),"still wrapped after 1 s")
+	check(not Herd.encircle(leg,ring(8),11.4,Loop.enclosedFraction),"Legendary bursts out after its hold")
+	equal(leg.state,"flee")
+	check(not Herd.encircle(leg,ring(8),13,Loop.enclosedFraction),"and ignores rings during its cooldown")
+	check(Herd.encircle(leg,ring(8),14.5,Loop.enclosedFraction),"catchable again after the cooldown")
+	local com=creature("pip",0,0,{wary=1})
+	Herd.encircle(com,ring(8),10,Loop.enclosedFraction)
+	check(Herd.encircle(com,ring(8),20,Loop.enclosedFraction),"Commons never break out of a held ring")
+end
 print("SparkHerd: "..assertions.." assertions passed")

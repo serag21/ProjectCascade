@@ -12,6 +12,7 @@ Plan: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Decisions: [GAME1_HYPE_DECISIONS
 - [ ] Owner pre-release test in Studio (guide above), all sections A–G.
 - [x] R1 release prep (offline): `ProcessReceipt` re-verified against Roblox docs and fixed to wait for the buyer's save on join; models for all 12 species (Canyon/Aurora Sparks were invisible); Open Cloud tool `tools/roblox_cloud.py` (passes/products created not for sale, audio in priority order, store media, gated go-live); store art in `release/art` (icon, 4 thumbnails, 8 item icons).
 - [x] C creature desirability (offline): rarity effects and poses, Buddies with powers, Sparkdex milestones, announcements ([doc](GAME1_CREATURE_DESIRE.md)). Visual quality and performance in Studio not yet checked.
+- [x] D owner-feedback batch (offline): harder Sparks with darting and zaps, dash bumps with clash and opt-out, Lucky Lasso, income clarity, BuilderSans HUD, 56 trails in 12 designs, and a 5th pass (Neon Trail Pack, guaranteed, hidden until created). Feel and difficulty not yet checked in Studio (pre-release guide section B3).
 - [ ] Owner adds Open Cloud key scopes (GAME1_OWNER_TASKS.md §1); agent then creates items, uploads audio and store media.
 - [ ] Owner approves go-live of purchases; a real purchase of each kind in a published private test place.
 - [ ] Audio uploads complete (10/month unverified); thumbnails replaced with real Studio captures when available.

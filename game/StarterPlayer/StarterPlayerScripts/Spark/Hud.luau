@@ -121,7 +121,7 @@ function Hud.new(ctx)
 		local l = Instance.new("TextLabel")
 		l.BackgroundTransparency = 1
 		l.Size = UDim2.fromScale(1, 1)
-		l.Font = font or Enum.Font.GothamBold
+		l.Font = font or Enum.Font.BuilderSansBold
 		l.TextSize = size
 		l.TextColor3 = color or PAPER
 		l.Text = ""
@@ -130,17 +130,17 @@ function Hud.new(ctx)
 	end
 
 	-- timer, phase, score, chain, toast, hint
-	local timer = panel("timer"); local timerText = text(timer, 24, Enum.Font.GothamBold)
-	local phase = panel("phase", 1); local phaseText = text(phase, 13, Enum.Font.GothamBold, GOLD)
-	local score = panel("score"); local scoreText = text(score, 20, Enum.Font.GothamBold)
-	local chain = panel("chain"); local chainText = text(chain, 13, Enum.Font.GothamBold, GOLD)
+	local timer = panel("timer"); local timerText = text(timer, 24, Enum.Font.BuilderSansBold)
+	local phase = panel("phase", 1); local phaseText = text(phase, 13, Enum.Font.BuilderSansBold, GOLD)
+	local score = panel("score"); local scoreText = text(score, 20, Enum.Font.BuilderSansBold)
+	local chain = panel("chain"); local chainText = text(chain, 13, Enum.Font.BuilderSansBold, GOLD)
 	chainText.Size = UDim2.new(0, 44, 1, 0); chainText.TextXAlignment = Enum.TextXAlignment.Left
 	chainText.Position = UDim2.fromOffset(6, 0)
 	local chainBar = Instance.new("Frame"); chainBar.Name = "Bar"; chainBar.BorderSizePixel = 0
 	chainBar.BackgroundColor3 = GOLD; chainBar.Position = UDim2.new(0, 50, 0.5, -3); chainBar.Size = UDim2.new(1, -58, 0, 6)
 	chainBar.Parent = chain
-	local toast = panel("toast"); local toastText = text(toast, 14, Enum.Font.GothamMedium)
-	local hint = panel("hint"); local hintText = text(hint, 15, Enum.Font.GothamBold)
+	local toast = panel("toast"); local toastText = text(toast, 14, Enum.Font.BuilderSansMedium)
+	local hint = panel("hint"); local hintText = text(hint, 15, Enum.Font.BuilderSansBold)
 	-- parade: 12 capacity pips + bank multiplier chip
 	local parade = panel("parade")
 	local pips = {}
@@ -151,11 +151,11 @@ function Hud.new(ctx)
 		pip.Parent = parade
 		pips[i] = pip
 	end
-	local tierChip = text(parade, 13, Enum.Font.GothamBold, GOLD)
+	local tierChip = text(parade, 13, Enum.Font.BuilderSansBold, GOLD)
 	tierChip.Name = "BankTier"; tierChip.Size = UDim2.new(0, 46, 1, 0); tierChip.Position = UDim2.new(1, -48, 0, 0)
 	-- menu button
 	local menu = Instance.new("TextButton")
-	menu.Name = "Hud_menu"; menu.Text = "≡"; menu.TextSize = 24; menu.Font = Enum.Font.GothamBold
+	menu.Name = "Hud_menu"; menu.Text = "≡"; menu.TextSize = 24; menu.Font = Enum.Font.BuilderSansBold
 	menu.TextColor3 = PAPER; menu.BackgroundColor3 = INK; menu.BackgroundTransparency = 0.35; menu.BorderSizePixel = 0
 	local mc = Instance.new("UICorner"); mc.CornerRadius = UDim.new(0, 10); mc.Parent = menu
 	menu.Parent = gui
@@ -178,10 +178,10 @@ function Hud.new(ctx)
 		d.Parent = dash
 		diamonds[i] = d
 	end
-	local dashKey = text(dash, 11, Enum.Font.GothamMedium); dashKey.Name = "Key"
+	local dashKey = text(dash, 11, Enum.Font.BuilderSansMedium); dashKey.Name = "Key"
 	dashKey.Size = UDim2.new(1, 0, 0, 12); dashKey.Position = UDim2.new(0, 0, 1, -10); dashKey.Text = "SHIFT / E"
 	local dashButton = Instance.new("TextButton")
-	dashButton.Name = "Hud_dashButton"; dashButton.Text = "DASH"; dashButton.Font = Enum.Font.GothamBold; dashButton.TextSize = 18
+	dashButton.Name = "Hud_dashButton"; dashButton.Text = "DASH"; dashButton.Font = Enum.Font.BuilderSansBold; dashButton.TextSize = 18
 	dashButton.TextColor3 = rgb(Hud.INK); dashButton.BackgroundColor3 = GOLD; dashButton.BorderSizePixel = 0
 	local dbc = Instance.new("UICorner"); dbc.CornerRadius = UDim.new(0.5, 0); dbc.Parent = dashButton
 	dashButton.Parent = gui
@@ -320,9 +320,9 @@ function Hud.new(ctx)
 		l.TextWrapped = true
 		return l
 	end
-	local sheetScore = cell(40, Enum.Font.GothamBlack, nil, 0.02, 0.06, 0.32, 0.42, "Score")
-	local sheetMedal = cell(20, Enum.Font.GothamBold, GOLD, 0.02, 0.5, 0.32, 0.2, "Medal")
-	local sheetBest = cell(14, Enum.Font.GothamBold, nil, 0.02, 0.72, 0.32, 0.2, "Best")
+	local sheetScore = cell(40, Enum.Font.BuilderSansExtraBold, nil, 0.02, 0.06, 0.32, 0.42, "Score")
+	local sheetMedal = cell(20, Enum.Font.BuilderSansBold, GOLD, 0.02, 0.5, 0.32, 0.2, "Medal")
+	local sheetBest = cell(14, Enum.Font.BuilderSansBold, nil, 0.02, 0.72, 0.32, 0.2, "Best")
 	-- Best Loop card (B2-14): a top-down drawing of the round's biggest ring.
 	local card = Instance.new("Frame")
 	card.Name = "BestLoopCard"; card.BackgroundColor3 = PAPER; card.BackgroundTransparency = 0.9; card.BorderSizePixel = 0
@@ -339,7 +339,7 @@ function Hud.new(ctx)
 		local dc = Instance.new("UICorner"); dc.CornerRadius = UDim.new(1, 0); dc.Parent = d
 		cardDots[i] = d
 	end
-	local sheetLoop = text(card, 14, Enum.Font.GothamBold); sheetLoop.Name = "BestLoop"
+	local sheetLoop = text(card, 14, Enum.Font.BuilderSansBold); sheetLoop.Name = "BestLoop"
 	sheetLoop.Position = UDim2.fromScale(0, 0.74); sheetLoop.Size = UDim2.fromScale(1, 0.26); sheetLoop.ZIndex = 3
 	local drawnCard = nil
 	local function drawCard(c)
@@ -369,7 +369,7 @@ function Hud.new(ctx)
 			d.Position = UDim2.fromOffset(x, y); d.BackgroundColor3 = Color3.fromRGB(dot.rgb[1], dot.rgb[2], dot.rgb[3]); d.Visible = true
 		end
 	end
-	local sheetXp = cell(14, Enum.Font.GothamBold, GOLD, 0.36, 0.5, 0.3, 0.14, "Xp")
+	local sheetXp = cell(14, Enum.Font.BuilderSansBold, GOLD, 0.36, 0.5, 0.3, 0.14, "Xp")
 	local rankBar = Instance.new("Frame")
 	rankBar.Name = "RankBar"; rankBar.BackgroundColor3 = PAPER; rankBar.BackgroundTransparency = 0.75; rankBar.BorderSizePixel = 0
 	rankBar.Position = UDim2.fromScale(0.39, 0.65); rankBar.Size = UDim2.fromScale(0.24, 0.04); rankBar.Parent = sheet
@@ -377,9 +377,9 @@ function Hud.new(ctx)
 	local rankFill = Instance.new("Frame")
 	rankFill.Name = "Fill"; rankFill.BackgroundColor3 = GOLD; rankFill.BorderSizePixel = 0; rankFill.Size = UDim2.fromScale(0, 1); rankFill.Parent = rankBar
 	local rfc = Instance.new("UICorner"); rfc.CornerRadius = UDim.new(1, 0); rfc.Parent = rankFill
-	local sheetAlbum = cell(14, Enum.Font.GothamBold, nil, 0.36, 0.71, 0.3, 0.26, "Album")
-	local sheetGoal = cell(16, Enum.Font.GothamBlack, GOLD, 0.68, 0.06, 0.3, 0.56, "Goal")
-	local sheetNext = cell(14, Enum.Font.GothamMedium, nil, 0.68, 0.66, 0.3, 0.28, "Next")
+	local sheetAlbum = cell(14, Enum.Font.BuilderSansBold, nil, 0.36, 0.71, 0.3, 0.26, "Album")
+	local sheetGoal = cell(16, Enum.Font.BuilderSansExtraBold, GOLD, 0.68, 0.06, 0.3, 0.56, "Goal")
+	local sheetNext = cell(14, Enum.Font.BuilderSansMedium, nil, 0.68, 0.66, 0.3, 0.28, "Next")
 	self.sheet = sheet
 	function self.results(r)
 		local small = self.viewport == "phone_756x354"

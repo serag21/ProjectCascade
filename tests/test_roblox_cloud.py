@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory() as tmp:
     api = FakeApi(passes=[{"gamePassId": 777, "name": "VIP"}])
     check(run(api, ["monetization", "--apply"], ledger) == 0, "apply exits 0")
     posts = writes(api)
-    check(len(posts) == 7, f"7 creates (VIP already existed by name): {len(posts)}")
+    check(len(posts) == 8, f"8 creates (5 passes + 4 products; VIP already existed by name): {len(posts)}")
     for _, url, body in posts:
         check(b'name="isForSale"\r\n\r\nfalse' in body, f"created not for sale: {url}")
         check(b'name="isForSale"\r\n\r\ntrue' not in body, f"never for sale: {url}")
@@ -127,7 +127,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check(run(api, ["go-live", "--owner-approved"], ledger) == 0 and writes(api) == [], "approved go-live without --apply is a plan")
     api = FakeApi()
     check(run(api, ["go-live", "--owner-approved", "--apply"], ledger) == 0, "approved go-live applies")
-    check(len(writes(api)) == 8 and all(b"true" in c[2] for c in writes(api)), "8 items put on sale")
+    check(len(writes(api)) == 9 and all(b"true" in c[2] for c in writes(api)), "9 items put on sale")
     text = rc.set_monetization_ids.TARGET.read_text()
     check("vip = 777" in text, "MonetizationIds.luau written at go-live")
 

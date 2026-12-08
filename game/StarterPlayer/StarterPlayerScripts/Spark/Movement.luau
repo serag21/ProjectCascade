@@ -186,8 +186,15 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 		return nil
 	end
 
+	local knockUntil, knockVelocity = 0, nil
 	local function apply(now)
 		if not velocity or not root then return end
+		-- Bump knockback (D2, server-announced): a short, smooth slide, never a fling.
+		if now < knockUntil and knockVelocity then
+			velocity.PlaneVelocity = knockVelocity * ((knockUntil - now) / 0.3 * 0.6 + 0.4)
+			velocity.Enabled = true
+			return
+		end
 		local speed = Movement.speedAt(self.dash, now)
 		if speed then
 			local dir = Movement.steerDirection(self.dash, inputDirection()) or self.dash.direction
@@ -218,6 +225,16 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 			ctx.onDash(false, self.dash)
 		end
 		return result
+	end
+
+	-- Knocked back by another player's dash: slide `distance` studs along dir.
+	function self.knock(dir, distance)
+		if not root or typeof(dir) ~= "Vector3" or dir.Magnitude < 0.01 then return end
+		local d = Vector3.new(dir.X, 0, dir.Z).Unit
+		local dist = math.clamp(tonumber(distance) or 0, 0, 12)
+		knockVelocity = Vector2.new(d.X, d.Z) * (dist / 0.3 / 0.7) -- integral of the ease above
+		knockUntil = os.clock() + 0.3
+		apply(os.clock())
 	end
 
 	-- Retune from the F9 panel (Studio only, session only).

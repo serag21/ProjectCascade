@@ -61,7 +61,8 @@ function Profile.new()
 		mastery={bestScore=0,bestChain=0,completed=0,precision=0,dashCatches=0,lastRecordedRound=0,bestByBiome={},bestRuns={}},
 		settings={reducedMotion=false,music=true,sfx=true,competition=false,
 			-- v3 (FINAL_PRODUCTION_PLAN §6.11/§6.15)
-			showOnPodium=true,holdCatch=false,highContrast=false,uiScale=1,musicVolume=0.6,sfxVolume=0.8}, lastSeen=0,
+			showOnPodium=true,holdCatch=false,highContrast=false,uiScale=1,musicVolume=0.6,sfxVolume=0.8,
+			bumps=true}, lastSeen=0, -- D2: player bumps on (Settings can turn them off)
 		-- Version 2: long-term progression. All earned in play; nothing purchasable with Robux.
 		xp=0, loadout={}, heat=0, records=emptyRecords(), gilded={}, stats=stats, achievements={},
 		daily={day=0,goals={},progress={},claimed={},bonus=false,rerolled=false}, weekly={week=0,goals={},progress={},claimed={}},

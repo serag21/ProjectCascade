@@ -29,7 +29,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "game" / "ReplicatedStorage" / "Spark" / "MonetizationIds.luau"
 DEFAULT_INPUT = ROOT / "build" / "monetization-ids.json"
-PASSES = ["double", "vip", "mega", "swift"]
+PASSES = ["double", "vip", "mega", "swift", "trails"]
 PRODUCTS = ["cash_s", "cash_m", "cash_l", "skip_zone"]
 MAX_ID = 2 ** 53 - 1
 

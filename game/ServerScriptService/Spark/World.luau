@@ -103,7 +103,7 @@ local function textSign(parent: Instance, name: string, position: Vector3, title
 		label.Text = content
 		label.TextColor3 = if i == 1 then WHITE else tint
 		label.TextSize = if i == 1 then 24 else 16
-		label.Font = if i == 1 then Enum.Font.GothamBlack else Enum.Font.GothamMedium
+		label.Font = if i == 1 then Enum.Font.BuilderSansExtraBold else Enum.Font.BuilderSansMedium
 		label.Parent = panel
 	end
 end
@@ -296,7 +296,7 @@ local function buildArena(parent: Instance, biome: any, index: number, style: nu
 		label.BackgroundTransparency = 1
 		label.Position = UDim2.fromScale(0.05, 0.04 + row * 0.115)
 		label.Size = UDim2.fromScale(0.9, if row == 0 then 0.14 else 0.1)
-		label.Font = if row == 0 then Enum.Font.GothamBlack else Enum.Font.GothamMedium
+		label.Font = if row == 0 then Enum.Font.BuilderSansExtraBold else Enum.Font.BuilderSansMedium
 		label.TextScaled = true
 		label.TextColor3 = if row == 0 then accent:Lerp(WHITE, 0.4) else WHITE
 		label.TextXAlignment = if row == 0 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
