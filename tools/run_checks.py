@@ -70,6 +70,7 @@ def main() -> int:
     run("design-data-fresh", [sys.executable, "tools/gen_design_data.py", "--check"])
     run("design-validate", [sys.executable, "design/fable/tools/validate.py", "--no-render"])
     run("lint:undefined-globals-and-members", [sys.executable, "tools/lint_luau.py"])
+    run("risk-scan:remotes-datastores-loops", [sys.executable, "tools/luau_risk_scan.py"])
     run("api:class-service-enum-names", [sys.executable, "tools/check_api_names.py"])
     for path in sorted((ROOT / "tests").glob("*.spec.luau")):
         if path.name.startswith("Cascade"):
