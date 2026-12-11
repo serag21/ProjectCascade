@@ -661,17 +661,31 @@ local function incomeContext(player,s)
 end
 -- Friends in the server (+10 % income each, max +30 %). IsFriendsWith yields, so
 -- this runs in its own thread on join/leave and only marks income dirty.
+-- Iterates a snapshot (the yielding web call must not walk the live sessions
+-- table while joins/leaves edit it) and caches answers per pair, so a join costs
+-- web calls only for new pairs instead of n*(n-1) every time.
+local friendCache={} -- ["lowId:highId"] = true/false (successful answers only)
 local function refreshFriends()
 	task.spawn(function()
-		for player,s in pairs(sessions) do
+		local roster={}
+		for player,s in pairs(sessions) do table.insert(roster,{player=player,s=s}) end
+		for _,entry in ipairs(roster) do
+			local player,s=entry.player,entry.s
 			local friends=0
-			for other in pairs(sessions) do
-				if other~=player and other.Parent==Players then
-					local ok,isFriend=pcall(function() return player:IsFriendsWith(other.UserId) end)
-					if ok and isFriend then friends+=1 end
+			for _,otherEntry in ipairs(roster) do
+				local other=otherEntry.player
+				if other~=player and other.Parent==Players and player.Parent==Players then
+					local a,b=math.min(player.UserId,other.UserId),math.max(player.UserId,other.UserId)
+					local key=tostring(a)..":"..tostring(b)
+					local isFriend=friendCache[key]
+					if isFriend==nil then
+						local ok,answer=pcall(function() return player:IsFriendsWith(other.UserId) end)
+						if ok then isFriend=answer==true; friendCache[key]=isFriend end
+					end
+					if isFriend then friends+=1 end
 				end
 			end
-			s.friendCount=friends; s.incomeDirty=true -- also re-counts Royal Rally players
+			if sessions[player]==s then s.friendCount=friends; s.incomeDirty=true end -- also re-counts Royal Rally players
 		end
 	end)
 end
@@ -2058,8 +2072,14 @@ local function applyPasses(player,s)
 	applyBuddies(player,s)
 end
 local function ownsPass(player,id)
-	local ok,owns=pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId,id) end)
-	return ok and owns==true
+	-- A transient web error must not silently strip a paid pass for the whole
+	-- session: retry twice (1 s, 2 s) before treating it as not owned.
+	for attempt=1,3 do
+		local ok,owns=pcall(function() return MarketplaceService:UserOwnsGamePassAsync(player.UserId,id) end)
+		if ok then return owns==true end
+		if attempt<3 and player.Parent==Players then task.wait(attempt) else break end
+	end
+	return false
 end
 loadPasses=function(player,s)
 	task.spawn(function()
@@ -2167,6 +2187,20 @@ local function join(player)
 	end)
 	local ran,profile,status=pcall(function() return persistence:load(player.UserId) end)
 	if not ran then warn("[Spark] unexpected load error: "..tostring(profile)); profile=nil; status="unavailable" end
+	-- A quick server hop or rejoin can arrive before the previous server's final
+	-- release lands ("locked"), and a DataStore hiccup can outlast Persistence's
+	-- short inner retries ("unavailable"). Retry a few times (2+4+6+6+6 = 24 s at
+	-- most) while the player is still here instead of kicking on the first try.
+	-- Never retried: corrupt / future-version / invalid-user (retrying cannot help).
+	local loadAttempt=1
+	while not profile and (status=="locked" or status=="unavailable" or status=="busy") and loadAttempt<6
+		and not lifecycle.closing and sessions[player]==s and player.Parent==Players do
+		task.wait(math.min(2*loadAttempt,6))
+		loadAttempt+=1
+		if lifecycle.closing or sessions[player]~=s or player.Parent~=Players then break end
+		ran,profile,status=pcall(function() return persistence:load(player.UserId) end)
+		if not ran then warn("[Spark] unexpected load error: "..tostring(profile)); profile=nil; status="unavailable" end
+	end
 	s.profile=profile
 	s.detached=s.detached or sessions[player]~=s
 	local disposition=Lifecycle.finishLoad(lifecycle,s,profile~=nil)
@@ -2178,7 +2212,9 @@ local function join(player)
 	end
 	if not profile then
 		feedback(player,"Error","Collection unavailable. Rejoin to protect your save.")
-		player:Kick("Your collection could not load safely ("..tostring(status).."). Please rejoin. No progress was overwritten.")
+		local why=if status=="locked" then "your last server is still saving it, please rejoin in a minute or two"
+			else "("..tostring(status)..") please rejoin"
+		player:Kick("Your collection could not load safely: "..why..". No progress was overwritten.")
 		return
 	end
 	s.profile=profile; s.ready=true; s.saveStatus=if RunService:IsStudio() then "Studio test save" else "Saved"

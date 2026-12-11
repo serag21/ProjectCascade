@@ -778,6 +778,23 @@ task.spawn(function()
 			return root and root.Position + Vector3.new(0, 1.5, 0)
 		end})
 end)
+-- Static Puffs are personal (the server only zaps their owner) but replicate to
+-- everyone. Fade other players' puffs locally so only your own read as a threat.
+-- (Effects.trackStatic did this before the WP refactor; Effects is no longer required.)
+task.spawn(function()
+	local worldRoot = workspace:WaitForChild("SparkWorld", 60)
+	local statics = worldRoot and worldRoot:WaitForChild("Statics", 60)
+	if not statics then return end
+	local function fadeForeign(model)
+		local owner = model:GetAttribute("OwnerId")
+		if owner == nil or owner == player.UserId then return end
+		for _, item in ipairs(model:GetDescendants()) do
+			if item:IsA("BasePart") then item.LocalTransparencyModifier = 0.75 end
+		end
+	end
+	for _, model in ipairs(statics:GetChildren()) do fadeForeign(model) end
+	statics.ChildAdded:Connect(fadeForeign)
+end)
 Action:FireServer("Ready")
 -- Ready is idempotent; retries cover a slow server-world build without a dead HUD.
 task.spawn(function() for _ = 1, 10 do task.wait(2); if latest and latest.phase ~= "Loading" then return end; Action:FireServer("Ready") end end)

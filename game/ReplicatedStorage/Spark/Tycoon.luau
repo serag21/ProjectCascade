@@ -91,7 +91,7 @@ function Tycoon.sanitize(raw)
 	if type(raw.receipts) == "table" then
 		for i = math.max(1, #raw.receipts - Tycoon.MAX_RECEIPTS + 1), #raw.receipts do
 			local id = raw.receipts[i]
-			if type(id) == "string" and #id <= 64 then table.insert(t.receipts, id) end
+			if type(id) == "string" and #id <= 128 then table.insert(t.receipts, id) end -- same bound as Shop.decide
 		end
 	end
 	return t
