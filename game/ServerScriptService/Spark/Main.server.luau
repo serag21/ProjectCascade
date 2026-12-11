@@ -668,7 +668,13 @@ local friendCache={} -- ["lowId:highId"] = true/false (successful answers only)
 local function refreshFriends()
 	task.spawn(function()
 		local roster={}
-		for player,s in pairs(sessions) do table.insert(roster,{player=player,s=s}) end
+		local here={}
+		for player,s in pairs(sessions) do table.insert(roster,{player=player,s=s}); here[tostring(player.UserId)]=true end
+		-- Keep the cache bounded on long-lived servers: drop pairs with someone who left.
+		for key in pairs(friendCache) do
+			local a,b=string.match(key,"^(-?%d+):(-?%d+)$")
+			if not (a and here[a] and here[b]) then friendCache[key]=nil end
+		end
 		for _,entry in ipairs(roster) do
 			local player,s=entry.player,entry.s
 			local friends=0
