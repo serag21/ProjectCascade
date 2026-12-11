@@ -1,5 +1,14 @@
 # Game #1 — durable production log
 
+## Overnight review pass (2026-12-11, offline, branch `claude/overnight-spark-1211`)
+
+Branched from `claude/meadow-stage1-checkpoint1` (`ec9df8e`). Review of server authority, saves, receipts, leaks, mobile cost, monetization policy and onboarding; the server was already well hardened (validated and rate-limited Action handler, UpdateAsync-only leased persistence, idempotent receipts, BindToClose).
+
+- Fixes (SS-36, 37, 40, 41, 42): join retries a locked/unavailable load for about 24 s instead of kicking on the first try; receipt id bound aligned (128); friend lookups iterate a snapshot with a bounded cache; pass ownership check retried; other players' Static Puffs faded on the client.
+- New `tools/luau_risk_scan.py` (stdlib static scanner, wired into `run_checks.py`) and `tests/test_luau_risk_scan.py` (17 cases). game/: 0 HIGH, 0 MEDIUM, 2 LOW.
+- New docs: [launch readiness](GAME1_LAUNCH_READINESS.md) (settings, questionnaire answers, A/B media, place hygiene), [risk playtest](GAME1_RISK_PLAYTEST.md). Open issues SS-38/39/43/44/45 and 15 ranked ideas in BACKLOG ("Overnight ideas").
+- Checks run here: scanner self-test 17/17, `test_spark_slice_static.py` 41/41, design validation OK, other Python suites OK. **Not run:** every Luau spec and headless engine scenario (no Luau runtime in this container) — run `python3 tools/run_checks.py` on the owner machine before installing.
+
 ## Hype release, H1–H3: pen, income, traits, store, zones, storms (2026-12-07)
 
 Branch `claude/meadow-stage1-checkpoint1`. The owner removed intermediate playtest gates; work runs through H1–H5 to a release candidate ([plan](GAME1_HYPE_PLAN.md), [decisions](GAME1_HYPE_DECISIONS.md)).

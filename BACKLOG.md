@@ -40,6 +40,26 @@ Updated 2026-11-05 during plan execution (Phases 1–7 offline done). **Executio
 
 Checkpoint B/C playtests on the current build (A was waived by the owner) · upload the 21 generated WAVs and run `tools/set_audio_ids.py` · allow research hosts if primary-source verification is wanted · upload generated audio after Phase 3 · badges (optional) · experience questionnaire/maturity label · test universe for DataStores · Checkpoint C + G4 · G5 publish/monetization decisions.
 
+## Overnight ideas 2026-12-11 (proposed, NOT approved; ranked by impact for effort)
+
+| # | Idea | Why | Effort |
+| --- | --- | --- | --- |
+| 1 | **Winter "Snowfall Sparks" event before Dec 25**: frosted variants of 3 species as earned Sparkdex entries, snow on the meadow, a `[❄️EVENT]` title tag while live. | Holiday traffic is the biggest discovery window of the year and it is two weeks away; earned limited variants give a reason to return without paid scarcity. | M |
+| 2 | **Staged side-button reveal**: PEN at first bank, ZONES when the first zone is affordable, GIFT on day 2 or round 3, CODES and REBIRTH when relevant, SHOP after round 3. | Six buttons at once in minute one competes with the catch loop (SS-43). | S |
+| 3 | **Never-reset Spark Calendar** on the HUD for the existing daily goals: 7 stamps, missing a day pauses, stamp 7 grants a guaranteed cosmetic. | Daily goals exist but are buried; a visible, forgiving calendar is the proven D1/D7 lever without streak anxiety. | S |
+| 4 | **Cinch juice**: 40 ms hit-stop and a small FOV punch on Rare+ catches, rising pitch for each Spark in one loop, louder bank whoosh. Honour reduced motion. | Cheap feel boost on the core verb; best value per line of code. | S |
+| 5 | **Leaderstats show Sparkdex % and best rarity instead of cash**. | Cash is boosted by passes (2x, VIP), so a cash board reads as pay-to-win; collection is earned. | S |
+| 6 | **Party Storm**: with 3+ players in a server, a 20-second mini-storm every 5 minutes. | Rewards playing together beyond the +10% friend bonus; makes full servers feel alive. | S |
+| 7 | **Herd Up co-op loop**: when two players' ribbons overlap into one loop, both get every Spark inside and a "TEAM LOOP" pop. | A social move only possible together; great clip material. | M |
+| 8 | **Pen visits and hearts**: walk into a friend's pen, give one heart a day; hearts unlock earned pen decorations. | Show-off loop for rare Sparks; social without chat. | M |
+| 9 | **Mythic capture moment**: slow-mo plus a prompt to take a Roblox screenshot/capture. | Players share captures; short-video marketing gets free footage. | S |
+| 10 | **Guaranteed cosmetic bundles** (pen themes, lasso skins) at fixed prices, listed with exact contents. | Ethical monetization that does not touch the leaderboard or odds. | M |
+| 11 | **Free private servers at launch**, revisit pricing after retention data. | Parents and friend groups prefer quiet servers; removes a co-op paywall. | S (setting) |
+| 12 | **Icon/thumbnail A/B tests** (GAME1_LAUNCH_READINESS section 4). | CTR is the cheapest growth lever before any ad spend. | S |
+| 13 | **Season track with a free lane and a guaranteed cosmetic lane**, no time pressure (past seasons' rewards stay buyable). | Long-term goal and revenue without FOMO. | L |
+| 14 | **Short-video clips**: 9:16 crops of a loop cinch, a Mythic reveal and a 4-player storm, 15 s each. | Roblox discovery increasingly comes from off-platform clips. | S (capture) |
+| 15 | **UGC reward**: a free limited Pip accessory for full Sparkdex completion. | Strong long-term goal; needs UGC program access, so later. | L |
+
 ## Post-launch (must not delay launch)
 
 Remix rotation (weekly) · species packs (monthly) · earned cosmetic sets (monthly) · arena 4 with Prism Portals or currents (quarterly) · seasonal events and Daily seasons · friends leaderboard · owner-gated cosmetic monetization, private servers, badges.
