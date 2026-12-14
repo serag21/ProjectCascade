@@ -10,7 +10,7 @@ Creator Hub → **Open Cloud → API Keys** → edit that key (or make a new one
 
 | Scope (as Open Cloud names it) | Used for |
 | --- | --- |
-| `game-pass:read`, `game-pass:write` | Create the 4 passes (not for sale) |
+| `game-pass:read`, `game-pass:write` | Create the 5 passes (not for sale) |
 | `developer-product:read`, `developer-product:write` | Create the 4 products (not for sale) |
 | `asset:read`, `asset:write` | Upload the original audio |
 | `universe.place:write` | Set the place description |
@@ -30,7 +30,7 @@ python tools/roblox_cloud.py status
 python tools/roblox_cloud.py monetization --apply
 ```
 
-Creates the 4 passes and 4 products below with their icons, all **not for sale**. The game keeps them hidden (IDs stay 0 in `MonetizationIds.luau`) until go-live. It is idempotent: items are matched by name, and IDs are kept in `release/cloud_ledger.json`.
+Creates the 5 passes and 4 products below with their icons, all **not for sale**. The game keeps them hidden (IDs stay 0 in `MonetizationIds.luau`) until go-live. It is idempotent: items are matched by name, and IDs are kept in `release/cloud_ledger.json`.
 
 ```bash
 python tools/roblox_cloud.py audio --apply --limit 10
@@ -71,7 +71,7 @@ Follow [GAME1_PRERELEASE_TEST.md](GAME1_PRERELEASE_TEST.md) (Studio-only test ki
 
 ## 4. Decisions and approvals (only you)
 
-- **Go-live of purchases.** After you approve, the agent runs `python tools/roblox_cloud.py go-live --owner-approved --apply`: puts the 8 items on sale and writes their IDs into the game. Then test one purchase of each kind in a published private test place: the cash arrives once, a rejoin does not grant it again, a pass applies without rejoining.
+- **Go-live of purchases.** After you approve, the agent runs `python tools/roblox_cloud.py go-live --owner-approved --apply`: puts the 9 items on sale and writes their IDs into the game. Then test one purchase of each kind in a published private test place: the cash arrives once, a rejoin does not grant it again, a pass applies without rejoining.
 - **Name.** Approve "Lasso a Spark ⚡" (or another) for the store page.
 - **Icon and thumbnails**, if Open Cloud refused them: upload `release/art/icon.png` and `release/art/thumb_1..5.png` on Creator Hub → Places/Experience → Basic Info, with the alt text listed in `tools/roblox_cloud.py` (THUMBNAILS). These are illustrations built from the game's own models; swap in real Studio captures when available.
 - **Experience settings:** Max Players 6, genre, the maturity questionnaire, private servers.
