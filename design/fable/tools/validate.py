@@ -475,7 +475,7 @@ def render(a):
     for name, col in [("First Spark glints 1-5", "#fffbe0"), ("stampede route", rc["stampede"]), ("run / burrow circuit", rc["run"]), ("legend route", rc["legend"]), ("wind lane", rc["wind"]), ("bank ring", "#ffcf2e"), ("habitat (dotted)", ink), ("solid = filled, soft = dashed", ink)]:
         o.append(f'<rect x="{lx}" y="{H+52}" width="14" height="8" fill="{col}"/><text x="{lx+18}" y="{H+60}" font-size="10" fill="{ink}">{name}</text>'); lx += 26 + len(name) * 6.2
     o.append("</svg>")
-    (ROOT / "maps" / f"{a['id']}.svg").write_text("\n".join(o), encoding="utf-8")
+    (ROOT / "maps" / f"{a['id']}.svg").write_text("\n".join(o), encoding="utf-8", newline="\n")
 
 def render_hud(vn, out):
     v = ui["viewports"][vn]; W, H = v["size"]; r = v["rects"]
@@ -517,7 +517,7 @@ def render_hud(vn, out):
     for k, q in v["reserved"].items():
         o.append(f'<rect x="{q[0]}" y="{q[1]}" width="{q[2]}" height="{q[3]}" rx="{q[2]/2}" fill="#fff" fill-opacity=".25" stroke="#1b2440" stroke-dasharray="5 4"/><text x="{q[0]+q[2]/2}" y="{q[1]+q[3]/2+4}" font-size="10" text-anchor="middle" fill="#1b2440">{k} (Roblox)</text>')
     o.append(f'<text x="8" y="{H-6}" font-size="9" fill="#1b2440" fill-opacity=".7">HUD v2 mockup · {vn} · generated from data/ui_layout.json · scene is schematic, HUD rects are exact</text></svg>')
-    (ROOT / "mockups" / out).write_text("\n".join(o), encoding="utf-8")
+    (ROOT / "mockups" / out).write_text("\n".join(o), encoding="utf-8", newline="\n")
 
 if "--no-render" not in sys.argv:
     for a in arenas.values(): render(a)

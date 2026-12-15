@@ -97,7 +97,7 @@ def silhouettes():
         o.append(f'<text x="{x0+16}" y="{g+36}" font-size="10" fill="{INK}">{s["behavior"].upper()} — {s["silhouette"]["read"][:36]}</text>')
         o.append(f'<text x="{x0+16}" y="{g+50}" font-size="9" fill="{INK}" fill-opacity=".7">{names[s["biome"]]} · {s["silhouette"]["height"]}h × {s["silhouette"]["width"]}w studs · ≤{s["silhouette"]["parts"]} parts</text>')
     o.append("</svg>")
-    (ROOT / "mockups/creature_silhouettes.svg").write_text("\n".join(o))
+    (ROOT / "mockups/creature_silhouettes.svg").write_text("\n".join(o), encoding="utf-8", newline="\n")
 
 def loop_anatomy():
     W, H = 1180, 560
@@ -130,6 +130,6 @@ def loop_anatomy():
     for k in range(4): spark(x + 160 - k * 28, 318 + k * 16, "#ff84b1" if k == 1 else "#ffd241", 9)
     o.append(f'<ellipse cx="{x+215}" cy="390" rx="14" ry="40" fill="none" stroke="#ffcf2e" stroke-width="8"/><text x="{x+215}" y="448" font-size="11" font-weight="bold" text-anchor="middle" fill="{INK}">BANK RING</text><path d="M{x+192} 312 Q{x+205} 350 {x+212} 380" fill="none" stroke="{INK}" stroke-width="1.5" stroke-dasharray="4 4"/>')
     o.append("</svg>")
-    (ROOT / "mockups/loop_anatomy.svg").write_text("\n".join(o))
+    (ROOT / "mockups/loop_anatomy.svg").write_text("\n".join(o), encoding="utf-8", newline="\n")
 
 silhouettes(); loop_anatomy(); print("mockups written")
