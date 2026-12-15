@@ -102,6 +102,13 @@ function ZoneEvents.legendIn(cycle)
 	if not finite(cycle) or cycle < 0 then cycle = 0 end
 	return (L.slot - math.floor(cycle) % L.every) % L.every
 end
+-- Wraps a Legend needs: its design count with company, one fewer (min 2) for a
+-- player alone in the zone, so every Legend is solo-completable.
+function ZoneEvents.legendWraps(designWraps, playersInZone)
+	local n = if finite(designWraps) then math.max(1, math.floor(designWraps)) else 3
+	if finite(playersInZone) and playersInZone <= 1 then n = math.max(2, n - 1) end
+	return math.min(n, 8)
+end
 -- Round score for a contributor: value x their share of the wraps, at least half.
 function ZoneEvents.legendShare(value, mine, total)
 	if not finite(value) or not finite(mine) or not finite(total) or total <= 0 or mine <= 0 then return 0 end

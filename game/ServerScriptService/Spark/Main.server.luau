@@ -2682,11 +2682,14 @@ function Zone.stepLegend(biome,c,st,players,arena,herdNow,tell)
 	local K=Legends.K[def.id]
 	local points=K and Zone.routePoints(arena.def,K.route)
 	if not points then return end
+	-- Solo-completable: alone in the zone, a Legend needs one wrap fewer (min 2),
+	-- fixed when it is announced so the number never changes under the players.
+	local function need() st.legendNeed=st.legendNeed or ZoneEvents.legendWraps(def.wraps,#players); return st.legendNeed end
 	if c.t>=Zone.LG.toastAt and not st.legendToast and c.t<Zone.LG.start then
 		st.legendToast=true
-		tell(string.format("A LEGEND APPROACHES! %s arrives in %ds - wrap it %d times together",string.upper(def.name),
-			math.ceil(Zone.LG.start-c.t),def.wraps),
-			{event="legend",legend=def.id,telegraph=true,position=Zone.groundAt(arena,points[1][1],points[1][2]),seconds=Zone.LG.start-c.t,need=def.wraps})
+		tell(string.format("A LEGEND APPROACHES! %s arrives in %ds - wrap it %d times%s",string.upper(def.name),
+			math.ceil(Zone.LG.start-c.t),need(),if #players>1 then " together" else ""),
+			{event="legend",legend=def.id,telegraph=true,position=Zone.groundAt(arena,points[1][1],points[1][2]),seconds=Zone.LG.start-c.t,need=need()})
 	end
 	if (st.legendForced or c.t>=Zone.LG.start and c.t<Zone.LG.start+Zone.LG.window-5) and not st.legendSpawned then
 		st.legendSpawned=true
@@ -2695,7 +2698,7 @@ function Zone.stepLegend(biome,c,st,players,arena,herdNow,tell)
 		local window=if st.legendForced then Zone.LG.window else Zone.LG.start+Zone.LG.window-c.t
 		local lg=makeCreature(biome,def,data.x,data.z,{extra=true,plain=true,event="legend",expiresAt=herdNow+window})
 		for k,v in pairs(data) do lg[k]=v end
-		lg.wary=nil; lg.poseNext=nil; lg.wrapsNeed=def.wraps; lg.wrapCount=0; lg.legendWraps={}
+		lg.wary=nil; lg.poseNext=nil; lg.wrapsNeed=need(); lg.wrapCount=0; lg.legendWraps={}
 		st.legend=lg
 		for _,player in ipairs(players) do
 			local ps=sessions[player]
@@ -2711,8 +2714,8 @@ function Zone.stepLegend(biome,c,st,players,arena,herdNow,tell)
 					route=laps,routeSpeed=K.speed,lane=((i-1)%2-0.5)*3,lag=5+math.floor((i-1)/2)*3,expiresAt=lg.expiresAt+2})
 			end
 		end
-		tell(string.format("%s IS HERE! Loop round its whole body - %d wraps, everyone who wraps shares the catch",string.upper(def.name),def.wraps),
-			{event="legend",legend=def.id,spawned=true,need=def.wraps,seconds=lg.expiresAt-herdNow})
+		tell(string.format("%s IS HERE! Loop round its whole body - %d wraps, everyone who wraps shares the catch",string.upper(def.name),lg.wrapsNeed),
+			{event="legend",legend=def.id,spawned=true,need=lg.wrapsNeed,seconds=lg.expiresAt-herdNow})
 	end
 	local lg=st.legend
 	if lg and lg.gone and not st.legendDone then

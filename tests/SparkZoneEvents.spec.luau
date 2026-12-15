@@ -98,6 +98,15 @@ do
 	equal(ZoneEvents.legendIn(0),3,"three rounds away"); equal(ZoneEvents.legendIn(4),3,"wraps")
 	equal(ZoneEvents.legendIn(2),1,"next round")
 	check(not ZoneEvents.legendDue(-1) and not ZoneEvents.legendDue(0/0),"bad cycles never due")
+	-- Solo-completable: one wrap fewer alone (min 2); the design count with company.
+	for _, legend in ipairs(Creatures.legends) do
+		equal(ZoneEvents.legendWraps(legend.wraps,2),legend.wraps,legend.id.." with company")
+		equal(ZoneEvents.legendWraps(legend.wraps,4),legend.wraps,legend.id.." with four")
+		equal(ZoneEvents.legendWraps(legend.wraps,1),math.max(2,legend.wraps-1),legend.id.." alone")
+	end
+	equal(ZoneEvents.legendWraps(2,1),2,"never below 2")
+	equal(ZoneEvents.legendWraps(0/0,1),2,"NaN design count is safe")
+	equal(ZoneEvents.legendWraps(99,3),8,"capped")
 	equal(ZoneEvents.legendShare(60,4,4),60,"solo gets full value")
 	equal(ZoneEvents.legendShare(60,1,4),30,"one of four gets the 50% floor")
 	equal(ZoneEvents.legendShare(60,3,4),45,"three of four")
