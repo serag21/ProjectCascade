@@ -47,12 +47,33 @@ Pre-release test steps A-D beyond boot (first catch, pen, F4/F6/F7 kit, zones, s
 3. **Blank navy slab beside the spawn (fixed offline).**
    - The meadow records board stands at (-16, 64), next to the spawn at (0, 66), but its text faced north into the arena. New players saw its blank back.
    - The board now has a mirrored back face, updated by the same `World.setRecords` call (ScenarioM checks both faces).
-4. **Terrain grass decoration is tall (open).** The place has animated grass decoration on the Grass material. In the meadow it reaches about Pip's height and adds to the hidden-Spark problem. Canyon and aurora no longer use Grass, so they lose it. Check the meadow after fixes 1 and 2; if Sparks still hide, lower `Terrain.GrassLength` or turn decoration off.
+4. **Terrain grass decoration is tall (closed after the follow-up run, no change needed).** The place has animated grass decoration on the Grass material. In the meadow it reaches about Pip's height and adds to the hidden-Spark problem. Canyon and aurora no longer use Grass, so they lose it. Check the meadow after fixes 1 and 2; if Sparks still hide, lower `Terrain.GrassLength` or turn decoration off.
 5. **Creature art in Edit mode.**
    - Shapes and the rarity ladder read as in the design renders (`docs/design/qa/renders/`).
    - Edit lighting is dull (ambient 70,70,70), so colours look flatter than with the runtime meadow lighting.
    - Eye glints and cheek blush are absent by design: the handoff's crowd guidance drops BillboardGui details.
    - Known primitive limits: Cubloom's star is a tilted flat plate and Bunvolt's ears are straight rods.
+
+## Follow-up run: fixes verified live (same evening)
+
+The owner approved one more short run. Studio pid 72960 ran from 21:08:39 to 21:11:08 local, minimized. The PC
+was at 100% CPU from another session's below-normal-priority video render, with 20 GB RAM free; Studio peaked at 2.7 GB.
+
+- **Build:** `c265a925e0f5-c3e4d00be494` installed in Edit mode; the lift and terrain materials were confirmed in `.Source`.
+- **Play test:** 21:09:48 to 21:10:44 under the watchdog (10 minute deadline). The stop was sent and Edit mode verified on the first poll (`watchdog-run2.jsonl`).
+- **Console:** no errors.
+- **`verifyGround`, before -> after:**
+
+  | Arena | Rays over 0.5 stud | Max deviation | Mean offset |
+  | --- | --- | --- | --- |
+  | Meadow | 1359/1359 -> 207/1359 | 2.47 -> 1.97 | +0.22 |
+  | Canyon | 1150/1150 -> 16/1150 | 1.75 -> 0.97 | +0.01 |
+  | Aurora | 1332/1332 -> 0/1332 | 1.50 -> 0.41 | +0.02 |
+
+  The remaining meadow outliers are on its hills and basin edges, where the mesher smooths slopes.
+- **Sparks on the client:** 16 design-art Sparks measured. Root minus ground is now -0.25 to +0.15 for walkers (was -1.5 to -2.0). Cubloom on a slope was -0.54. Flutter hovers by design.
+- **Visuals:** the meadow is green, the records board reads from the spawn ("DAILY STAMPEDE - TODAY'S TOP 5"), and Pips stand on the grass (`play2-fixed-spawn-view.jpg`). From the gameplay camera the grass decoration does not hide Sparks, so finding 4 is closed with no change.
+- **Save:** place version 41 has this build.
 
 ## Reproduce
 

@@ -20,12 +20,11 @@ Branch `claude/meadow-stage1-checkpoint1`, taken over from the cloud session ([h
   - The meadow was recoloured by aurora's palette, because terrain material colours are global. Fix: per-arena terrain materials.
   - The records board showed a blank back at the spawn. It now reads from both sides.
   - The soak scenario's intermittent failure was the per-tick state message sitting at its 2 KB budget (2,040-2,051 B). Mastery counters now travel only when they change.
-  - All of these fixes need one short live check.
+  - Verified live the same evening (place version 41). The verifyGround mean offset is +0.22 in meadow, +0.01 in canyon and +0.02 in aurora. Sparks stand on the ground, the meadow is green and the board is readable. No console errors.
   - `python tools/run_checks.py`: 120/120, including new watchdog tests. The Windows supervisor suite passed this run but has failed on Windows before.
 - Next:
   - The owner adds the upload folder `C:\Users\serag\ProjectCascadeUploads` (Assistant Settings > MCP Permissions > bottom > Add directory).
   - Then the agent runs monetization, audio and store setup, with nothing on sale.
-  - A short Studio check of the ground fix comes next. If the signed offset is not near 0, adjust `TERRAIN_LIFT`.
   - After that: the rest of the pre-release test, then the store art re-render (`tools/store_art/render.js` still mirrors the legacy parts).
 
 ## Hype release, H1–H3: pen, income, traits, store, zones, storms (2026-12-07)
