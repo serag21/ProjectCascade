@@ -404,6 +404,11 @@ end
 -- Studio-only evidence for GroundMap (WP-05): downward raycasts on a 4-stud grid
 -- inside the bounds, compared with GroundMap.height. Logs and records the result
 -- as arena attributes; never changes gameplay. Water is ignored by the rays.
+-- Raycasts the arena's walkable surfaces (Terrain, ground parts, and parts marked
+-- Walkable: cliff tops, ramps, stairs, the Arch deck) down a 4-stud grid over the
+-- whole bounds and compares each hit with the map's highest layer there. The mean
+-- offset (used to tune GroundMap.TERRAIN_LIFT) counts Terrain hits only; part hits
+-- are reported separately (they are exact geometry, so any offset there is a bug).
 function World.verifyGround(entry: any, terrain: Instance?)
 	if not entry.dataDriven or not entry.ground then return nil end
 	local params = RaycastParams.new()
@@ -412,21 +417,39 @@ function World.verifyGround(entry: any, terrain: Instance?)
 	if terrain then table.insert(include, terrain) end
 	local partsGround = entry.model and entry.model:FindFirstChild("GroundParts")
 	if partsGround then table.insert(include, partsGround) end
+	if entry.model then
+		for _, item in ipairs(entry.model:GetDescendants()) do
+			if item:IsA("BasePart") and item:GetAttribute("Walkable") == true and item.CanQuery then table.insert(include, item) end
+		end
+	end
 	params.FilterDescendantsInstances = include
 	params.IgnoreWater = true
-	local samples, misses, worst, over, sum = 0, 0, 0, 0, 0
+	local samples, misses, worst, over, sum, terrainHits = 0, 0, 0, 0, 0, 0
+	local partHits, partWorst = 0, 0
 	local def, origin = entry.def, entry.origin
-	for x = -88, 88, GroundMap.CELL do
-		for z = -80, 80, GroundMap.CELL do
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in ipairs(def.bounds) do
+		minX, maxX = math.min(minX, p[1]), math.max(maxX, p[1])
+		minZ, maxZ = math.min(minZ, p[2]), math.max(maxZ, p[2])
+	end
+	local cell = GroundMap.CELL
+	for x = math.floor(minX / cell) * cell, maxX, cell do
+		for z = math.floor(minZ / cell) * cell, maxZ, cell do
 			if GroundMap.inPolygon(def.bounds, x, z) then
 				local hit = workspace:Raycast(origin + Vector3.new(x, 60, z), Vector3.new(0, -100, 0), params)
 				if hit then
 					samples += 1
-					local signed = (hit.Position.Y - origin.Y) - GroundMap.height(entry.ground, x, z)
-					sum += signed
+					local signed = (hit.Position.Y - origin.Y) - GroundMap.height(entry.ground, x, z, 1e6)
 					local deviation = math.abs(signed)
 					if deviation > worst then worst = deviation end
 					if deviation > 0.5 then over += 1 end
+					if hit.Instance:IsA("Terrain") then
+						terrainHits += 1
+						sum += signed
+					else
+						partHits += 1
+						partWorst = math.max(partWorst, deviation)
+					end
 				else
 					misses += 1
 				end
@@ -438,13 +461,15 @@ function World.verifyGround(entry: any, terrain: Instance?)
 		entry.model:SetAttribute("GroundMapMisses", misses)
 		entry.model:SetAttribute("GroundMapMaxDeviation", worst)
 		entry.model:SetAttribute("GroundMapOverHalfStud", over)
+		entry.model:SetAttribute("GroundMapPartHits", partHits)
+		entry.model:SetAttribute("GroundMapPartMaxDeviation", partWorst)
 	end
 	-- mean > 0: the visible ground sits above the map (Sparks look sunk); tune GroundMap.TERRAIN_LIFT by it.
-	local mean = if samples > 0 then sum / samples else 0
+	local mean = if terrainHits > 0 then sum / terrainHits else 0
 	if entry.model then entry.model:SetAttribute("GroundMapMeanOffset", mean) end
-	print(string.format("[Spark] GroundMap %s: %d rays, %d misses, max deviation %.2f studs, %d over 0.5, mean offset %+.2f (lift %.2f)",
-		def.id, samples, misses, worst, over, mean, GroundMap.TERRAIN_LIFT))
-	return {samples = samples, misses = misses, worst = worst, over = over, mean = mean}
+	print(string.format("[Spark] GroundMap %s: %d rays, %d misses, max deviation %.2f studs, %d over 0.5, mean terrain offset %+.2f (lift %.2f); %d walkable-part hits, max deviation %.2f",
+		def.id, samples, misses, worst, over, mean, GroundMap.TERRAIN_LIFT, partHits, partWorst))
+	return {samples = samples, misses = misses, worst = worst, over = over, mean = mean, partHits = partHits, partWorst = partWorst}
 end
 
 function World.creature(def: any, parent: Instance): Model

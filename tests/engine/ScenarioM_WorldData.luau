@@ -134,5 +134,427 @@ check(GroundMap.height(map, -50, -10, 50) < -1, "pond basin is lowered")
 check(Arenas.inBounds(def, def.spawn.x, def.spawn.z), "spawn inside bounds")
 print(string.format("INFO meadow: serverParts=%d decorParts=%d (tufts %d, tall %d, flowers %d, reeds %d, lily %d) terrainFills=%d groundWorst=%.3f",
 	serverParts, decorParts, counts.tuft, counts.tallGrass or 0, counts.flower, counts.reed, counts.lily, e.terrainOps.count, worst))
+-------------------------------------------------------------------- Fizz Canyon, Aurora Arcade
+-- Every feature built (none Unbuilt), solids collide, elevation (plateaus, ramps,
+-- stairs, the Arch) is walkable and matches GroundMap, Terrain is carved from
+-- GroundMap.terrainSurface, avoidance circles and visible solids match both ways,
+-- painted lanes stay clear, Neon and part budgets hold, and the client dressing and
+-- animations honour the attribute contract.
+local V3 = Harness.Vector3
+local TAU = math.pi * 2
+local function isCylinder(p) return tostring(p.Shape) == "Enum.PartType.Cylinder" end
+local function upright(p) return isCylinder(p) and math.abs(p.CFrame.RightVector.Y) > 0.9 end
+-- Horizontal distance from world (x, z) to a part's footprint (upright boxes and
+-- cylinders exactly; tilted parts approximately).
+local function footprint(p, x, z)
+	if upright(p) then
+		local c = p.Position
+		return math.max(0, math.sqrt((x - c.X) ^ 2 + (z - c.Z) ^ 2) - p.Size.Y / 2)
+	end
+	local lp = p.CFrame:PointToObjectSpace(V3.new(x, p.Position.Y, z))
+	local dx, dz = math.max(0, math.abs(lp.X) - p.Size.X / 2), math.max(0, math.abs(lp.Z) - p.Size.Z / 2)
+	return math.sqrt(dx * dx + dz * dz)
+end
+local function bottomOf(p)
+	if upright(p) then return p.Position.Y - p.Size.X / 2 end
+	return p.Position.Y - p.Size.Y / 2
+end
+-- Footprint outline samples of an upright collider (world x, z).
+local function outline(p)
+	local out = {}
+	if upright(p) then
+		local c, r = p.Position, p.Size.Y / 2
+		for k = 0, 23 do
+			local a = k * TAU / 24
+			table.insert(out, {c.X + math.cos(a) * r, c.Z + math.sin(a) * r})
+		end
+	else
+		local hx, hz = p.Size.X / 2, p.Size.Z / 2
+		for k = 0, 7 do
+			local t = -1 + k / 4
+			for _, q in ipairs({{t * hx, -hz}, {t * hx, hz}, {-hx, t * hz}, {hx, t * hz}}) do
+				local w = p.CFrame:PointToWorldSpace(V3.new(q[1], 0, q[2]))
+				table.insert(out, {w.X, w.Z})
+			end
+		end
+	end
+	return out
+end
+local function fenced(blockers, x, z, slack)
+	for _, b in ipairs(blockers) do
+		if (x - b.x) ^ 2 + (z - b.z) ^ 2 <= (b.r + slack) ^ 2 then return true end
+	end
+	return false
+end
+local SOLID_VISUALS = {rock = true, cliff_line = true, cliff_circle = true, plateau = true, ramp = true, stairs = true,
+	bridge = true, landmark_falls = true, candy_cactus = true, landmark_lantern = true, landmark_dome = true, crystal_spire = true}
+local Lighting = e.service("Lighting")
+local decorBuilt = {}
+for index, id in ipairs({"canyon", "aurora"}) do
+	local d = Arenas[id]
+	local model = h.world:FindFirstChild(id)
+	check(model ~= nil and model:GetAttribute("DataDriven") == true and model:GetAttribute("Ground") == "terrain", id .. " is data-driven on Terrain")
+	local origin = model:GetAttribute("Origin")
+	check(origin ~= nil and math.abs(origin.X - index * 300) < 1e-6, id .. " records its origin")
+	local ox = index * 300
+	for _, f in ipairs(d.features) do
+		local m = model:FindFirstChild(f.id)
+		check(m ~= nil and m:GetAttribute("FeatureType") == f.type, id .. " feature present: " .. f.id)
+		check(m ~= nil and m:GetAttribute("Unbuilt") == nil, id .. " feature has a builder: " .. f.id)
+		if f.solid then
+			local col = m and m:FindFirstChild(f.id .. "_Col")
+			check(col ~= nil and col.CanCollide == true, id .. " solid feature has collision: " .. f.id)
+		end
+	end
+	-- Boundary art: one collision slab per bounds edge, spanning every ground level.
+	local boundary = model:FindFirstChild(if id == "canyon" then "boundary_cliffs" else "boundary_berm")
+	local slabs = 0
+	for _, item in ipairs(boundary and boundary:GetChildren() or {}) do if item.Name == "boundary_Col" then slabs += 1 end end
+	check(boundary ~= nil and boundary:GetAttribute("FeatureType") == "boundary" and parts(boundary) > 60, id .. " boundary art built")
+	check(slabs == #d.bounds, id .. " one boundary collision slab per bounds edge")
+	if id == "aurora" then
+		local lamps = 0
+		for _, item in ipairs(boundary:GetChildren()) do if item.Name == "Marquee" and item:FindFirstChild("Bulb") then lamps += 1 end end
+		check(lamps == 24, "aurora: 24 marquee lanterns on the berm (" .. lamps .. ")")
+	end
+	-- Elevation: plateaus, ramps and stairs, bridges.
+	local elevation = GroundMap.elevation(d)
+	local map = GroundMap.build(d)
+	for _, p in ipairs(elevation.plateaus) do
+		local pm = model:FindFirstChild(p.id)
+		check(pm ~= nil and pm:GetAttribute("FeatureType") == "plateau" and pm:GetAttribute("Top") == p.y, id .. " plateau " .. p.id)
+		for _, r in ipairs(p.ramps) do
+			local rm = model:FindFirstChild(r.id)
+			local slope
+			for _, item in ipairs(rm and rm:GetChildren() or {}) do
+				if item.Name == r.id .. "_Col" and item.CanCollide and item:GetAttribute("Walkable") == true and math.abs(item.CFrame.UpVector.Y) < 0.999 then slope = item end
+			end
+			check(rm ~= nil and rm:GetAttribute("FeatureType") == (if r.stairs then "stairs" else "ramp") and slope ~= nil, id .. " walkable " .. (if r.stairs then "stairs " else "ramp ") .. r.id)
+			-- The slope collider's top plane is GroundMap's ramp (within 0.05 stud).
+			local worstRamp = 0
+			if slope then
+				local n, top = slope.CFrame.UpVector, slope.CFrame:PointToWorldSpace(V3.new(0, slope.Size.Y / 2, 0))
+				for k = 1, 9 do
+					local s = r.len * k / 10
+					local lx, lz = r.ax + r.ux * s, r.az + r.uz * s
+					local plane = top.Y - (n.X * (ox + lx - top.X) + n.Z * (lz - top.Z)) / n.Y
+					worstRamp = math.max(worstRamp, math.abs(plane - GroundMap.height(map, lx, lz)))
+				end
+			end
+			check(slope ~= nil and worstRamp < 0.05, string.format("%s %s collider follows GroundMap (worst %.3f)", id, r.id, worstRamp))
+		end
+	end
+	for _, dk in ipairs(elevation.decks) do
+		local bm = model:FindFirstChild(dk.id)
+		local deckTop
+		for _, item in ipairs(bm and bm:GetChildren() or {}) do
+			if item.Name == dk.id .. "_Col" and item:GetAttribute("Walkable") == true then deckTop = item.Position.Y + item.Size.Y / 2 end
+		end
+		check(bm ~= nil and bm:GetAttribute("FeatureType") == "bridge" and bm:GetAttribute("Occluder") == true, id .. " bridge " .. dk.id .. " built (fades as an occluder)")
+		check(deckTop ~= nil and math.abs(deckTop - dk.y) < 1e-3, id .. " walkable deck at y " .. dk.y)
+	end
+	-- GroundMap: lookup within 0.5 of the surface inside the bounds; layers.
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in ipairs(d.bounds) do
+		minX, maxX = math.min(minX, p[1]), math.max(maxX, p[1])
+		minZ, maxZ = math.min(minZ, p[2]), math.max(maxZ, p[2])
+	end
+	local worstG = 0
+	for x = math.floor(minX), maxX, 2 do
+		for z = math.floor(minZ), maxZ, 2 do
+			if GroundMap.inPolygon(d.bounds, x, z) then
+				worstG = math.max(worstG, math.abs(GroundMap.height(map, x, z) - GroundMap.surface(d, x, z)))
+			end
+		end
+	end
+	check(worstG <= 0.5, string.format("%s GroundMap within 0.5 of the surface (worst %.3f)", id, worstG))
+	if id == "canyon" then
+		check(math.abs(GroundMap.height(map, 0, -40) - 12) < 1e-6, "canyon: north shelf top at 12")
+		check(math.abs(GroundMap.height(map, 0, 16) - 12) < 1e-6, "canyon: butte top at 12")
+		local ramp = GroundMap.height(map, -62, -20)
+		check(ramp > 1 and ramp < 11, string.format("canyon: ramp_w climbs (%.2f at mid-ramp)", ramp))
+		check(math.abs(GroundMap.height(map, 0, -10)) < 1e-6 and math.abs(GroundMap.height(map, 0, -10, 3)) < 1e-6,
+			"canyon: under the Arch, creatures (nearY nil) and low players stay on the ground")
+		check(math.abs(GroundMap.height(map, 0, -10, 12) - 12) < 1e-6, "canyon: a player at deck height stands on the Arch")
+		local layers = GroundMap.layersAt(map, 0, -10)
+		check(#layers == 2 and math.abs(layers[1]) < 1e-6 and math.abs(layers[2] - 12) < 1e-6, "canyon: two layers under the Arch (0, 12)")
+		check(math.abs(GroundMap.height(map, 40, 30)) < 1e-6, "canyon: open ground at 0")
+	else
+		check(math.abs(GroundMap.height(map, 0, -55) - 8) < 1e-6, "aurora: north terrace top at 8")
+		local stair = GroundMap.height(map, -46, -37)
+		check(stair > 0.5 and stair < 7.5, string.format("aurora: stair_w climbs (%.2f mid-flight)", stair))
+		check(math.abs(GroundMap.height(map, 0, 2) - 1.5) < 1e-6, "aurora: lantern islet at 1.5")
+		check(math.abs(GroundMap.height(map, 20, 10)) < 1e-6, "aurora: frost lake at 0")
+	end
+	-- Terrain: every cell fill is GroundMap.terrainSurface minus the lift; the plateau
+	-- is carved; buttes are parts (not Terrain).
+	local fills, fillWorst, raised = 0, 0, 0
+	local mats = WorldKit.TERRAIN_MATERIALS[id]
+	local byMaterial = {}
+	for _, op in ipairs(e.terrainOps.tops or {}) do
+		if math.abs(op.x - ox) < 150 and op.material ~= "Enum.Material.Air" and op.material ~= "Enum.Material.Water" and op.sx <= GroundMap.CELL then
+			fills += 1
+			local want = math.max(GroundMap.terrainSurface(d, op.x - ox, op.z, GroundMap.CELL / 2), -12) - lift
+			fillWorst = math.max(fillWorst, math.abs(op.top - want))
+			if op.top > 5 then raised += 1 end
+			byMaterial[op.material] = (byMaterial[op.material] or 0) + 1
+		end
+	end
+	check(fills > 200 and fillWorst < 1e-6, string.format("%s: %d cell fills carved from terrainSurface - lift (worst %.6f)", id, fills, fillWorst))
+	check(raised > 50, id .. ": plateau Terrain carved (" .. raised .. " raised cells)")
+	check((byMaterial[tostring(mats.path)] or 0) > 20, id .. ": painted lanes use the path material (" .. tostring(byMaterial[tostring(mats.path)]) .. ")")
+	for _, role in ipairs({"flats", "ice"}) do
+		if mats[role] then
+			local key = tostring(mats[role])
+			local entry, want = colors[key], WorldKit.roleColor(d, role)
+			check(entry ~= nil and entry.sets == 1 and math.abs(entry.color.R - want.R) < 0.005 and math.abs(entry.color.G - want.G) < 0.005
+				and math.abs(entry.color.B - want.B) < 0.005, id .. " " .. role .. " material " .. key .. " coloured once from the palette")
+			check((byMaterial[key] or 0) > 10, id .. ": " .. role .. " painted (" .. tostring(byMaterial[key]) .. " cells)")
+		end
+	end
+	-- Creature avoidance <-> visible solids, both ways.
+	local blockers = WorldKit.blockerCircles(d)
+	local unfenced, checked = {}, 0
+	for _, item in ipairs(model:GetDescendants()) do
+		if item:IsA("BasePart") and item.CanCollide and item.Name ~= "boundary_Col" then
+			local kind = item.Parent:GetAttribute("FeatureType")
+			local groundY = GroundMap.surface(d, item.Position.X - ox, item.Position.Z)
+			local obstacle = (not item:GetAttribute("Walkable") or kind == "cliff_circle") and bottomOf(item) <= groundY + 3
+			if obstacle then
+				for _, q in ipairs(outline(item)) do
+					checked += 1
+					if not fenced(blockers, q[1] - ox, q[2], 1.2) then unfenced[item.Parent.Name] = true end
+				end
+			end
+		end
+	end
+	for _, run in ipairs(GroundMap.cliffRuns(d)) do
+		if not run.outside then
+			local pts = run.points
+			for i = 1, #pts - 1 do
+				local a, b = pts[i], pts[i + 1]
+				local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+				for k = 0, math.ceil(len) do
+					local t = k / math.max(1, math.ceil(len))
+					checked += 1
+					if not fenced(blockers, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, 1.2) then unfenced["cliff " .. run.plateau] = true end
+				end
+			end
+		end
+	end
+	local missing = {}
+	for name in pairs(unfenced) do table.insert(missing, name) end
+	table.sort(missing)
+	check(#missing == 0 and checked > 100, id .. ": every solid footprint and cliff face is fenced by avoidance circles (" .. checked .. " samples; unfenced: " .. table.concat(missing, ", ") .. ")")
+	local visuals = {}
+	for _, child in ipairs(model:GetChildren()) do
+		if SOLID_VISUALS[child:GetAttribute("FeatureType") or ""] then
+			for _, item in ipairs(child:GetDescendants()) do
+				if item:IsA("BasePart") and item.Transparency < 1 then table.insert(visuals, item) end
+			end
+		end
+	end
+	local phantom = 0
+	for _, b in ipairs(blockers) do
+		local near = false
+		for _, p in ipairs(visuals) do
+			if footprint(p, ox + b.x, b.z) <= b.r + 1.5 then near = true; break end
+		end
+		if not near then phantom += 1 end
+	end
+	check(#blockers > 40 and phantom == 0, id .. ": every avoidance circle stands at a visible solid (" .. #blockers .. " circles, " .. phantom .. " without)")
+	-- Painted lanes (Zip Tail laps THE RUN with the hard constraint): no avoidance
+	-- circle's keep-out (r + 2.5) reaches a lane's centreline.
+	local laneClear = math.huge
+	for _, lane in ipairs(GroundMap.LANES[id] or {}) do
+		for _, route in ipairs(d.routes) do
+			if route.id == lane.route then
+				for _, b in ipairs(blockers) do
+					laneClear = math.min(laneClear, GroundMap.polylineDistance(route.points, b.x, b.z, route.closed == true) - b.r - 2.5)
+				end
+			end
+		end
+	end
+	check(laneClear >= 0, string.format("%s: avoidance keeps off the painted lanes (min clearance %.2f)", id, laneClear))
+	if id == "canyon" then
+		-- The Arch: nothing solid below 10 studs over THE RUN where the deck spans it.
+		local low, samples = 0, 0
+		for _, route in ipairs(d.routes) do
+			if route.id == "the_run" then
+				local pts = route.points
+				for i = 1, #pts - (if route.closed then 0 else 1) do
+					local a, b = pts[i], pts[i % #pts + 1]
+					for k = 0, 19 do
+						local x, z = a[1] + (b[1] - a[1]) * k / 20, a[2] + (b[2] - a[2]) * k / 20
+						if GroundMap.deckAt(d, x, z) then
+							samples += 1
+							for _, item in ipairs(model:GetDescendants()) do
+								if item:IsA("BasePart") and item.CanCollide and footprint(item, ox + x, z) < 1e-6
+									and bottomOf(item) < GroundMap.height(map, x, z) + 10 - 1e-3 and item.Position.Y + 0.5 > 0.5 then
+									low += 1
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		check(samples > 3 and low == 0, string.format("canyon: THE RUN passes under the Arch with 10 studs clear (%d samples, %d low)", samples, low))
+		local pier = model:FindFirstChild("arch_pier")
+		check(pier and (pier:GetAttribute("Height") or 99) <= 10 + 1e-6, "canyon: the Arch pier stops under the deck")
+	end
+	-- Neon budget (visual direction: <= 40 lit parts per arena; hidden geyser columns excluded).
+	local neon = 0
+	for _, item in ipairs(model:GetDescendants()) do
+		if item:IsA("BasePart") and item.Transparency < 1 and tostring(item.Material) == "Enum.Material.Neon" then neon += 1 end
+	end
+	check(neon <= 40, id .. " Neon parts <= 40 (" .. neon .. ")")
+	-- Client decor: budget, placement, no collision.
+	local scratch = e.makeInstance("Folder")
+	scratch.Parent = e.workspace
+	local decorCounts = Decor.build(scratch, d, V3.new(ox, 0, 0), GroundMap, true)
+	local server, decor = parts(model), parts(scratch)
+	decorBuilt[id] = decor
+	check(server + decor <= budget, string.format("%s parts %d + decor %d <= %d", id, server, decor, budget))
+	check(decor >= 700, id .. " decor is substantial (" .. decor .. ")")
+	local misplaced, colliding = 0, 0
+	for _, item in ipairs(scratch:GetDescendants()) do
+		if item:IsA("BasePart") and item.Transparency < 1 then
+			if item.CanCollide or item.CanQuery or item.CanTouch then colliding += 1 end
+			local x, z = item.Position.X - ox, item.Position.Z
+			local bad = GroundMap.laneDistance(d, x, z) <= 0 or GroundMap.nearCliff(d, x, z, 1) or (x - d.spawn.x) ^ 2 + (z - d.spawn.z) ^ 2 < 16
+			for _, ring in ipairs(d.bankRings) do
+				if (x - ring.x) ^ 2 + (z - ring.z) ^ 2 < 25 then bad = true end
+			end
+			for _, f in ipairs(d.features) do
+				if f.type == "ice" and ((x - f.x) / f.rx) ^ 2 + ((z - f.z) / f.rz) ^ 2 < 1 then bad = true end
+			end
+			if bad then misplaced += 1 end
+		end
+	end
+	check(colliding == 0, id .. " decor never collides, queries or touches")
+	check(misplaced == 0, id .. " decor stays off lanes, cliffs, ramps, stairs, bank rings, the spawn and the ice (" .. misplaced .. " misplaced)")
+	local parts1 = {}
+	for k, v in pairs(decorCounts) do table.insert(parts1, k .. " " .. tostring(v)) end
+	table.sort(parts1)
+	local byType = {}
+	for _, child in ipairs(model:GetChildren()) do
+		local t = child:GetAttribute("FeatureType") or child.Name
+		byType[t] = (byType[t] or 0) + parts(child)
+	end
+	local list = {}
+	for t, n in pairs(byType) do table.insert(list, t .. "=" .. n) end
+	table.sort(list)
+	print(string.format("INFO %s: serverParts=%d decorParts=%d (%s) neon=%d blockers=%d cellFills=%d groundWorst=%.3f laneClear=%.2f | %s",
+		id, server, decor, table.concat(parts1, ", "), neon, #blockers, fills, worstG, laneClear, table.concat(list, " ")))
+	scratch:Destroy()
+end
+-- Client lifecycle: SparkDecor/<arena> follows the local player between arenas;
+-- lighting follows; the animations follow the server attribute contract.
+local target = V3.new(0, 3, 40)
+local started
+e.spawn(function()
+	started = Decor.start({def = def, origin = V3.new(0, 0, 0), GroundMap = GroundMap, arenaModel = meadow, reducedMotion = false,
+		getPhase = function() return "GATHER" end, getTarget = function() return target end})
+end)
+e.advance(2)
+local decorRoot = e.workspace:FindFirstChild("SparkDecor")
+check(decorRoot ~= nil and decorRoot:FindFirstChild("meadow") ~= nil and parts(decorRoot:FindFirstChild("meadow")) == decorParts,
+	"Meadow decor builds under SparkDecor/meadow, identical to Decor.build")
+local canyon, aurora = h.world:FindFirstChild("canyon"), h.world:FindFirstChild("aurora")
+target = V3.new(300, 15, -40)
+e.advance(3)
+check(decorRoot:FindFirstChild("meadow") == nil and decorRoot:FindFirstChild("canyon") ~= nil
+	and parts(decorRoot:FindFirstChild("canyon")) == decorBuilt.canyon, "entering the Canyon swaps the Meadow decor for the Canyon's")
+check(math.abs(Lighting.ClockTime - Arenas.canyon.lighting.clockTime) < 1e-6, "Canyon lighting applied on entry")
+local geyser = canyon:FindFirstChild("geyser_w")
+local glow, spout = geyser:FindFirstChild("Glow"), geyser:FindFirstChild("Column")
+local glowRest = glow.Transparency
+check(spout.Transparency == 1, "geyser column hidden at rest")
+geyser:SetAttribute("Geyser", "telegraph")
+e.advance(1.6)
+check(glow.Transparency < glowRest - 0.3, "Geyser = telegraph: the glow rises")
+geyser:SetAttribute("Geyser", "erupt")
+e.advance(0.4)
+check(spout.Transparency < 0.5 and spout.Size.X > 20, "Geyser = erupt: the fizz column stands")
+e.advance(1.3)
+check(spout.Transparency == 1, "the column is gone after ~1.2 s (plus fade)")
+geyser:SetAttribute("Geyser", nil)
+e.advance(0.2)
+check(glow.Transparency == glowRest, "Geyser = nil: back to idle")
+-- "Glow" on mounds and rest stones is the server's (Main writes it every herd tick),
+-- so these checks step a client animator directly between ticks.
+local probe = Decor.animate(canyon, Arenas.canyon, {reduced = function() return false end, getPhase = function() return "GRAZE" end,
+	origin = V3.new(300, 0, 0)})
+local mound = canyon:FindFirstChild("mound_1")
+local dome = mound:FindFirstChild("Dome")
+local domeY = dome.Size.Y
+local moundGlow = mound:GetAttribute("Glow")
+mound:SetAttribute("Glow", true)
+probe.step(0.1, 50)
+check(dome.Size.Y > domeY * 1.3, "mound Glow = true bulges the dome")
+mound:SetAttribute("Glow", false)
+probe.step(0.1, 50.1)
+check(math.abs(dome.Size.Y - domeY) < 1e-6, "mound Glow = false settles it")
+mound:SetAttribute("Glow", moundGlow)
+local rest = canyon:FindFirstChild("rest_w")
+local restGlow = rest:GetAttribute("Glow")
+rest:SetAttribute("Glow", true)
+probe.step(0.1, 50.2)
+check(rest:FindFirstChild("GlowRing").Transparency == 0, "rest stone Glow = true lights its ring")
+rest:SetAttribute("Glow", false)
+probe.step(0.1, 50.3)
+check(rest:FindFirstChild("GlowRing").Transparency == 0.6, "rest stone Glow = false dims it")
+rest:SetAttribute("Glow", restGlow)
+probe.stop()
+target = V3.new(600, 3, 40)
+e.advance(3)
+check(decorRoot:FindFirstChild("canyon") == nil and decorRoot:FindFirstChild("aurora") ~= nil
+	and parts(decorRoot:FindFirstChild("aurora")) == decorBuilt.aurora, "entering the Aurora swaps the decor again")
+check(#decorRoot:GetChildren() == 1, "only the current arena's decor exists")
+check(math.abs(Lighting.ClockTime - Arenas.aurora.lighting.clockTime) < 1e-6, "Aurora lighting applied on entry")
+local curtains = decorRoot:FindFirstChild("aurora"):FindFirstChild("AuroraCurtains")
+local beams = 0
+for _, item in ipairs(curtains and curtains:GetChildren() or {}) do if item:IsA("Beam") then beams += 1 end end
+check(beams == 8, "eight aurora curtains")
+local flame = aurora:FindFirstChild("aurora_lantern"):FindFirstChild("Flame")
+local orb = flame:FindFirstChildWhichIsA("BasePart")
+local violet = Harness.Color3.fromRGB(178, 140, 255)
+check(math.abs(orb.Color.R - violet.R) < 0.03 and math.abs(orb.Color.G - violet.G) < 0.03 and math.abs(orb.Color.B - violet.B) < 0.03,
+	"lantern flame shows the GATHER colour")
+local berm = aurora:FindFirstChild("boundary_berm")
+local bulb = berm:FindFirstChild("Marquee"):FindFirstChild("Bulb")
+local before = tostring(bulb.Material)
+e.advance(0.9)
+check(tostring(bulb.Material) ~= before, "marquee lanterns chase")
+local observatory = aurora:FindFirstChild("observatory")
+local slit = observatory:FindFirstChild("Turret"):FindFirstChild("Slit")
+observatory:SetAttribute("SlitTarget", V3.new(60, 0, -20))
+e.advance(8)
+check(slit.Position.X > 600 + 2, "observatory slit turns toward its SlitTarget")
+local marker = aurora:FindFirstChild("lake_mark_w")
+marker:SetAttribute("Glow", true)
+e.advance(0.1)
+check(marker:FindFirstChild("Star").Transparency == 0, "lake marker Glow = true lights its star")
+marker:SetAttribute("Glow", nil)
+e.advance(0.1)
+check(marker:FindFirstChild("Star").Transparency == 0.55, "lake marker without Glow is dim")
+target = V3.new(0, 3, 40)
+e.advance(3)
+check(decorRoot:FindFirstChild("aurora") == nil and decorRoot:FindFirstChild("meadow") ~= nil
+	and parts(decorRoot:FindFirstChild("meadow")) == decorParts, "back in the Meadow: same decor rebuilt")
+check(math.abs(Lighting.ClockTime - Arenas.meadow.lighting.clockTime) < 1e-6, "Meadow lighting restored")
+started.connection:Disconnect()
+started.leave()
+check(#decorRoot:GetChildren() == 0, "leaving destroys the decor")
+-- Reduced motion: no marquee chase and no flame twist.
+local calm = Decor.animate(aurora, Arenas.aurora, {reduced = function() return true end, getPhase = function() return "GRAZE" end,
+	origin = V3.new(600, 0, 0)})
+local orbAt, bulbBefore = orb.Position, tostring(bulb.Material)
+for k = 1, 10 do calm.step(0.5, 100 + k * 0.5) end
+check((orb.Position - orbAt).Magnitude < 1e-6 and tostring(bulb.Material) == bulbBefore, "reduced motion: flame and marquee hold still")
+calm.stop()
+observatory:SetAttribute("SlitTarget", nil)
+h:assertClean("decor lifecycle")
 h:report("worlddata")
 print("PASS ScenarioM_WorldData: " .. Harness.count() .. " checks")

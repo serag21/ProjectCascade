@@ -2,8 +2,15 @@
 -- design/fable/data/asset_manifest.json (featureBuilders), driven by
 -- Design.Arenas. Positions are arena-relative; ground comes from the same
 -- GroundMap.surface the Terrain is carved from. Solid features get collision
--- parts named "<featureId>_Col". Client-only dressing (grass, flowers, reeds,
--- lily pads, leaves, lighting) lives in C/Decor.luau.
+-- parts named "<featureId>_Col" that match their visible footprint; collision you
+-- can stand on (cliff tops, ramps, the Arch deck, butte tops) carries the
+-- attribute Walkable. Elevation (plateau cliffs, ramps, stairs, the Arch) is built
+-- from GroundMap's compiled elevation, so faces, colliders, creature blockers and
+-- heights share one geometry. Client-only dressing and animation (grass, scrub,
+-- snow, geysers, glows, lantern flame, lighting) live in C/Decor.luau.
+-- Attribute contract for the client: model "Geyser" = nil | "telegraph" | "erupt"
+-- (geysers); "Glow" = true | false (perch flowers, mounds, rest stones, lake
+-- markers); "Bloom" (bloom buds).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Spark")
 local GroundMap = require(Shared:WaitForChild("GroundMap"))
@@ -13,6 +20,7 @@ local WorldKit = {}
 local WHITE = Color3.fromRGB(255, 249, 231)
 local INK = Color3.fromRGB(27, 36, 64)
 local GOLD = Color3.fromRGB(255, 217, 90)
+local BRASS = Color3.fromRGB(222, 176, 96)
 local TAU = math.pi * 2
 
 local function rgb(v) return Color3.fromRGB(v[1], v[2], v[3]) end
@@ -73,8 +81,35 @@ local function collider(parent, featureId, size, cf, cylinder)
 	return p
 end
 
+local function walkable(p)
+	p:SetAttribute("Walkable", true)
+	return p
+end
+
 local function ground(def, origin, x, z)
 	return origin + Vector3.new(x, GroundMap.surface(def, x, z), z)
+end
+
+-- Horizontal frame at `position`: X along (dx, dz), Y up, Z the horizontal normal.
+local function along(position, dx, dz)
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 1e-6 then return CFrame.new(position) end
+	return CFrame.fromMatrix(position, Vector3.new(dx / len, 0, dz / len), Vector3.new(0, 1, 0))
+end
+
+-- Banded stone colours per arena (sandstone and terracotta / ice and periwinkle)
+-- and the seam strip colour (teal fizz / aurora pink).
+local function stoneBands(def)
+	local pal = def.palette
+	local wall, soil, dark = rgb(pal.wall), rgb(pal.ground), rgb(pal.groundDark)
+	if def.id == "aurora" then
+		return {soil:Lerp(WHITE, 0.4), wall:Lerp(WHITE, 0.15), wall, soil:Lerp(dark, 0.25)}
+	end
+	return {soil, wall, soil:Lerp(WHITE, 0.3), wall:Lerp(dark, 0.45)}
+end
+
+local function seamColor(def)
+	return rgb(def.palette.accent)
 end
 
 local function featureModel(arenaModel, f)
@@ -295,7 +330,7 @@ B.records_board = function(m, f, def, origin, pal)
 		label.TextScaled = true
 		label.TextColor3 = if row == 0 then rgb(pal.accent):Lerp(WHITE, 0.4) else WHITE
 		label.TextXAlignment = if row == 0 then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
-		label.Text = if row == 0 then "POP MEADOW RECORDS" elseif row == 1 then "Finish a round to set the first record!" else ""
+		label.Text = if row == 0 then string.upper(def.name or "Pop Meadow") .. " RECORDS" elseif row == 1 then "Finish a round to set the first record!" else ""
 		label.Parent = surface
 	end
 	-- The text faces into the arena, but the board stands beside the spawn, where new
@@ -304,6 +339,602 @@ B.records_board = function(m, f, def, origin, pal)
 	local back = surface:Clone()
 	back.Name = "RecordsBack"; back.Face = Enum.NormalId.Back; back.Parent = board
 	return surface
+end
+
+---------------------------------------------------------------- cliffs (Canyon, Aurora)
+local segmentCache = setmetatable({}, {__mode = "k"})
+
+-- Cliff faces as straight segments with an owner: the cliff_line feature that traces
+-- them (within 1.5 studs), else their plateau. Ramp mouths are gaps between runs.
+function WorldKit.cliffSegments(def)
+	local cached = segmentCache[def]
+	if cached then return cached end
+	local lines = {}
+	for _, f in ipairs(def.features) do
+		if f.type == "cliff_line" and f.points then table.insert(lines, f) end
+	end
+	local out = {}
+	for _, run in ipairs(GroundMap.cliffRuns(def)) do
+		if not run.circle then
+			local pts = run.points
+			for i = 1, #pts - 1 do
+				local a, b = pts[i], pts[i + 1]
+				local owner = run.plateau
+				if not run.outside then
+					for _, f in ipairs(lines) do
+						if GroundMap.polylineDistance(f.points, a[1], a[2], false) <= 1.5 and GroundMap.polylineDistance(f.points, b[1], b[2], false) <= 1.5
+							and GroundMap.polylineDistance(f.points, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, false) <= 1.5 then
+							owner = f.id
+							break
+						end
+					end
+				end
+				table.insert(out, {owner = owner, plateau = run.plateau, top = run.top, a = a, b = b, normal = run.normals[i],
+					outside = run.outside == true, run = run, index = i})
+			end
+		end
+	end
+	segmentCache[def] = out
+	return out
+end
+
+-- One straight cliff face: banded blocks (<= 8 studs, up to 0.45 stud depth jitter)
+-- whose outer face is the outline, reaching CLIFF_DEPTH into the plateau over the
+-- Terrain's eroded edge, a seam strip at mid height, and one walkable collider over
+-- the same footprint (flush with the plateau top). Faces outside the bounds are
+-- visual only.
+local function cliffSegment(m, ownerId, seg, def, origin, bands, seam, rand)
+	local depth = GroundMap.CLIFF_DEPTH
+	local a, b, n = seg.a, seg.b, seg.normal
+	local dx, dz = b[1] - a[1], b[2] - a[2]
+	local len = math.sqrt(dx * dx + dz * dz)
+	if len < 0.05 then return end
+	local ux, uz = dx / len, dz / len
+	local count = math.max(1, math.ceil(len / 8))
+	local piece = len / count
+	local lowest = math.huge
+	for k = 0, count - 1 do
+		local t = (k + 0.5) * piece
+		local px, pz = a[1] + ux * t, a[2] + uz * t
+		local jitter = (rand() - 0.5) * 0.9
+		local fx, fz = px - n[1] * jitter, pz - n[2] * jitter
+		local low = GroundMap.baseSurface(def, px - n[1] * 1.5, pz - n[2] * 1.5) - 1.2
+		lowest = math.min(lowest, low)
+		local top = seg.top + GroundMap.rimRise(def, px + n[1] * depth * 0.5, pz + n[2] * depth * 0.5)
+		local h = top - low
+		part(m, "Cliff", Vector3.new(piece + 0.35, h, depth),
+			along(origin + Vector3.new(fx + n[1] * depth / 2, low + h / 2, fz + n[2] * depth / 2), ux, uz),
+			bands[(k + seg.index) % #bands + 1]:Lerp(WHITE, rand() * 0.08))
+		part(m, "Seam", Vector3.new(piece + 0.35, 0.7, 0.3),
+			along(origin + Vector3.new(fx - n[1] * 0.1, low + 1.2 + (top - low - 1.2) * 0.45, fz - n[2] * 0.1), ux, uz), seam)
+	end
+	if not seg.outside then
+		local low = math.min(lowest, GroundMap.baseSurface(def, a[1] - n[1] * 1.5, a[2] - n[2] * 1.5) - 1.2,
+			GroundMap.baseSurface(def, b[1] - n[1] * 1.5, b[2] - n[2] * 1.5) - 1.2)
+		local top = seg.top
+		local mx, mz = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+		walkable(collider(m, ownerId, Vector3.new(len + 0.1, top - low, depth),
+			along(origin + Vector3.new(mx + n[1] * depth / 2, (top + low) / 2, mz + n[2] * depth / 2), ux, uz)))
+	end
+end
+
+-- Fills the open wedge behind a reflex corner between two faces of one run.
+local function cliffKnuckle(m, ownerId, seg, def, origin, bands)
+	local run, i = seg.run, seg.index
+	if i < 2 then return end
+	local depth = GroundMap.CLIFF_DEPTH
+	local pts, normals = run.points, run.normals
+	local v, n1, n2 = pts[i], normals[i - 1], normals[i]
+	local bx, bz = n1[1] + n2[1], n1[2] + n2[2]
+	local bl = math.sqrt(bx * bx + bz * bz)
+	if bl < 1e-3 then return end
+	bx, bz = bx / bl, bz / bl
+	local qx, qz = v[1] + bx * depth * 0.6, v[2] + bz * depth * 0.6
+	local function inside(a, b, n)
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len < 1e-6 then return false end
+		local s = ((qx - a[1]) * dx + (qz - a[2]) * dz) / len
+		local d = (qx - a[1]) * n[1] + (qz - a[2]) * n[2]
+		return s >= -0.2 and s <= len + 0.2 and d >= 0 and d <= depth
+	end
+	if inside(pts[i - 1], v, n1) or inside(v, pts[i + 1], n2) then return end
+	local low = GroundMap.baseSurface(def, v[1] - bx * 1.5, v[2] - bz * 1.5) - 1.2
+	local top = run.top + GroundMap.rimRise(def, qx, qz)
+	local cf = along(origin + Vector3.new(v[1] + bx * depth / 2, (top + low) / 2, v[2] + bz * depth / 2), -bz, bx)
+	part(m, "Cliff", Vector3.new(depth, top - low, depth), cf, bands[1])
+	if not seg.outside then walkable(collider(m, ownerId, Vector3.new(depth, top - low, depth), cf)) end
+end
+
+-- Builds every cliff segment owned by `ownerId`; returns how many.
+local function buildCliffs(m, ownerId, def, origin)
+	local bands, seam = stoneBands(def), seamColor(def)
+	local rand = rng(#ownerId * 7919 + 17)
+	local count = 0
+	for _, seg in ipairs(WorldKit.cliffSegments(def)) do
+		if seg.owner == ownerId then
+			count += 1
+			cliffSegment(m, ownerId, seg, def, origin, bands, seam, rand)
+			cliffKnuckle(m, ownerId, seg, def, origin, bands)
+		end
+	end
+	return count
+end
+
+local function ownsCliff(def, id)
+	for _, seg in ipairs(WorldKit.cliffSegments(def)) do
+		if seg.owner == id then return true end
+	end
+	return false
+end
+
+B.cliff_line = function(m, f, def, origin, _pal)
+	if buildCliffs(m, f.id, def, origin) > 0 then return end
+	-- No plateau edge traces it: a free-standing banded wall along its points.
+	local bands, seam = stoneBands(def), seamColor(def)
+	local h = f.h or 8
+	for i = 1, #f.points - 1 do
+		local a, b = f.points[i], f.points[i + 1]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local len = math.sqrt(dx * dx + dz * dz)
+		if len > 0.05 then
+			local mx, mz = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+			local y = GroundMap.surface(def, mx, mz)
+			local cf = along(origin + Vector3.new(mx, y + (h - 1.2) / 2, mz), dx, dz)
+			part(m, "Cliff", Vector3.new(len + 0.4, h + 1.2, 3), cf, bands[i % #bands + 1])
+			part(m, "Seam", Vector3.new(len + 0.4, 0.7, 3.3), cf, seam)
+			collider(m, f.id, Vector3.new(len + 0.4, h + 1.2, 3), cf)
+		end
+	end
+end
+
+-- Butte: a 12-gon of banded blocks with a flat top disc, hollow inside (built from
+-- parts, not Terrain, so the whole butte fades when it hides the player). The
+-- collision is the walkable cylinder of the central plateau.
+B.cliff_circle = function(m, f, def, origin, _pal)
+	local r, h = f.r or 10, f.h or 10
+	local bands, seam = stoneBands(def), seamColor(def)
+	local apothem = r - 0.2
+	local width = 2 * apothem * math.tan(math.pi / 12) + 0.35
+	local depth = 3
+	for k = 0, 11 do
+		local a = (k + 0.5) * TAU / 12
+		local cx, cz = math.cos(a), math.sin(a)
+		local low = GroundMap.baseSurface(def, f.x + cx * (r + 1.5), f.z + cz * (r + 1.5)) - 1.2
+		local centre = Vector3.new(f.x + cx * (apothem - depth / 2), (low + h) / 2, f.z + cz * (apothem - depth / 2))
+		part(m, "Cliff", Vector3.new(width, h - low, depth), along(origin + centre, -cz, cx), bands[k % #bands + 1])
+		part(m, "Seam", Vector3.new(width, 0.7, 0.3),
+			along(origin + Vector3.new(f.x + cx * (apothem + 0.05), low + 1.2 + (h - low - 1.2) * 0.45, f.z + cz * (apothem + 0.05)), -cz, cx), seam)
+	end
+	local top = part(m, "Top", Vector3.new(1, (apothem + 0.1) * 2, (apothem + 0.1) * 2),
+		CFrame.new(origin + Vector3.new(f.x, h - 0.5, f.z)) * CFrame.Angles(0, 0, math.pi / 2), bands[1]:Lerp(WHITE, 0.12))
+	top.Shape = Enum.PartType.Cylinder
+	walkable(collider(m, f.id, Vector3.new(h + 1.2, r * 2, r * 2),
+		CFrame.new(origin + Vector3.new(f.x, (h - 1.2) / 2, f.z)) * CFrame.Angles(0, 0, math.pi / 2), true))
+	m:SetAttribute("Occluder", true)
+	m:SetAttribute("Top", h)
+end
+
+---------------------------------------------------------------- Fizz Canyon
+-- Rock: stacked rounded (cylinder) bands with a teal seam; flat-ish top. A rock
+-- under a deck (the Arch pier) stops at the deck's underside.
+B.rock = function(m, f, def, origin, _pal)
+	local base = ground(def, origin, f.x, f.z)
+	local r, h = f.r or 3, f.h or 8
+	local deck = GroundMap.deckAt(def, f.x, f.z)
+	if deck then h = math.min(h, deck.y - 2 - (base.Y - origin.Y)) end
+	local bands, seam = stoneBands(def), seamColor(def)
+	local rand = rng(#f.id * 131 + math.floor(math.abs(f.x) * 7 + math.abs(f.z) * 3) + 11)
+	local spin = rand() * TAU
+	column(m, "RockBase", r * 2, h * 0.55 + 0.6, base - Vector3.new(0, 0.6, 0), bands[2])
+	column(m, "RockMid", r * 1.7, h * 0.3, base + Vector3.new((rand() - 0.5) * r * 0.2, h * 0.55, (rand() - 0.5) * r * 0.2), bands[1])
+	part(m, "RockTop", Vector3.new(r * 1.15, h * 0.15, r * 1.05),
+		CFrame.new(base + Vector3.new(0, h * 0.925, 0)) * CFrame.Angles(0, spin, 0), bands[3])
+	column(m, "RockSeam", r * 2 + 0.2, 0.5, base + Vector3.new(0, h * 0.3, 0), seam)
+	part(m, "RockChip", Vector3.new(r * 0.7, h * 0.12, r * 0.6),
+		CFrame.new(base + Vector3.new(math.cos(spin) * r * 0.45, h * 0.94 + 0.1, math.sin(spin) * r * 0.45)) * CFrame.Angles(0, spin + 0.7, 0.12), bands[4])
+	collider(m, f.id, Vector3.new(h + 0.6, r * 2, r * 2), CFrame.new(base + Vector3.new(0, h / 2 - 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), true)
+	m:SetAttribute("Height", h)
+	m:SetAttribute("Occluder", true)
+end
+
+-- Soda falls: a cliff notch at the bounds with two banded towers, three stacked
+-- translucent Neon sheets, foam, a splash pool and mist (the client adds the splash
+-- emitter on Foam and a slow shimmer on the sheets).
+B.landmark_falls = function(m, f, def, origin, pal)
+	local r, h = f.r or 6, f.h or 30
+	local base = ground(def, origin, f.x, f.z)
+	local fx, fz = -f.x, -f.z
+	if def.bounds then
+		local _, _, _, seg = GroundMap.nearestOnRing(def.bounds, f.x, f.z)
+		local a, b = def.bounds[seg], def.bounds[seg % #def.bounds + 1]
+		local nx, nz = -(b[2] - a[2]), b[1] - a[1]
+		if not GroundMap.inPolygon(def.bounds, (a[1] + b[1]) / 2 + nx * 0.01, (a[2] + b[2]) / 2 + nz * 0.01) then nx, nz = -nx, -nz end
+		fx, fz = nx, nz
+	end
+	local fl = math.max(1e-6, math.sqrt(fx * fx + fz * fz))
+	fx, fz = fx / fl, fz / fl
+	local lx, lz = -fz, fx
+	local function at(fwd, lat, y) return base + Vector3.new(fx * fwd + lx * lat, y, fz * fwd + lz * lat) end
+	local function frame(position) return along(position, lx, lz) end -- X lateral, Z backward
+	local bands = stoneBands(def)
+	local teal = rgb(pal.accent)
+	for _, side in ipairs({-1, 1}) do
+		local lat = side * (r - 2.1)
+		part(m, "Tower", Vector3.new(3.4, 15.6, 3.6), frame(at(0, lat, 7.2)), bands[2])
+		part(m, "Tower", Vector3.new(3.1, 14, 3.3), frame(at(0, lat, 22)), bands[1])
+		part(m, "Tower", Vector3.new(2.7, h - 28.5, 3), frame(at(0, lat, 29 + (h - 29) / 2 - 0.25)), bands[3])
+	end
+	local back = 2 * (r - 2.1) - 2.8
+	part(m, "Notch", Vector3.new(back, h / 2 + 0.6, 3), frame(at(-1.5, 0, h / 4 - 0.3)), bands[4])
+	part(m, "Notch", Vector3.new(back, h / 2, 3), frame(at(-1.5, 0, h * 0.75)), bands[2])
+	part(m, "Cap", Vector3.new(r * 2 - 1.6, 2.4, 4), frame(at(-1.5, 0, h - 1.2)), bands[1])
+	part(m, "Lip", Vector3.new(back, 0.6, 1.2), frame(at(0.8, 0, h - 2.6)), teal)
+	local sheetH = (h - 2.6) / 3
+	for k = 0, 2 do
+		local sheet = part(m, "FallSheet", Vector3.new(back - 0.6, sheetH + 0.3, 0.35),
+			frame(at(0.5 + k * 0.35, 0, h - 2.6 - sheetH * (k + 0.5))), teal:Lerp(WHITE, 0.12 * k), Enum.Material.Neon)
+		sheet.Transparency = 0.35
+	end
+	ellipsoid(m, "Foam", Vector3.new(back + 0.6, 1.4, 2.6), frame(at(1.2, 0, 0.4)), WHITE)
+	local stream = part(m, "Stream", Vector3.new(2.6, 0.12, r - 1), frame(at((r + 1.5) / 2, 0, 0.06)), teal, Enum.Material.Glass)
+	stream.Transparency = 0.25
+	local pool = ellipsoid(m, "Pool", Vector3.new(6.5, 0.2, 5.5), frame(at(r + 2.9, 0, 0.05)), teal, Enum.Material.Glass)
+	pool.Transparency = 0.2
+	for k, s in ipairs({{0.4, 2.2}, {0.3, 1.8}, {0.5, 2.6}}) do
+		local mist = ellipsoid(m, "Mist", Vector3.new(s[2] * 2.6, s[2] * 1.2, s[2] * 1.2), frame(at(1.6 + k * 0.4, (k - 2) * 1.6, 1 + k * 0.9)), WHITE)
+		mist.Transparency = 0.55 + s[1] * 0.3
+		mist.CastShadow = false
+	end
+	for k = 0, 2 do
+		local a = k * 1.9 + 0.6
+		ellipsoid(m, "Pebble", Vector3.new(1.3, 0.6, 1.1), frame(at(r + 2.9 + math.cos(a) * 3.6, math.sin(a) * 3.9, 0.15)), bands[3])
+	end
+	collider(m, f.id, Vector3.new(h + 0.6, r * 2, r * 2), CFrame.new(base + Vector3.new(0, h / 2 - 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), true)
+	m:SetAttribute("Occluder", true)
+end
+
+-- Geyser: a bottle cap (crimped ring, lip, dark vent, Neon glow disc) and a hidden
+-- fizz column. The server sets "Geyser" = "telegraph" (bubbling, rising glow) then
+-- "erupt" (column for ~1.2 s) then nil; the client animates both.
+B.geyser = function(m, f, def, origin, pal)
+	local base = ground(def, origin, f.x, f.z)
+	local r = f.r or 3
+	local teal = rgb(pal.accent)
+	column(m, "Cap", r * 2, 0.5, base - Vector3.new(0, 0.2, 0), WHITE:Lerp(teal, 0.18))
+	column(m, "Crimp", r * 2 + 0.35, 0.22, base - Vector3.new(0, 0.05, 0), rgb(pal.accent2))
+	column(m, "Lip", r * 1.45, 0.14, base + Vector3.new(0, 0.3, 0), WHITE)
+	column(m, "Vent", r * 1.05, 0.2, base + Vector3.new(0, 0.34, 0), INK:Lerp(teal, 0.2))
+	local glow = column(m, "Glow", r * 0.7, 0.08, base + Vector3.new(0, 0.48, 0), teal, Enum.Material.Neon)
+	glow.Transparency = 0.7
+	local spout = column(m, "Column", r * 0.85, 30, base + Vector3.new(0, 0.3, 0), teal:Lerp(WHITE, 0.25), Enum.Material.Neon)
+	spout.Transparency = 1
+	spout.CastShadow = false
+	m:SetAttribute("Radius", r)
+end
+
+B.sand = function(m, f, _def, _origin, _pal)
+	-- Terrain (pale flats material, WorldKit.carveTerrain) plus client ripples.
+	m:SetAttribute("Radius", f.r)
+end
+
+-- Mound: a low sand dome on a rim with a burrow hole; "Glow" = true bulges it.
+B.mound = function(m, f, def, origin, pal)
+	local base = ground(def, origin, f.x, f.z)
+	local r = f.r or 2.5
+	local sand = rgb(pal.ground):Lerp(WHITE, 0.4)
+	ellipsoid(m, "Rim", Vector3.new(r * 2 + 1.6, 0.6, r * 2 + 1.6), CFrame.new(base + Vector3.new(0, 0.05, 0)), sand:Lerp(rgb(pal.groundDark), 0.12))
+	ellipsoid(m, "Dome", Vector3.new(r * 2, 1.6, r * 2), CFrame.new(base + Vector3.new(0, 0.2, 0)), sand)
+	ellipsoid(m, "Hole", Vector3.new(0.9, 0.3, 0.9), CFrame.new(base + Vector3.new(0, 0.95, 0)), INK:Lerp(sand, 0.35))
+	m:SetAttribute("Radius", r)
+end
+
+-- Candy cactus: striped mint column, two arms within the collision radius, gumdrop.
+B.candy_cactus = function(m, f, def, origin, pal)
+	local base = ground(def, origin, f.x, f.z)
+	local h = f.h or 10
+	local mint, pink = Color3.fromRGB(122, 226, 172), Color3.fromRGB(255, 150, 186)
+	local d = 2.4
+	local rand = rng(#f.id * 61 + math.floor(math.abs(f.x) + math.abs(f.z)) + 5)
+	column(m, "Trunk", d, h - d / 2, base - Vector3.new(0, 0.3, 0), mint)
+	ellipsoid(m, "TrunkTop", Vector3.new(d, d, d), CFrame.new(base + Vector3.new(0, h - d / 2 - 0.3, 0)), mint)
+	column(m, "Stripe", d + 0.14, 0.55, base + Vector3.new(0, h * 0.3, 0), WHITE)
+	column(m, "Stripe", d + 0.14, 0.55, base + Vector3.new(0, h * 0.62, 0), pink)
+	local spin = rand() * TAU
+	for k, side in ipairs({1, -1}) do
+		local a = spin + (if side == 1 then 0 else math.pi)
+		local ax, az = math.cos(a), math.sin(a)
+		local armY = h * (if k == 1 then 0.4 else 0.52)
+		part(m, "ArmStub", Vector3.new(1.4, 0.9, 0.9), along(base + Vector3.new(ax * 1.55, armY, az * 1.55), ax, az), mint)
+		column(m, "Arm", 0.95, h * 0.24, base + Vector3.new(ax * 1.95, armY - 0.45, az * 1.95), mint:Lerp(WHITE, 0.08))
+	end
+	ellipsoid(m, "Gumdrop", Vector3.new(1.6, 1.2, 1.6), CFrame.new(base + Vector3.new(0, h - 0.1, 0)), if rand() < 0.5 then pink else rgb(pal.accent2))
+	local reach = WorldKit.solidRadius(f)
+	collider(m, f.id, Vector3.new(h + 0.6, reach * 2, reach * 2), CFrame.new(base + Vector3.new(0, h / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2), true)
+	m:SetAttribute("Occluder", true)
+end
+
+-- Rest stone: a flat round stone with an inlay and a Neon ring; "Glow" lights it.
+B.rest_stone = function(m, f, def, origin, pal)
+	local base = ground(def, origin, f.x, f.z)
+	local r = f.r or 2
+	local stone = rgb(pal.wall):Lerp(WHITE, 0.45)
+	local ring = column(m, "GlowRing", r * 2 + 0.7, 0.25, base - Vector3.new(0, 0.02, 0), rgb(pal.accent), Enum.Material.Neon)
+	ring.Transparency = 0.6
+	column(m, "Stone", r * 2, 0.7, base - Vector3.new(0, 0.2, 0), stone)
+	column(m, "Inlay", r * 2 - 1.1, 0.75, base - Vector3.new(0, 0.2, 0), stone:Lerp(WHITE, 0.4))
+end
+
+---------------------------------------------------------------- Aurora Arcade
+-- Frost lake: Terrain Ice (carveTerrain) under one faint reflective sheen.
+B.ice = function(m, f, def, origin, pal)
+	local sheen = ellipsoid(m, "Sheen", Vector3.new(f.rx * 2, 0.1, f.rz * 2), CFrame.new(origin + Vector3.new(f.x, 0.16, f.z)),
+		rgb(pal.water):Lerp(WHITE, 0.3), Enum.Material.Glass)
+	sheen.Transparency = 0.72
+	sheen.Reflectance = 0.25
+	sheen.CastShadow = false
+	m:SetAttribute("Radius", math.max(f.rx, f.rz))
+end
+
+-- Lantern: brass plinth, six Glass panes, brass cap and roof; the flame is three
+-- Neon orbs (sub-model "Flame" with a PointLight) that the client twists and tints
+-- with the round phase (GRAZE teal, GATHER violet, STAMPEDE pink, FINALE gold).
+B.landmark_lantern = function(m, f, def, origin, pal)
+	local base = ground(def, origin, f.x, f.z)
+	local r, h = f.r or 2.5, f.h or 30
+	column(m, "Plinth", r * 2 + 1.2, 1.4, base - Vector3.new(0, 0.2, 0), BRASS:Lerp(INK, 0.15))
+	column(m, "Base", r * 2 + 0.4, 1.4, base + Vector3.new(0, 1.2, 0), BRASS)
+	local paneH = h - 9
+	local apothem = r - 0.2
+	local paneW = 2 * apothem * math.tan(math.pi / 6) + 0.1
+	for k = 0, 5 do
+		local a = k * TAU / 6
+		local pane = part(m, "Pane", Vector3.new(paneW, paneH, 0.2),
+			along(base + Vector3.new(math.cos(a) * apothem, 2.6 + paneH / 2, math.sin(a) * apothem), -math.sin(a), math.cos(a)),
+			Color3.fromRGB(200, 236, 255), Enum.Material.Glass)
+		pane.Transparency = 0.45
+		if k % 2 == 0 then
+			local ca, cr = a + math.pi / 6, apothem / math.cos(math.pi / 6)
+			column(m, "Frame", 0.45, paneH, base + Vector3.new(math.cos(ca) * cr, 2.6, math.sin(ca) * cr), BRASS)
+		end
+	end
+	local topY = 2.6 + paneH
+	column(m, "Cap", r * 2 + 0.6, 1.2, base + Vector3.new(0, topY, 0), BRASS)
+	ellipsoid(m, "Roof", Vector3.new(r * 2 + 0.2, 4.2, r * 2 + 0.2), CFrame.new(base + Vector3.new(0, topY + 1.2, 0)), BRASS:Lerp(WHITE, 0.15))
+	ellipsoid(m, "Finial", Vector3.new(1.1, 2.2, 1.1), CFrame.new(base + Vector3.new(0, topY + 4.2, 0)), GOLD)
+	local flame = Instance.new("Model")
+	flame.Name = "Flame"
+	flame.Parent = m
+	local tint = rgb(pal.accent2)
+	local heights, sizes = {topY * 0.32, topY * 0.5, topY * 0.66}, {2.1, 1.7, 1.2}
+	local middle
+	for k = 1, 3 do
+		local orb = ellipsoid(flame, "FlameOrb", Vector3.new(sizes[k], sizes[k] * 1.35, sizes[k]),
+			CFrame.new(base + Vector3.new(math.cos(k * 2.1) * 0.35, heights[k], math.sin(k * 2.1) * 0.35)), tint, Enum.Material.Neon)
+		orb:SetAttribute("Orbit", k * 2.1)
+		if k == 2 then middle = orb end
+	end
+	local light = Instance.new("PointLight")
+	light.Name = "FlameLight"
+	light.Range = 40
+	light.Brightness = 2.2
+	light.Color = tint
+	light.Shadows = false
+	light.Parent = middle
+	local reach = WorldKit.solidRadius(f)
+	collider(m, f.id, Vector3.new(topY + 1.2, reach * 2, reach * 2), CFrame.new(base + Vector3.new(0, (topY + 1.2) / 2 - 0.2, 0)) * CFrame.Angles(0, 0, math.pi / 2), true)
+	m:SetAttribute("Occluder", true)
+end
+
+-- Observatory: plinth, drum with brass rings, hemisphere dome, door and round windows
+-- facing the arena; the roof slit (Neon) and telescope form a "Turret" sub-model the
+-- client turns toward the model's optional "SlitTarget" (arena-relative Vector3).
+B.landmark_dome = function(m, f, def, origin, pal)
+	local base = ground(def, origin, f.x, f.z)
+	local r, h = f.r or 8, f.h or 30
+	local shell = rgb(pal.wall):Lerp(WHITE, 0.55)
+	local drumH = math.max(6, h - r)
+	local fx, fz = -f.x, -f.z
+	local fl = math.sqrt(fx * fx + fz * fz)
+	if fl < 1e-6 then fx, fz, fl = 0, 1, 1 end
+	fx, fz = fx / fl, fz / fl
+	local lx, lz = -fz, fx
+	column(m, "Plinth", r * 2 + 1, 0.8, base - Vector3.new(0, 0.3, 0), rgb(pal.wall):Lerp(INK, 0.1))
+	column(m, "Drum", r * 2, drumH, base, shell)
+	column(m, "BrassRing", r * 2 + 0.35, 0.7, base + Vector3.new(0, 0.6, 0), BRASS)
+	column(m, "BrassRing", r * 2 + 0.35, 0.7, base + Vector3.new(0, drumH - 0.7, 0), BRASS)
+	ellipsoid(m, "Dome", Vector3.new(r * 2 - 0.2, r * 2 - 0.2, r * 2 - 0.2), CFrame.new(base + Vector3.new(0, drumH, 0)), shell:Lerp(Color3.fromRGB(190, 200, 255), 0.25))
+	ellipsoid(m, "Finial", Vector3.new(1.2, 2.6, 1.2), CFrame.new(base + Vector3.new(0, drumH + r + 0.6, 0)), GOLD)
+	local door = base + Vector3.new(fx * (r + 0.05), 2.7, fz * (r + 0.05))
+	part(m, "DoorFrame", Vector3.new(3.8, 6, 0.3), along(door, lx, lz), BRASS)
+	part(m, "Door", Vector3.new(3, 5.2, 0.5), along(door + Vector3.new(fx * 0.1, -0.3, fz * 0.1), lx, lz), INK:Lerp(shell, 0.25))
+	for _, a in ipairs({-1.4, -0.6, 0.6, 1.4}) do
+		local wx, wz = fx * math.cos(a) - lx * math.sin(a), fz * math.cos(a) - lz * math.sin(a)
+		local window = ellipsoid(m, "Window", Vector3.new(1.5, 1.5, 0.4), along(base + Vector3.new(wx * (r + 0.05), drumH * 0.62, wz * (r + 0.05)), -wz, wx),
+			Color3.fromRGB(255, 226, 150), Enum.Material.Glass)
+		window.Transparency = 0.1
+	end
+	local turret = Instance.new("Model")
+	turret.Name = "Turret"
+	turret.Parent = m
+	local centre = base + Vector3.new(0, drumH, 0)
+	local hub = part(turret, "Hub", Vector3.new(1, 1, 1), CFrame.new(centre), shell)
+	hub.Transparency = 1
+	turret.PrimaryPart = hub
+	local F, Y, L = Vector3.new(fx, 0, fz), Vector3.new(0, 1, 0), Vector3.new(lx, 0, lz)
+	local e = math.rad(55)
+	local normal = F * math.cos(e) + Y * math.sin(e)
+	part(turret, "Slit", Vector3.new(1.6, 0.35, r * 1.3), CFrame.fromMatrix(centre + normal * (r - 0.05), L, normal), rgb(pal.accent2), Enum.Material.Neon)
+	local t = math.rad(40)
+	local axis = F * math.cos(t) + Y * math.sin(t)
+	local up = Y * math.cos(t) - F * math.sin(t)
+	local tube = part(turret, "Telescope", Vector3.new(9, 1.5, 1.5), CFrame.fromMatrix(centre + axis * (r - 1), axis, up), WHITE)
+	tube.Shape = Enum.PartType.Cylinder
+	local lens = part(turret, "Lens", Vector3.new(0.5, 1.9, 1.9), CFrame.fromMatrix(centre + axis * (r + 3.6), axis, up), BRASS)
+	lens.Shape = Enum.PartType.Cylinder
+	local reach = WorldKit.solidRadius(f)
+	collider(m, f.id, Vector3.new(drumH + r, reach * 2, reach * 2), CFrame.new(base + Vector3.new(0, (drumH + r) / 2 - 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), true)
+	m:SetAttribute("Occluder", true)
+end
+
+-- Crystal spire: three leaning Glass prisms (square shafts turned 45 degrees with
+-- gabled tips) around a Neon core, on a snow mound. Leans stay inside the collision
+-- radius up to head height.
+B.crystal_spire = function(m, f, def, origin, pal)
+	local base = ground(def, origin, f.x, f.z)
+	local r, h = f.r or 3, f.h or 18
+	local rand = rng(#f.id * 271 + math.floor(math.abs(f.x) * 3 + math.abs(f.z) * 5) + 7)
+	local glass = rgb(pal.wall):Lerp(Color3.fromRGB(190, 240, 255), 0.5)
+	ellipsoid(m, "SnowMound", Vector3.new(r * 2 + 1.4, 1.6, r * 2 + 1.4), CFrame.new(base + Vector3.new(0, 0.1, 0)), rgb(pal.ground):Lerp(WHITE, 0.55))
+	local function prism(width, height, offset, lean, yaw)
+		local turn = CFrame.Angles(0, yaw, 0)
+		local tilt = CFrame.new(base + turn.RightVector * offset) * turn * CFrame.Angles(0, 0, -lean)
+		local shaft = part(m, "Crystal", Vector3.new(width, height, width), tilt * CFrame.new(0, height / 2 - 0.4, 0) * CFrame.Angles(0, math.pi / 4, 0),
+			glass, Enum.Material.Glass)
+		shaft.Transparency = 0.2
+		local s = width / math.sqrt(2)
+		local tip = part(m, "CrystalTip", Vector3.new(width, s, s),
+			tilt * CFrame.new(0, height - 0.4, 0) * CFrame.Angles(0, math.pi / 4, 0) * CFrame.Angles(math.pi / 4, 0, 0), glass:Lerp(WHITE, 0.3), Enum.Material.Glass)
+		tip.Transparency = 0.15
+	end
+	local yaw = rand() * TAU
+	prism(2.4, h - 1.2, 0, 0.04, yaw)
+	prism(1.7, h * 0.55, 1.25, 0.1, yaw + 0.3)
+	prism(1.4, h * 0.38, 1.3, 0.14, yaw + 2.6)
+	part(m, "Core", Vector3.new(0.8, h * 0.6, 0.8), CFrame.new(base + Vector3.new(0, h * 0.35, 0)) * CFrame.Angles(0, yaw, 0),
+		rgb(pal.accent2), Enum.Material.Neon)
+	collider(m, f.id, Vector3.new(h, r * 2, r * 2), CFrame.new(base + Vector3.new(0, h / 2 - 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), true)
+	m:SetAttribute("Occluder", true)
+end
+
+-- Lake marker: an inlaid Neon star tile on a frost disc; "Glow" lights it.
+B.lake_marker = function(m, f, def, origin, pal)
+	local base = ground(def, origin, f.x, f.z)
+	local r = f.r or 2
+	column(m, "Frost", r * 2 + 0.6, 0.12, base + Vector3.new(0, 0.12, 0), rgb(pal.water):Lerp(WHITE, 0.55))
+	local star = part(m, "Star", Vector3.new(r * 1.25, 0.12, r * 1.25), CFrame.new(base + Vector3.new(0, 0.26, 0)) * CFrame.Angles(0, math.pi / 4, 0),
+		rgb(pal.accent2), Enum.Material.Neon)
+	star.Transparency = 0.55
+	m:SetAttribute("Radius", r)
+end
+
+---------------------------------------------------------------- elevation pieces
+-- Ramp or stairs up to a plateau: an exact walkable slope collider (GroundMap's
+-- linear ramp), a visible slab on stepped footings (or ~1-stud steps), and a flat
+-- landing over the Terrain's eroded edge inside the plateau mouth.
+function WorldKit.ramp(parent, r, def, origin, _pal)
+	local m = Instance.new("Model")
+	m.Name = r.id
+	m:SetAttribute("FeatureType", if r.stairs then "stairs" else "ramp")
+	m:SetAttribute("Plateau", r.plateau)
+	m:SetAttribute("Walkable", true)
+	m.Parent = parent
+	local bands = stoneBands(def)
+	local rise = r.y1 - r.y0
+	local slope = rise / r.len
+	local function at(s, y) return origin + Vector3.new(r.ax + r.ux * s, y, r.az + r.uz * s) end
+	local s0, s1 = -1.2, r.len + 0.15
+	local p0, p1 = at(s0, r.y0 + slope * s0), at(s1, r.y0 + slope * s1)
+	local xAxis = (p1 - p0).Unit
+	local zAxis = Vector3.new(-r.uz, 0, r.ux)
+	local yAxis = zAxis:Cross(xAxis)
+	local thickness = 1.6
+	local slabCF = CFrame.fromMatrix((p0 + p1) / 2 - yAxis * (thickness / 2), xAxis, yAxis)
+	local slabSize = Vector3.new((p1 - p0).Magnitude, thickness, r.width)
+	walkable(collider(m, r.id, slabSize, slabCF))
+	if r.stairs then
+		local steps = math.max(2, math.ceil(rise))
+		local run = r.len / steps
+		for k = 1, steps do
+			local top = r.y0 + rise * (k - 0.5) / steps
+			local bottom = r.y0 - 1
+			part(m, "Step", Vector3.new(run + 0.05, top - bottom, r.width), along(at((k - 0.5) * run, (top + bottom) / 2), r.ux, r.uz),
+				if k % 2 == 0 then bands[1] else bands[3])
+		end
+	else
+		part(m, "Ramp", slabSize, slabCF, bands[3])
+		local n = math.max(2, math.ceil(rise / 2))
+		for k = 1, n - 1 do
+			local sa, sb = r.len * k / n, r.len * (k + 1) / n
+			local top = r.y0 + slope * sa - 0.1
+			local bottom = r.y0 - 1.2
+			part(m, "Footing", Vector3.new(sb - sa + 0.05, top - bottom, r.width - 0.4), along(at((sa + sb) / 2, (top + bottom) / 2), r.ux, r.uz),
+				if k % 2 == 0 then bands[2] else bands[4])
+		end
+	end
+	local depth = GroundMap.CLIFF_DEPTH + 0.5
+	local top, bottom = r.y1, r.y0 - 1.2
+	local landCF = along(at(r.len + depth / 2, (top + bottom) / 2), r.ux, r.uz)
+	part(m, "Landing", Vector3.new(depth, top - bottom, r.width + 1), landCF, bands[1])
+	walkable(collider(m, r.id, Vector3.new(depth, top - bottom, r.width + 1), landCF))
+	return m
+end
+
+-- The Arch (a bridge): a stone deck at y with teal seams and thick haunches where it
+-- springs from its ends; the middle stays clear `clearance` studs above the lane.
+-- Occluder: the deck fades while it hides the local player (Decor).
+function WorldKit.bridge(parent, d, def, origin, _pal)
+	local m = Instance.new("Model")
+	m.Name = d.id
+	m:SetAttribute("FeatureType", "bridge")
+	m:SetAttribute("Occluder", true)
+	m:SetAttribute("Walkable", true)
+	m:SetAttribute("Top", d.y)
+	m:SetAttribute("Clearance", d.clearance)
+	m.Parent = parent
+	local bands, seam = stoneBands(def), seamColor(def)
+	local extend, thickness = 1.5, 2
+	local length = d.len + extend * 2
+	local mid = origin + Vector3.new((d.ax + d.bx) / 2, d.y - thickness / 2, (d.az + d.bz) / 2)
+	local deckCF = along(mid, d.ux, d.uz)
+	part(m, "Deck", Vector3.new(length, thickness - 0.4, d.width), deckCF * CFrame.new(0, -0.2, 0), bands[2])
+	part(m, "DeckTop", Vector3.new(length, 0.4, d.width), deckCF * CFrame.new(0, thickness / 2 - 0.2, 0), bands[3])
+	for _, side in ipairs({-1, 1}) do
+		part(m, "Seam", Vector3.new(length, 0.5, 0.3), deckCF * CFrame.new(0, -0.3, side * (d.width / 2 + 0.1)), seam)
+	end
+	walkable(collider(m, d.id, Vector3.new(length, thickness, d.width), deckCF))
+	local underside = d.y - thickness
+	local function haunch(s0, s1, bottom)
+		local s = (s0 + s1) / 2
+		local cf = along(origin + Vector3.new(d.ax + d.ux * s, (underside + bottom) / 2, d.az + d.uz * s), d.ux, d.uz)
+		local size = Vector3.new(s1 - s0, underside - bottom, d.width - 0.4)
+		part(m, "Haunch", size, cf, bands[1])
+		collider(m, d.id, size, cf)
+	end
+	local a, b = math.min(4, d.len * 0.2), math.min(5.5, d.len * 0.3)
+	haunch(-extend, a, underside - 3.5)
+	haunch(a, b, underside - 1.2)
+	haunch(d.len - b, d.len - a, underside - 1.2)
+	haunch(d.len - a, d.len + extend, underside - 3.5)
+	return m
+end
+
+-- Plateaus (cliff faces not traced by a cliff_line feature, generic buttes), their
+-- ramps and stairs, and bridges.
+function WorldKit.elevation(arena, def, origin, pal)
+	local elevation = GroundMap.elevation(def)
+	if elevation.none then return end
+	for _, p in ipairs(elevation.plateaus) do
+		local m = Instance.new("Model")
+		m.Name = p.id
+		m:SetAttribute("FeatureType", "plateau")
+		m:SetAttribute("Top", p.y)
+		m:SetAttribute("Cliff", p.cliff)
+		m:SetAttribute("Walkable", true)
+		m.Parent = arena
+		if p.cliff and p.ext then
+			buildCliffs(m, p.id, def, origin)
+		elseif p.cliff and p.circle then
+			local traced = false
+			for _, f in ipairs(def.features) do
+				if f.type == "cliff_circle" and math.abs(f.x - p.circle.x) < 1.5 and math.abs(f.z - p.circle.z) < 1.5 then traced = true end
+			end
+			if not traced then B.cliff_circle(m, {id = p.id, x = p.circle.x, z = p.circle.z, r = p.circle.r, h = p.y}, def, origin, pal) end
+		end
+		for _, r in ipairs(p.ramps) do WorldKit.ramp(arena, r, def, origin, pal) end
+		task.wait()
+	end
+	for _, d in ipairs(elevation.decks) do WorldKit.bridge(arena, d, def, origin, pal) end
 end
 
 -- Upright bank ring: 12 segments (inner diameter 10) on two posts, facing +z.
@@ -374,24 +1005,162 @@ function WorldKit.hedge(parent, def, origin, pal)
 	return m
 end
 
+-- One collision slab per bounds edge, from below the lowest ground along the edge to
+-- 13 studs above the highest (edges that run past a plateau span both levels).
+local function boundaryCollider(m, def, origin, a, b)
+	local pa, pb = Vector3.new(a[1], 0, a[2]), Vector3.new(b[1], 0, b[2])
+	local length = (pb - pa).Magnitude
+	local lo, hi = math.huge, -math.huge
+	local steps = math.max(2, math.ceil(length / 2))
+	for k = 0, steps do
+		local p = pa + (pb - pa) * (k / steps)
+		local y = GroundMap.surface(def, p.X, p.Z)
+		lo, hi = math.min(lo, y), math.max(hi, y)
+	end
+	local mid = (pa + pb) / 2
+	local bottom, top = lo - 1, hi + 13
+	collider(m, "boundary", Vector3.new(2, top - bottom, length + 2),
+		CFrame.lookAt(origin + Vector3.new(mid.X, (top + bottom) / 2, mid.Z), origin + Vector3.new(pb.X, (top + bottom) / 2, pb.Z)))
+end
+
+local function boundaryModel(parent, name)
+	local m = Instance.new("Model")
+	m.Name = name
+	m:SetAttribute("FeatureType", "boundary")
+	m:SetAttribute("Occluder", true)
+	m:SetAttribute("Pinch", true)
+	m.Parent = parent
+	return m
+end
+
+-- Fizz Canyon: banded sandstone cliffs with teal seams standing just outside the
+-- bounds: 14-20 studs on the far (north, east, west) sides, low rim rocks on the
+-- south-facing edges where the default chase camera sits outside the wall, and
+-- hedge-low within 30 studs of the spawn. Tall blocks fade as occluders.
+function WorldKit.boundaryCliffs(parent, def, origin, _pal)
+	local m = boundaryModel(parent, "boundary_cliffs")
+	local r = rng(7)
+	local bands, seam = stoneBands(def), seamColor(def)
+	local poly = def.bounds
+	for i = 1, #poly do
+		local a, b = poly[i], poly[i % #poly + 1]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local length = math.sqrt(dx * dx + dz * dz)
+		local ux, uz = dx / length, dz / length
+		local nx, nz = -uz, ux
+		if GroundMap.inPolygon(poly, (a[1] + b[1]) / 2 + nx * 0.5, (a[2] + b[2]) / 2 + nz * 0.5) then nx, nz = -nx, -nz end
+		local n = math.max(1, math.ceil(length / 8))
+		local depth = 4.5
+		for k = 0, n - 1 do
+			local t = (k + 0.5) / n
+			local px, pz = a[1] + dx * t, a[2] + dz * t
+			local y = GroundMap.surface(def, px - nx, pz - nz)
+			local nearSpawn = (px - def.spawn.x) ^ 2 + (pz - def.spawn.z) ^ 2 < 30 * 30
+			local cameraSide = nz > 0.35 -- the spawn faces north: the camera sits south
+			local h = if nearSpawn then 3.2 + r() * 0.5 elseif cameraSide then 4.2 + r() * 1.3
+				elseif k % 4 == 1 then 17 + r() * 3 else 14 + r() * 2.5
+			part(m, "Cliff", Vector3.new(length / n + 0.4, h + 1.2, depth),
+				along(origin + Vector3.new(px + nx * (depth / 2 - 0.75), y + (h - 1.2) / 2, pz + nz * (depth / 2 - 0.75)), ux, uz),
+				bands[(k + i) % #bands + 1]:Lerp(WHITE, r() * 0.08))
+			if not nearSpawn and k % 2 == 0 then
+				part(m, "Seam", Vector3.new(length / n + 0.4, 0.6, 0.3), along(origin + Vector3.new(px - nx * 0.85, y + h * 0.45, pz - nz * 0.85), ux, uz), seam)
+			end
+		end
+		boundaryCollider(m, def, origin, a, b)
+	end
+	return m
+end
+
+-- Aurora Arcade: a snowbank berm (hedge height) along the bounds and a ring of 24
+-- arcade-marquee lanterns at equal spacing. Even bulbs are Neon, odd ones plain;
+-- the client swaps the halves for a slow marquee chase (static in reduced motion).
+function WorldKit.boundaryBerm(parent, def, origin, pal)
+	local m = boundaryModel(parent, "boundary_berm")
+	local r = rng(9)
+	local snow, shade = rgb(pal.ground):Lerp(WHITE, 0.55), rgb(pal.ground):Lerp(rgb(pal.groundDark), 0.12)
+	local poly = def.bounds
+	local perimeter = 0
+	for i = 1, #poly do
+		local a, b = poly[i], poly[i % #poly + 1]
+		local pa, pb = Vector3.new(a[1], 0, a[2]), Vector3.new(b[1], 0, b[2])
+		local length = (pb - pa).Magnitude
+		perimeter += length
+		local n = math.ceil(length / 7)
+		for k = 0, n - 1 do
+			local p = pa + (pb - pa) * ((k + 0.5) / n)
+			local y = GroundMap.surface(def, p.X, p.Z)
+			local h = 3.3 + r() * 0.6
+			ellipsoid(m, "Berm", Vector3.new(length / n + 2.4, h, 5.6),
+				CFrame.lookAt(origin + Vector3.new(p.X, y + h / 2 - 0.4, p.Z), origin + Vector3.new(pb.X, y + h / 2 - 0.4, pb.Z)) * CFrame.Angles(0, math.pi / 2, 0),
+				snow:Lerp(shade, r() * 0.6))
+			if k % 2 == 0 then
+				ellipsoid(m, "Drift", Vector3.new(2.2, 1.1, 2), CFrame.new(origin + Vector3.new(p.X + (r() - 0.5) * 3, y + h - 0.5, p.Z + (r() - 0.5) * 2)), WHITE)
+			end
+		end
+		boundaryCollider(m, def, origin, a, b)
+	end
+	local count = 24
+	local spacing = perimeter / count
+	local walked, nextAt, index = 0, spacing / 2, 0
+	for i = 1, #poly do
+		local a, b = poly[i], poly[i % #poly + 1]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local length = math.sqrt(dx * dx + dz * dz)
+		while index < count and nextAt <= walked + length do
+			local t = (nextAt - walked) / length
+			local px, pz = a[1] + dx * t, a[2] + dz * t
+			local y = GroundMap.surface(def, px, pz)
+			local lamp = Instance.new("Model")
+			lamp.Name = "Marquee"
+			lamp:SetAttribute("Index", index)
+			lamp.Parent = m
+			column(lamp, "Post", 0.7, 4.6, origin + Vector3.new(px, y, pz), BRASS)
+			local bulb = ellipsoid(lamp, "Bulb", Vector3.new(1.7, 2.1, 1.7), CFrame.new(origin + Vector3.new(px, y + 5.4, pz)),
+				if index % 2 == 0 then rgb(pal.accent) else rgb(pal.accent2), if index % 2 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic)
+			bulb.CastShadow = false
+			column(lamp, "Hood", 1.3, 0.5, origin + Vector3.new(px, y + 6.4, pz), BRASS)
+			index += 1
+			nextAt += spacing
+		end
+		walked += length
+	end
+	return m
+end
+
+-- Boundary art per arena (the Meadow keeps its hedge).
+WorldKit.BOUNDARY = {canyon = WorldKit.boundaryCliffs, aurora = WorldKit.boundaryBerm}
+
 ---------------------------------------------------------------- terrain
 -- Terrain material colours are global to the whole Terrain, so each arena carves
--- with its own four materials. Shared materials let the last arena carved recolour
+-- with its own materials. Shared materials let the last arena carved recolour
 -- the others: the 2026-12-14 Studio play test showed the meadow in aurora's pale
 -- lavender. Water colour is global too; it follows WATER_ARENA's palette.
+-- Roles: ground, rim (outside the bounds), path (trail / painted lanes: THE RUN, the
+-- wind lanes), bed (pond floor; arenas without water have none), flats (Canyon sand
+-- flats, pale sand) and ice (Aurora frost lake).
 local TERRAIN_MATERIALS = {
 	meadow = {ground = Enum.Material.Grass, rim = Enum.Material.LeafyGrass, path = Enum.Material.Sand, bed = Enum.Material.Mud},
-	canyon = {ground = Enum.Material.Sandstone, rim = Enum.Material.Rock, path = Enum.Material.Salt, bed = Enum.Material.Ground},
-	aurora = {ground = Enum.Material.Snow, rim = Enum.Material.Slate, path = Enum.Material.Limestone, bed = Enum.Material.Basalt},
+	canyon = {ground = Enum.Material.Sandstone, rim = Enum.Material.Rock, path = Enum.Material.Ground, flats = Enum.Material.Salt},
+	aurora = {ground = Enum.Material.Snow, rim = Enum.Material.Slate, path = Enum.Material.Limestone, ice = Enum.Material.Ice},
 }
 WorldKit.TERRAIN_MATERIALS = TERRAIN_MATERIALS
 WorldKit.WATER_ARENA = "meadow"
 
--- Carves the arena's ground, hills, water basins, trail and rim into Terrain from
--- GroundMap.surface. Clears only the arena's own region first. Yields every
--- `yieldEvery` operations so server start stays responsive. Every fill sits
--- GroundMap.TERRAIN_LIFT lower than the surface it stands for (see GroundMap).
--- The base slab tops out at the map's zero level, which the dip carving assumes.
+-- Colour of the extra roles (the three base roles use palette ground/groundDark/path).
+function WorldKit.roleColor(def, role)
+	local pal = def.palette
+	if role == "flats" then return rgb(pal.ground):Lerp(WHITE, 0.5) end
+	if role == "ice" then return rgb(pal.water) end
+	return nil
+end
+
+-- Carves the arena's ground, hills, water basins, plateaus, trail, painted lanes and
+-- rim into Terrain from GroundMap.terrainSurface. Clears only the arena's own region
+-- first. Yields every `yieldEvery` operations so server start stays responsive.
+-- Every fill sits GroundMap.TERRAIN_LIFT lower than the surface it stands for (see
+-- GroundMap). The base slab tops out at the map's zero level, which the dip carving
+-- assumes. Cliff plateau tops are carved only where a whole cell is on them; the
+-- cliff face parts cover that edge (and buttes and ramps are parts only).
 function WorldKit.carveTerrain(terrain, def, origin, palette, yieldEvery)
 	yieldEvery = yieldEvery or 250
 	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
@@ -412,12 +1181,15 @@ function WorldKit.carveTerrain(terrain, def, origin, palette, yieldEvery)
 	end
 	terrain:FillBlock(CFrame.new(center + Vector3.new(0, 8 - lift / 2, 0)), Vector3.new(width, 44 + lift, depth), Enum.Material.Air); tick()
 	local mats = TERRAIN_MATERIALS[def.id] or TERRAIN_MATERIALS.meadow
-	local MAT_GRASS, MAT_RIM, MAT_SAND, MAT_WATERBED = mats.ground, mats.rim, mats.path, mats.bed
+	local MAT_GRASS, MAT_RIM, MAT_SAND, MAT_WATERBED = mats.ground, mats.rim, mats.path, mats.bed or mats.path
 	terrain:FillBlock(CFrame.new(center + Vector3.new(0, -6 - lift, 0)), Vector3.new(width, 12, depth), MAT_GRASS); tick()
 	pcall(function()
 		terrain:SetMaterialColor(MAT_GRASS, rgb(palette.ground))
 		terrain:SetMaterialColor(MAT_RIM, rgb(palette.groundDark))
 		terrain:SetMaterialColor(MAT_SAND, rgb(palette.path))
+		for _, role in ipairs({"flats", "ice"}) do
+			if mats[role] then terrain:SetMaterialColor(mats[role], WorldKit.roleColor(def, role)) end
+		end
 		if def.id == WorldKit.WATER_ARENA then
 			terrain.WaterColor = rgb(palette.water)
 			terrain.WaterTransparency = 0.35
@@ -425,17 +1197,25 @@ function WorldKit.carveTerrain(terrain, def, origin, palette, yieldEvery)
 		end
 	end)
 	local trail = GroundMap.TRAILS[def.id]
+	local painted = GroundMap.LANES[def.id] ~= nil or mats.flats ~= nil or mats.ice ~= nil
 	for x = minX, maxX - cell, cell do
 		for z = minZ, maxZ - cell, cell do
 			local cx, cz = x + cell / 2, z + cell / 2
-			local h = GroundMap.surface(def, cx, cz)
+			local h = GroundMap.terrainSurface(def, cx, cz, cell / 2)
 			local water = GroundMap.waterFactor(def, cx, cz)
 			local inside = GroundMap.inPolygon(def.bounds, cx, cz)
 			local material = MAT_GRASS
 			if not inside then material = MAT_RIM
 			elseif water > 0 and water < 1 then material = MAT_SAND
 			elseif water >= 1 then material = MAT_WATERBED
-			elseif trail and GroundMap.polylineDistance(trail, cx, cz, false) < 3 then material = MAT_SAND end
+			elseif trail and GroundMap.polylineDistance(trail, cx, cz, false) < 3 then material = MAT_SAND
+			elseif painted and math.abs(h) < 0.05 then
+				-- Lower ground only: painted lanes, the sand flats, the frost lake.
+				local zone = GroundMap.paintZone(def, cx, cz)
+				if zone == "lane" then material = MAT_SAND
+				elseif zone == "flats" and mats.flats then material = mats.flats
+				elseif zone == "ice" and mats.ice then material = mats.ice end
+			end
 			if math.abs(h) > 0.05 or material ~= MAT_GRASS then
 				local bottom = -13
 				local top = math.max(h, bottom + 1)
@@ -492,12 +1272,51 @@ function WorldKit.partsGround(parent, def, origin, palette)
 end
 
 ---------------------------------------------------------------- arena
--- Circle approximations of creature blockers, for any legacy steering code.
+-- Circles of `r` every <= `spacing` studs along a polyline, skipping `trimStart` /
+-- `trimEnd` studs at its ends.
+local function circlesAlong(out, points, id, r, spacing, trimStart, trimEnd)
+	local lengths, total = {}, 0
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		lengths[i] = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		total += lengths[i]
+	end
+	local s0, s1 = trimStart, total - trimEnd
+	if s1 < s0 then return end
+	local n = math.max(1, math.ceil((s1 - s0) / spacing))
+	for k = 0, n do
+		local s = s0 + (s1 - s0) * k / n
+		local i = 1
+		while i < #points - 1 and s > lengths[i] do
+			s -= lengths[i]
+			i += 1
+		end
+		local a, b = points[i], points[i + 1]
+		local t = if lengths[i] > 0 then math.clamp(s / lengths[i], 0, 1) else 0
+		table.insert(out, {x = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t, r = r, id = id})
+	end
+end
+
+-- Radius a solid's collision and creature circle share (arms and plinths included).
+local SOLID_PAD = {candy_cactus = 0.5, landmark_lantern = 0.6, landmark_dome = 0.5}
+function WorldKit.solidRadius(f)
+	return (f.r or 2) + (SOLID_PAD[f.type] or 0)
+end
+
+-- Circle approximations of creature blockers (Herd steering and hard constraint).
+-- Cliffs are rings of small circles on their faces, so Sparks keep clear on both
+-- levels (a butte's top stays reachable for its habitat); ramp mouths stay open and
+-- the high sides of each ramp are lined.
 local function blockerCircles(def)
 	local out = {}
+	local rings = {}
 	for _, f in ipairs(def.features) do
 		if f.solid or f.creatureBlock then
-			if f.points then
+			if f.type == "cliff_circle" then
+				table.insert(rings, f)
+			elseif f.type == "cliff_line" and ownsCliff(def, f.id) then
+				-- traced by the cliff runs below
+			elseif f.points then
 				for i = 1, #f.points - 1 do
 					local a, b = f.points[i], f.points[i + 1]
 					local length = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
@@ -510,8 +1329,37 @@ local function blockerCircles(def)
 			elseif f.rx then
 				table.insert(out, {x = f.x, z = f.z, r = math.max(f.rx, f.rz), id = f.id})
 			else
-				table.insert(out, {x = f.x, z = f.z, r = f.r or 2, id = f.id})
+				table.insert(out, {x = f.x, z = f.z, r = WorldKit.solidRadius(f), id = f.id})
 			end
+		end
+	end
+	local elevation = GroundMap.elevation(def)
+	if elevation.none and #rings == 0 then return out end
+	for _, f in ipairs(rings) do
+		local points = {}
+		for k = 0, 24 do
+			local a = k * TAU / 24
+			points[k + 1] = {f.x + math.cos(a) * f.r, f.z + math.sin(a) * f.r}
+		end
+		circlesAlong(out, points, f.id, 1, 3, 0, 0)
+	end
+	for _, run in ipairs(GroundMap.cliffRuns(def)) do
+		local traced = false
+		if run.circle then
+			for _, f in ipairs(rings) do
+				if math.abs(f.x - run.circle.x) < 1.5 and math.abs(f.z - run.circle.z) < 1.5 then traced = true end
+			end
+		end
+		if not run.outside and not traced then
+			circlesAlong(out, run.points, run.plateau, 1, 3, if run.startOnBounds == false then 1.5 else 0, if run.endOnBounds == false then 1.5 else 0)
+		end
+	end
+	for _, r in ipairs(elevation.ramps) do
+		local sx, sz = -r.uz, r.ux
+		for _, side in ipairs({-1, 1}) do
+			local off = (r.half + 0.5) * side
+			circlesAlong(out, {{r.ax + r.ux * r.len * 0.3 + sx * off, r.az + r.uz * r.len * 0.3 + sz * off},
+				{r.ax + r.ux * r.len + sx * off, r.az + r.uz * r.len + sz * off}}, r.id, 0.5, 3, 0, 0)
 		end
 	end
 	return out
@@ -525,6 +1373,7 @@ function WorldKit.buildArena(parent, def, index, origin, options)
 	arena.Name = def.id
 	arena:SetAttribute("BiomeIndex", index)
 	arena:SetAttribute("DataDriven", true)
+	arena:SetAttribute("Origin", origin)
 	arena.Parent = parent
 	local pal = def.palette
 	local terrainOps = 0
@@ -547,18 +1396,20 @@ function WorldKit.buildArena(parent, def, index, origin, options)
 		end
 		if n % 4 == 0 then task.wait() end
 	end
+	WorldKit.elevation(arena, def, origin, pal)
 	local bankRings = {}
 	for _, ring in ipairs(def.bankRings) do
 		local _, center = WorldKit.bankRing(arena, ring, def, origin, pal)
 		table.insert(bankRings, {id = ring.id, x = ring.x, z = ring.z, r = ring.r, position = center})
 	end
-	WorldKit.hedge(arena, def, origin, pal)
-	-- Performance pass: only landmarks cast shadows. The ~150-part hedge and small
+	local boundaryArt = WorldKit.BOUNDARY[def.id] or WorldKit.hedge
+	local boundary = boundaryArt(arena, def, origin, pal)
+	-- Performance pass: only landmarks cast shadows. The ~150-part boundary and small
 	-- props (volume < 40 cubic studs) do not; they read fine without.
 	for _, item in ipairs(arena:GetDescendants()) do
 		if item:IsA("BasePart") and item.CastShadow then
-			local inHedge = item:IsDescendantOf(arena:FindFirstChild("boundary_hedge"))
-			if inHedge or item.Size.X * item.Size.Y * item.Size.Z < 40 then item.CastShadow = false end
+			local inBoundary = item:IsDescendantOf(boundary)
+			if inBoundary or item.Size.X * item.Size.Y * item.Size.Z < 40 then item.CastShadow = false end
 		end
 	end
 	local spawnGround = GroundMap.surface(def, def.spawn.x, def.spawn.z)

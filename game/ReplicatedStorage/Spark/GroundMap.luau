@@ -1,12 +1,24 @@
 -- Layered ground height per arena (WP-05). Pure and shared: the server carves
--- Terrain from GroundMap.surface, and both server and client build the same
--- 4-stud lookup grid from it, so creature heights, ribbon ground levels (g) and
--- the Terrain agree by construction. In Studio the server additionally samples
--- real raycasts against the grid once at start (World) and logs the deviation.
+-- Terrain from GroundMap.terrainSurface, and both server and client build the
+-- same 4-stud lookup grid, so creature heights, ribbon ground levels (g) and the
+-- Terrain agree by construction. In Studio the server additionally samples real
+-- raycasts against the map once at start (World.verifyGround) and logs the deviation.
 --
--- height(map, x, z, nearY) returns the ground of the layer under nearY. The
--- Meadow has one layer; two-layer places (the Canyon Arch, stage 2) add a layer
--- list per cell. Coordinates are arena-relative studs.
+-- Elevation (arenas/<id>.json "elevation"):
+--   hill     smooth bump (Meadow).
+--   plateau  flat top at y over a polygon `poly` or a circle x/z/r, with straight
+--            `ramps` {from, to, width} rising linearly from the ground at `from` to
+--            the top where the ramp axis meets the outline. Plateaus higher than
+--            CLIFF_MIN end in vertical cliffs (WorldKit builds the faces and the
+--            colliders, GroundMap.cliffRuns lists them); lower ones get a walkable
+--            BEVEL. Outline stretches within PLATEAU_SNAP of the bounds move onto the
+--            bounds (no trench behind a terrace), and the top continues outside.
+--   bridge   a deck at y over the segment from -> to (width): a second layer.
+-- height(map, x, z, nearY) returns the ground of the layer under nearY: the deck
+-- only for callers at its level (players on the Arch); creatures pass nearY nil and
+-- stay on the ground below it (10_PLAY_PATTERNS 5.6). Plateau tops and ramps are
+-- part of the ground layer and are evaluated exactly (sharp cliff edges); the grid
+-- holds the smooth base surface. Coordinates are arena-relative studs.
 local GroundMap = {}
 
 GroundMap.CELL = 4
@@ -21,6 +33,15 @@ GroundMap.WATER_LEVEL = -0.35 -- water surface (ankle deep)
 GroundMap.TERRAIN_LIFT = 2
 GroundMap.RIM_SLOPE = 0.35 -- ground rise per stud outside the bounds ring
 GroundMap.RIM_MAX = 9
+GroundMap.CLIFF_MIN = 3 -- plateaus at most this high get a walkable bevel, not cliffs
+GroundMap.BEVEL = 2.5 -- width of that bevel
+GroundMap.PLATEAU_SNAP = 10 -- outline points this close to the bounds move onto them
+-- Cliff faces reach this far into the plateau. Terrain under a cliff top is carved
+-- only where a whole 4-stud cell is covered (terrainSurface), so the voxel edge sits
+-- up to one cell diagonal (5.7 studs) inside the outline; the faces cover that.
+GroundMap.CLIFF_DEPTH = 6
+
+local TAU = math.pi * 2
 
 local function smooth(t) -- 1 at the centre, 0 at the edge, zero slope at both ends
 	t = math.clamp(t, 0, 1)
@@ -62,6 +83,23 @@ local function inPolygon(poly, x, z)
 end
 GroundMap.inPolygon = inPolygon
 
+-- Nearest point on a closed ring: x, z, distance, segment index.
+local function nearestOnRing(ring, x, z)
+	local best, bx, bz, bi = math.huge, x, z, 0
+	local n = #ring
+	for i = 1, n do
+		local a, b = ring[i], ring[i % n + 1]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local l2 = dx * dx + dz * dz
+		local u = if l2 == 0 then 0 else math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / l2, 0, 1)
+		local qx, qz = a[1] + dx * u, a[2] + dz * u
+		local d2 = (qx - x) ^ 2 + (qz - z) ^ 2
+		if d2 < best then best, bx, bz, bi = d2, qx, qz, i end
+	end
+	return bx, bz, math.sqrt(best), bi
+end
+GroundMap.nearestOnRing = nearestOnRing
+
 -- Water depth factor 0..1 at (x, z): 1 inside a pond/creek, easing over a 3.5-stud bank
 -- (gentle enough for 4-stud Terrain voxels and for wading out).
 function GroundMap.waterFactor(arena, x, z)
@@ -85,12 +123,29 @@ GroundMap.TRAILS = {
 	meadow = {{0, 70}, {0, 58}, {8, 49}, {2, 34}, {0, 16}, {0, 1}, {-3, -14}, {-6, -40}, {-2, -64}},
 }
 
+-- Painted lanes (Terrain path material, kept clear of dressing): THE RUN, the
+-- Canyon's Zip Tail circuit, and the Aurora's two one-way wind lanes.
+GroundMap.LANES = {
+	canyon = {{route = "the_run", width = 9}},
+	aurora = {{route = "wind_west", width = 7}, {route = "wind_east", width = 7}},
+}
+
 -- Gentle rolling noise (amplitude < 0.8 studs) so open ground is not a table top.
 function GroundMap.roll(x, z)
 	return 0.45 * math.sin(x * 0.06) * math.cos(z * 0.05) + 0.3 * math.sin((x + z) * 0.11)
 end
 
-function GroundMap.surface(arena, x, z)
+-- Ground rise outside the bounds ring (0 inside).
+function GroundMap.rimRise(arena, x, z)
+	if arena.bounds and not inPolygon(arena.bounds, x, z) then
+		local d = GroundMap.polylineDistance(arena.bounds, x, z, true)
+		return math.min(GroundMap.RIM_MAX, math.max(0, d - 3) * GroundMap.RIM_SLOPE)
+	end
+	return 0
+end
+
+-- Roll, hills, water basins and the rim: the surface without plateaus or ramps.
+function GroundMap.baseSurface(arena, x, z)
 	local y = if arena.id == "meadow" then GroundMap.roll(x, z) else 0
 	for _, e in ipairs(arena.elevation or {}) do
 		if e.type == "hill" then
@@ -107,7 +162,458 @@ function GroundMap.surface(arena, x, z)
 	return y
 end
 
--- Build the lookup grid. `sampler(x, z)` defaults to the analytic surface.
+---------------------------------------------------------------- elevation
+-- Compiled once per arena table (pure data, never mutated at runtime).
+local compiled = setmetatable({}, {__mode = "k"})
+
+local function pushPoint(list, x, z, snapped)
+	local last = list[#list]
+	if last and math.abs(last[1] - x) < 1e-4 and math.abs(last[2] - z) < 1e-4 then
+		if snapped == false then last[3] = false end
+		return
+	end
+	table.insert(list, {x, z, snapped})
+end
+
+-- Drops points that lie on the line between their neighbours (same snap flag).
+local function simplify(points, tolerance)
+	if #points < 3 then return points end
+	local out = {points[1]}
+	for i = 2, #points - 1 do
+		local prev, cur, nxt = out[#out], points[i], points[i + 1]
+		local same = prev[3] == cur[3] and cur[3] == nxt[3]
+		local dx, dz = nxt[1] - prev[1], nxt[2] - prev[2]
+		local forward = (cur[1] - prev[1]) * dx + (cur[2] - prev[2]) * dz > 0 and (nxt[1] - cur[1]) * dx + (nxt[2] - cur[2]) * dz > 0
+		if not (same and forward and segDist(cur[1], cur[2], prev[1], prev[2], nxt[1], nxt[2]) < tolerance) then
+			table.insert(out, cur)
+		end
+	end
+	table.insert(out, points[#points])
+	return out
+end
+
+-- The plateau outline with stretches near the bounds moved onto the bounds.
+-- Returns a closed ring of {x, z, snapped}.
+local function extendOutline(poly, bounds)
+	local out = {}
+	local m = if bounds then #bounds else 0
+	local prevSeg, firstSeg = nil, nil
+	local function corner(seg)
+		if prevSeg and seg ~= prevSeg then
+			if seg == prevSeg % m + 1 then pushPoint(out, bounds[seg][1], bounds[seg][2], true)
+			elseif prevSeg == seg % m + 1 then pushPoint(out, bounds[prevSeg][1], bounds[prevSeg][2], true) end
+		end
+	end
+	local n = #poly
+	for i = 1, n do
+		local a, b = poly[i], poly[i % n + 1]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local steps = math.max(1, math.ceil(math.sqrt(dx * dx + dz * dz)))
+		for k = 0, steps - 1 do
+			local x, z = a[1] + dx * k / steps, a[2] + dz * k / steps
+			local qx, qz, d, seg = x, z, math.huge, 0
+			if m >= 3 then qx, qz, d, seg = nearestOnRing(bounds, x, z) end
+			if d <= GroundMap.PLATEAU_SNAP then
+				if i == 1 and k == 0 then firstSeg = seg end
+				corner(seg)
+				pushPoint(out, qx, qz, true)
+				prevSeg = seg
+			else
+				pushPoint(out, x, z, false)
+				prevSeg = nil
+			end
+		end
+	end
+	if firstSeg and prevSeg then corner(firstSeg) end
+	local first, last = out[1], out[#out]
+	if #out > 1 and math.abs(first[1] - last[1]) < 1e-4 and math.abs(first[2] - last[2]) < 1e-4 then table.remove(out) end
+	return simplify(out, 0.05)
+end
+
+-- Is (x, z) on the plateau? Outside the bounds the top continues where the nearest
+-- bounds point is on it (so the rim beyond a terrace rises from the terrace).
+local function covered(p, arena, x, z)
+	if p.circle then
+		local q = p.circle
+		return (x - q.x) ^ 2 + (z - q.z) ^ 2 <= q.r * q.r
+	end
+	if x >= p.minX and x <= p.maxX and z >= p.minZ and z <= p.maxZ and inPolygon(p.ext, x, z) then return true end
+	local bounds = arena.bounds
+	if bounds == nil then return false end
+	if x < p.minX - 50 or x > p.maxX + 50 or z < p.minZ - 50 or z > p.maxZ + 50 then return false end
+	if inPolygon(bounds, x, z) then return false end
+	local qx, qz, d = nearestOnRing(bounds, x, z)
+	if d > 1e-6 then x, z = qx + (qx - x) / d * 0.25, qz + (qz - z) / d * 0.25 end
+	if x < p.minX or x > p.maxX or z < p.minZ or z > p.maxZ then return false end
+	return inPolygon(p.ext, x, z)
+end
+
+local function plateauHeight(p, arena, x, z)
+	if not covered(p, arena, x, z) then return nil end
+	if p.cliff then return p.y end
+	local edge
+	if p.circle then
+		edge = p.circle.r - math.sqrt((x - p.circle.x) ^ 2 + (z - p.circle.z) ^ 2)
+	else
+		edge = GroundMap.polylineDistance(p.ext, x, z, true)
+	end
+	return p.y * smooth(1 - edge / GroundMap.BEVEL)
+end
+
+local function rampHeight(r, x, z)
+	local rx, rz = x - r.ax, z - r.az
+	local along = rx * r.ux + rz * r.uz
+	if along < 0 or along > r.reach then return nil end
+	if math.abs(rz * r.ux - rx * r.uz) > r.half then return nil end
+	return r.y0 + (r.y1 - r.y0) * math.min(1, along / r.len)
+end
+
+local function onDeck(d, x, z)
+	local rx, rz = x - d.ax, z - d.az
+	local along = rx * d.ux + rz * d.uz
+	return along >= 0 and along <= d.len and math.abs(rz * d.ux - rx * d.uz) <= d.half
+end
+
+local function compile(arena)
+	local c = compiled[arena]
+	if c then return c end
+	c = {plateaus = {}, ramps = {}, decks = {}, none = true}
+	for _, e in ipairs(arena.elevation or {}) do
+		if e.type == "plateau" and type(e.y) == "number" then
+			local p = {id = e.id, y = e.y, cliff = e.y > GroundMap.CLIFF_MIN, ramps = {}, def = e}
+			if e.poly then
+				p.ext = extendOutline(e.poly, arena.bounds)
+				p.minX, p.maxX, p.minZ, p.maxZ = math.huge, -math.huge, math.huge, -math.huge
+				for _, q in ipairs(p.ext) do
+					p.minX, p.maxX = math.min(p.minX, q[1]), math.max(p.maxX, q[1])
+					p.minZ, p.maxZ = math.min(p.minZ, q[2]), math.max(p.maxZ, q[2])
+				end
+			elseif e.x and e.z and e.r then
+				p.circle = {x = e.x, z = e.z, r = e.r}
+				p.minX, p.maxX, p.minZ, p.maxZ = e.x - e.r, e.x + e.r, e.z - e.r, e.z + e.r
+			end
+			if p.ext or p.circle then
+				table.insert(c.plateaus, p)
+				c.none = false
+			end
+		elseif e.type == "bridge" and e.from and e.to and type(e.y) == "number" then
+			local ax, az, bx, bz = e.from[1], e.from[2], e.to[1], e.to[2]
+			local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+			if len > 0 then
+				table.insert(c.decks, {id = e.id, ax = ax, az = az, bx = bx, bz = bz, ux = (bx - ax) / len, uz = (bz - az) / len,
+					len = len, half = (e.width or 8) / 2, width = e.width or 8, y = e.y, clearance = e.clearance or 10, def = e})
+				c.none = false
+			end
+		end
+	end
+	-- Ramps climb to where their axis meets the plateau outline.
+	for _, p in ipairs(c.plateaus) do
+		for _, r in ipairs(p.def.ramps or {}) do
+			local ax, az = r.from[1], r.from[2]
+			local dx, dz = r.to[1] - ax, r.to[2] - az
+			local full = math.sqrt(dx * dx + dz * dz)
+			if full > 0.5 then
+				local ux, uz = dx / full, dz / full
+				local len, s = full, 0
+				while s <= full + 4 do
+					if covered(p, arena, ax + ux * s, az + uz * s) then
+						local lo, hi = math.max(0, s - 0.25), s
+						for _ = 1, 12 do
+							local mid = (lo + hi) / 2
+							if covered(p, arena, ax + ux * mid, az + uz * mid) then hi = mid else lo = mid end
+						end
+						len = hi
+						break
+					end
+					s += 0.25
+				end
+				len = math.max(len, 0.5)
+				local ramp = {id = r.id, plateau = p.id, ax = ax, az = az, ux = ux, uz = uz, len = len, reach = math.max(len, full),
+					half = (r.width or 8) / 2, width = r.width or 8, y0 = GroundMap.baseSurface(arena, ax, az), y1 = p.y,
+					stairs = string.find(r.id or "", "stair", 1, true) ~= nil}
+				table.insert(p.ramps, ramp)
+				table.insert(c.ramps, ramp)
+			end
+		end
+	end
+	compiled[arena] = c
+	return c
+end
+
+-- Plateau or ramp height at (x, z) (no rim), or nil where neither is.
+local function elevatedTop(c, arena, x, z)
+	local best
+	for _, p in ipairs(c.plateaus) do
+		local h = plateauHeight(p, arena, x, z)
+		if h and (best == nil or h > best) then best = h end
+		for _, r in ipairs(p.ramps) do
+			local rh = rampHeight(r, x, z)
+			if rh and (best == nil or rh > best) then best = rh end
+		end
+	end
+	return best
+end
+
+-- Compiled elevation: {plateaus, ramps, decks, none}. Read-only for callers.
+function GroundMap.elevation(arena)
+	return compile(arena)
+end
+
+function GroundMap.surface(arena, x, z)
+	local y = GroundMap.baseSurface(arena, x, z)
+	local c = compile(arena)
+	if c.none then return y end
+	local top = elevatedTop(c, arena, x, z)
+	if top then
+		top += GroundMap.rimRise(arena, x, z)
+		if top > y then y = top end
+	end
+	return y
+end
+
+local CORNERS = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}
+
+-- The ground the Terrain is carved to around (x, z). Cliff plateaus are raised only
+-- where the whole cell (centre +- half) is on them, so cliff faces (parts) cover the
+-- voxel edge; circle cliff plateaus (buttes) and ramps are parts only. Equal to
+-- surface() wherever an arena has no plateaus.
+function GroundMap.terrainSurface(arena, x, z, half)
+	local y = GroundMap.baseSurface(arena, x, z)
+	local c = compile(arena)
+	if c.none then return y end
+	local best
+	for _, p in ipairs(c.plateaus) do
+		local h
+		if p.cliff then
+			if p.ext and covered(p, arena, x, z) then
+				h = p.y
+				if half then
+					for _, o in ipairs(CORNERS) do
+						if not covered(p, arena, x + o[1] * half, z + o[2] * half) then h = nil; break end
+					end
+				end
+			end
+		else
+			h = plateauHeight(p, arena, x, z)
+		end
+		if h and (best == nil or h > best) then best = h end
+	end
+	if best then
+		best += GroundMap.rimRise(arena, x, z)
+		if best > y then y = best end
+	end
+	return y
+end
+
+-- The plateau whose top is at (x, z), or nil.
+function GroundMap.plateauAt(arena, x, z)
+	for _, p in ipairs(compile(arena).plateaus) do
+		if covered(p, arena, x, z) then return p end
+	end
+	return nil
+end
+
+-- The deck over (x, z), or nil.
+function GroundMap.deckAt(arena, x, z)
+	for _, d in ipairs(compile(arena).decks) do
+		if onDeck(d, x, z) then return d end
+	end
+	return nil
+end
+
+---------------------------------------------------------------- cliff runs
+local function rampStrip(p, x, z)
+	for _, r in ipairs(p.ramps) do
+		local rx, rz = x - r.ax, z - r.az
+		local along = rx * r.ux + rz * r.uz
+		if along >= -1 and along <= r.reach + 1 and math.abs(rz * r.ux - rx * r.uz) <= r.half then return true end
+	end
+	return false
+end
+
+-- Inward (plateau-side) unit normal of each segment of a run.
+local function runNormals(p, arena, points)
+	local normals = {}
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local len = math.max(1e-6, math.sqrt(dx * dx + dz * dz))
+		local nx, nz = -dz / len, dx / len
+		local mx, mz = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+		if not covered(p, arena, mx + nx * 1.5, mz + nz * 1.5) and covered(p, arena, mx - nx * 1.5, mz - nz * 1.5) then
+			nx, nz = -nx, -nz
+		end
+		normals[i] = {nx, nz}
+	end
+	return normals
+end
+
+-- Exposed edges of one polygon plateau, split at its ramps.
+local function outlineRuns(p, arena)
+	local ext = p.ext
+	local n = #ext
+	local runs, cur = {}, nil
+	local function flush()
+		if cur and #cur.points >= 2 then table.insert(runs, cur) end
+		cur = nil
+	end
+	local function add(x, z, onBounds)
+		if not cur then cur = {plateau = p.id, top = p.y, points = {}, startOnBounds = onBounds} end
+		pushPoint(cur.points, x, z, nil)
+		cur.endOnBounds = onBounds
+	end
+	local function boundary(x0, z0, x1, z1) -- (x0, z0) outside a ramp strip, (x1, z1) inside
+		for _ = 1, 14 do
+			local mx, mz = (x0 + x1) / 2, (z0 + z1) / 2
+			if rampStrip(p, mx, mz) then x1, z1 = mx, mz else x0, z0 = mx, mz end
+		end
+		return x0, z0
+	end
+	local start, alongBounds = 1, false
+	for i = 1, n do
+		if ext[i][3] and ext[i % n + 1][3] then start, alongBounds = i % n + 1, true; break end
+	end
+	for step = 0, n - 1 do
+		local i = (start - 1 + step) % n + 1
+		local a, b = ext[i], ext[i % n + 1]
+		if a[3] and b[3] then
+			flush()
+		else
+			local dx, dz = b[1] - a[1], b[2] - a[2]
+			local steps = math.max(1, math.ceil(math.sqrt(dx * dx + dz * dz) / 0.5))
+			local px, pz, pGap = nil, nil, nil
+			for k = 0, steps do
+				local x, z = a[1] + dx * k / steps, a[2] + dz * k / steps
+				local gap = rampStrip(p, x, z)
+				if gap then
+					if pGap == false then
+						local ex, ez = boundary(px, pz, x, z)
+						add(ex, ez, false)
+					end
+					flush()
+				else
+					if pGap == true then
+						local ex, ez = boundary(x, z, px, pz)
+						add(ex, ez, false)
+					end
+					add(x, z, (k == 0 and a[3]) or (k == steps and b[3]) or false)
+				end
+				px, pz, pGap = x, z, gap
+			end
+		end
+	end
+	flush()
+	-- A fully exposed outline starts at vertex 1: join the run that wraps past it.
+	if not alongBounds and #runs >= 2 then
+		local first, last = runs[1], runs[#runs]
+		local f1, l1 = first.points[1], last.points[#last.points]
+		if math.abs(f1[1] - l1[1]) < 1e-4 and math.abs(f1[2] - l1[2]) < 1e-4 then
+			for k = 2, #first.points do table.insert(last.points, first.points[k]) end
+			last.endOnBounds = first.endOnBounds
+			table.remove(runs, 1)
+		end
+	end
+	for _, run in ipairs(runs) do
+		run.points = simplify(run.points, 0.05)
+		run.normals = runNormals(p, arena, run.points)
+	end
+	-- Where a run meets the bounds, the top continues outside: a short outer face
+	-- along the bounds normal hides that step behind the boundary art.
+	local outer = {}
+	if arena.bounds then
+		for _, run in ipairs(runs) do
+			for _, at in ipairs({{run.startOnBounds, run.points[1]}, {run.endOnBounds, run.points[#run.points]}}) do
+				if at[1] then
+					local q = at[2]
+					local _, _, _, seg = nearestOnRing(arena.bounds, q[1], q[2])
+					local a, b = arena.bounds[seg], arena.bounds[seg % #arena.bounds + 1]
+					local dx, dz = b[1] - a[1], b[2] - a[2]
+					local len = math.max(1e-6, math.sqrt(dx * dx + dz * dz))
+					local nx, nz = -dz / len, dx / len
+					if inPolygon(arena.bounds, q[1] + nx * 0.5, q[2] + nz * 0.5) then nx, nz = -nx, -nz end
+					local points = {{q[1], q[2]}, {q[1] + nx * 14, q[2] + nz * 14}}
+					table.insert(outer, {plateau = p.id, top = p.y, points = points, outside = true, normals = runNormals(p, arena, points)})
+				end
+			end
+		end
+	end
+	for _, run in ipairs(outer) do table.insert(runs, run) end
+	return runs
+end
+
+-- Every cliff face of the arena: {plateau, top, points = {{x, z}...}, normals (inward,
+-- per segment), closed?, circle?, outside?}. `outside` runs stand beyond the bounds
+-- (visual only). Ramp mouths are gaps between runs.
+function GroundMap.cliffRuns(arena)
+	local c = compile(arena)
+	if c.runs then return c.runs end
+	local runs = {}
+	for _, p in ipairs(c.plateaus) do
+		if p.cliff and p.ext then
+			for _, run in ipairs(outlineRuns(p, arena)) do table.insert(runs, run) end
+		elseif p.cliff and p.circle then
+			local q, points = p.circle, {}
+			for k = 0, 24 do
+				local a = k * TAU / 24
+				points[k + 1] = {q.x + math.cos(a) * q.r, q.z + math.sin(a) * q.r}
+			end
+			table.insert(runs, {plateau = p.id, top = p.y, points = points, closed = true, circle = q})
+		end
+	end
+	c.runs = runs
+	return runs
+end
+
+-- True within `margin` of a cliff face (inside the bounds) or a ramp footprint.
+function GroundMap.nearCliff(arena, x, z, margin)
+	local c = compile(arena)
+	if c.none then return false end
+	for _, run in ipairs(GroundMap.cliffRuns(arena)) do
+		if not run.outside then
+			local pts = run.points
+			for i = 1, #pts - 1 do
+				local a, b = pts[i], pts[i + 1]
+				if segDist(x, z, a[1], a[2], b[1], b[2]) <= margin then return true end
+			end
+		end
+	end
+	for _, r in ipairs(c.ramps) do
+		local rx, rz = x - r.ax, z - r.az
+		local along = rx * r.ux + rz * r.uz
+		if along >= -margin and along <= r.reach + margin and math.abs(rz * r.ux - rx * r.uz) <= r.half + margin then return true end
+	end
+	return false
+end
+
+-- Studs outside the nearest painted lane (negative inside); math.huge with none.
+function GroundMap.laneDistance(arena, x, z)
+	local lanes = GroundMap.LANES[arena.id]
+	if not lanes then return math.huge end
+	local best = math.huge
+	for _, lane in ipairs(lanes) do
+		for _, r in ipairs(arena.routes or {}) do
+			if r.id == lane.route and r.points then
+				local d = GroundMap.polylineDistance(r.points, x, z, r.closed == true) - lane.width / 2
+				if d < best then best = d end
+			end
+		end
+	end
+	return best
+end
+
+-- Painted ground zone at (x, z): "lane" | "flats" (sand features) | "ice" | nil.
+function GroundMap.paintZone(arena, x, z)
+	if GroundMap.LANES[arena.id] and GroundMap.laneDistance(arena, x, z) <= 0 then return "lane" end
+	for _, f in ipairs(arena.features or {}) do
+		if f.type == "sand" and f.r and (x - f.x) ^ 2 + (z - f.z) ^ 2 <= f.r * f.r then return "flats" end
+		if f.type == "ice" and f.rx and ((x - f.x) / f.rx) ^ 2 + ((z - f.z) / f.rz) ^ 2 <= 1 then return "ice" end
+	end
+	return nil
+end
+
+---------------------------------------------------------------- lookup grid
+-- Build the lookup grid. `sampler(x, z)` defaults to the base surface; plateau tops
+-- and ramps are added exactly at lookup (no blurred cliff edges).
 function GroundMap.build(arena, sampler)
 	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
 	for _, p in ipairs(arena.bounds or {{-80, -80}, {80, -80}, {80, 80}, {-80, 80}}) do
@@ -119,13 +625,15 @@ function GroundMap.build(arena, sampler)
 	maxX, maxZ = math.ceil((maxX + 16) / cell) * cell, math.ceil((maxZ + 16) / cell) * cell
 	local nx, nz = (maxX - minX) / cell + 1, (maxZ - minZ) / cell + 1
 	local heights = table.create(nx * nz)
-	sampler = sampler or function(x, z) return GroundMap.surface(arena, x, z) end
+	sampler = sampler or function(x, z) return GroundMap.baseSurface(arena, x, z) end
 	for j = 0, nz - 1 do
 		for i = 0, nx - 1 do
 			heights[j * nx + i + 1] = sampler(minX + i * cell, minZ + j * cell)
 		end
 	end
-	return {id = arena.id, minX = minX, minZ = minZ, nx = nx, nz = nz, cell = cell, layers = {heights}, flat = false}
+	local elevation = compile(arena)
+	return {id = arena.id, minX = minX, minZ = minZ, nx = nx, nz = nz, cell = cell, layers = {heights}, flat = false,
+		elevation = if elevation.none then nil else elevation, arena = arena}
 end
 
 -- A flat map for legacy arenas (disc floors at y = 0).
@@ -148,20 +656,37 @@ local function layerHeight(map, heights, x, z)
 end
 
 -- Ground of the layer under nearY (the highest layer at or below nearY + 1.5);
--- with nearY nil, the lowest layer.
+-- with nearY nil, the lowest layer (the ground: creatures never use a deck).
 function GroundMap.height(map, x, z, nearY)
 	if map == nil or map.flat then return 0 end
-	local best
-	for _, heights in ipairs(map.layers) do
-		local h = layerHeight(map, heights, x, z)
-		if nearY == nil then
-			if best == nil or h < best then best = h end
-		elseif h <= nearY + 1.5 and (best == nil or h > best) then
-			best = h
-		end
+	local ground = layerHeight(map, map.layers[1], x, z)
+	local elevation = map.elevation
+	if elevation == nil then return ground end
+	local arena = map.arena
+	local top = elevatedTop(elevation, arena, x, z)
+	if top then
+		top += GroundMap.rimRise(arena, x, z)
+		if top > ground then ground = top end
 	end
-	if best == nil then best = layerHeight(map, map.layers[1], x, z) end
+	if nearY == nil then return ground end
+	local best = ground
+	for _, d in ipairs(elevation.decks) do
+		if d.y > best and d.y <= nearY + 1.5 and onDeck(d, x, z) then best = d.y end
+	end
 	return best
+end
+
+-- Every layer at (x, z), lowest first (ground, then any deck above it).
+function GroundMap.layersAt(map, x, z)
+	local ground = GroundMap.height(map, x, z)
+	local list = {ground}
+	if map and not map.flat and map.elevation then
+		for _, d in ipairs(map.elevation.decks) do
+			if d.y > ground + 0.5 and onDeck(d, x, z) then table.insert(list, d.y) end
+		end
+		table.sort(list)
+	end
+	return list
 end
 
 -- Registry: one map per arena index, built lazily from the design data.
