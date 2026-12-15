@@ -1,5 +1,40 @@
 # Game #1 — durable production log
 
+## Offline batch: zone events, Canyon/Aurora species and world art (2026-12-14 → 15)
+
+Owner request: as much autonomous work as possible toward a publishable game (multiple areas, teaming up and competing, events), without opening Studio or using the PC's GPU, then pause for approval. Everything below is **offline only**: specs, the fake-engine headless scenarios and static checks. None of it has been seen in Studio.
+
+- **Zone events** (`2e49adc`, solo rule `644a4a6`):
+  - **First Spark contest:** hourly per zone (UTC :00 Meadow, :20 Canyon, :40 Aurora). Ring it three times for the Crown, once per zone per UTC day. Rewards: a cash gift, a 1-hour Sparkbearer aura, assists, Embers, and the Firstlight/Emberlight trails.
+  - **Co-op Legends:** every 4th round, plus an early first meeting for new players. Alone, a Legend needs one wrap fewer.
+  - **Fizz Canyon geysers and Aurora starfall.**
+  - **Profile v5:** event stamps, tokens and titles.
+- **Eight Canyon/Aurora species behaviours** (`e1f0099`): Sunshell, Prism Prickle, Zip Tail, Dune Fin, Crownlet, Ribbubble, Starwhirl and Antlume, wired into Main. That includes ribbon cuts, glowing rest stones and mounds, the Crownlet court freeze or bolt, and the two-wrap Antlume.
+- **Fixes:**
+  - Bloom Burst feeders froze after feeding (SS-42).
+  - A solo player could lose the Antlume's first wrap (SS-44, `8d90a59`).
+  - Standing still left a gap in the path that rejected the next ring (SS-36).
+  - Spawn and catch announcements shared one limiter (SS-37).
+- **Canyon and Aurora world art** (`4536f9f`):
+  - Canyon: cliffs, the y12 shelf and butte, ramps, the Arch, Soda Falls and geyser vents.
+  - Aurora: the y8 terrace and stairs, the frozen lake, the lantern, the observatory, spires, lake markers, and snowbank berms with marquee posts.
+  - Client decor for both, and GroundMap layers.
+  - Part counts are Canyon 1437 and Aurora 1417 against a budget of 2600. The Meadow is byte-identical.
+- **Readability** (`869a5d6`, `f81bf9b`, `c6e7723`):
+  - The camera pulls in front of terrain and cliff faces.
+  - The lake marker the Borealynx rests on glows.
+  - New telegraphs: the Antlume charge line, the Starwhirl blink line, the Ribbubble float shadow, and the Crownlet leader's shining crown.
+  - A far-away burrowed Dune Fin is drawn sunk.
+- **Pacing:** `tools/economy_sim.py` reruns unchanged. Canyon takes a median 10 min and Aurora 38 min at 18 catches per round, or 18 and 54 min at 8 catches. It ignores Legend and First Spark income (SS-50).
+- **Docs:** test guide sections C and C2 (world look, telegraphs, events), release checklist, store description events and calendar, H-13, issues SS-44..50.
+- **Studio installer:** `python tools/build_studio_install.py` builds `8588bc724a57-c6e772360ef0` (70 entries, including LegendArt, ZoneFx, Legends, Habitat and Decor). Not installed.
+- **Checks:** `python tools/run_checks.py` in a clean detached checkout at `c6e7723` passed 126/126 (2026-12-15 08:09–08:11 UTC; report `docs/qa/latest-checks.json`). That includes all 24 headless scenarios and the Windows supervisor suite. The earlier full run at `e1f0099` was 125/126: ScenarioW's solo second Antlume wrap failed, which was the real bug SS-44, now fixed. Helper-level runs: ScenarioW passed 3/3 with the terrace and 3/3 without after the Antlume fix (33 checks; 34 with the leader check), ScenarioV 66, ScenarioM 297, SparkCreatureView 5835 assertions, SparkMovement 66.
+- **Next (needs the owner's approval to open Studio):**
+  - Install the build in Edit mode.
+  - Look at Canyon and Aurora, the cliffs and the camera.
+  - Run a short attended play test with the watchdog.
+  - Then the owner's pre-release test (A–G, with C2).
+
 ## Local PC session: Studio link, store setup path, Claude Design creatures (2026-12-14)
 
 Branch `claude/meadow-stage1-checkpoint1`, taken over from the cloud session ([handoff](HANDOFF_LOCAL_SESSION.md)).

@@ -17,7 +17,9 @@ Plan: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Decisions: [GAME1_HYPE_DECISIONS
 - [ ] Owner approves go-live of purchases; a real purchase of each kind in a published private test place.
 - [ ] Audio uploads complete (10/month unverified); thumbnails replaced with real Studio captures when available.
 - [ ] Experience settings: Max Players 6, genre, maturity questionnaire, private servers.
-- [ ] Known gaps accepted or fixed: Canyon/Aurora use fallback behaviours (models now exist; bespoke behaviours are weeks 2–3 of the update calendar).
+- [x] Known gap fixed offline (2026-12-14/15): Canyon and Aurora Sparks have their eight bespoke behaviours and telegraphs (SparkSpecies, SparkHerd, SparkCreatureView specs; ScenarioW 34 checks). Studio look and feel: owner test steps 13–14.
+- [x] Zone events (offline, 2026-12-14): hourly First Spark contest per zone, co-op Legends every 4th round (solo-completable: one wrap fewer alone), Fizz Canyon geysers, Aurora starfall; earned trails, titles and tokens (SparkZoneEvents spec; ScenarioV 66 checks). Studio: owner test section C2.
+- [x] Canyon and Aurora world art (offline, 2026-12-15): cliffs, shelves, the Arch, terrace, landmarks, decor and boundaries within part budgets (ScenarioM 297 checks); camera pull-in at cliffs. Look not yet seen in Studio (SS-45).
 - [ ] **Owner approval before any public release.**
 
 

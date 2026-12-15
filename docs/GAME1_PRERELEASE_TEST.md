@@ -1,8 +1,8 @@
-# Pre-release test (owner, about 45 minutes)
+# Pre-release test (owner, about 60 minutes)
 
 Build: the installer from `python tools/build_studio_install.py` on branch `claude/meadow-stage1-checkpoint1`. Nothing here has been run in Studio by the agent; this test is the first engine run of the hype release.
 
-**Studio test kit:** F6 gives the cash for your next goal. F7 cycles a forced storm → mega storm → off. F4 spawns a Legendary → Mythic → Secret Spark ahead of you. F8 shows the overlay with the build ID. The F-key shortcuts work in Studio only; live servers refuse them.
+**Studio test kit:** F6 gives the cash for your next goal. F7 cycles a forced storm → mega storm → off. F4 spawns a Legendary → Mythic → Secret Spark ahead of you. F3 brings your zone's Legend now (it stays 40 s). F2 starts your zone's First Spark contest now (real rewards and the real once-a-day crown rule). F8 shows the overlay with the build ID. The F-key shortcuts work in Studio only; live servers refuse them.
 
 Mark each step ✅ / ❌ and write one line on anything that felt wrong. A screenshot beats a description.
 
@@ -46,9 +46,33 @@ Reset your test profile first (new Studio session; Studio saves are isolated).
 ## C. Zones and rebirth — 8 min
 
 12. F6, then ZONES → UNLOCK Fizz Canyon → TRAVEL. If a round is running, you travel when it ends.
-13. Canyon: every Spark is visible (Sunshell, Zip Tail, Prism Prickle, Dune Fin have new models) and moves (simpler behaviours for now; note any that look broken or stuck).
-14. F6 twice more, unlock Aurora Arcade, travel, look around.
-15. F6 until REBIRTH has a badge; rebirth. Cash and zones reset, the pen stays, and you head home at the round's end.
+    - **The place itself (first look, new 2026-12-15):** banded sandstone cliffs, the raised north shelf and central butte (walk up a ramp), the Arch bridge from the shelf to the butte, Soda Falls on the east edge, geyser vents, cacti. Run up a ramp, across the Arch and back down. Turn the camera to face a cliff: it should slide in front of the rock rather than hide you. Note anything you fall through, get stuck on, or can't see.
+13. Canyon: each Spark plays differently. Note any that look broken, stuck or unfair.
+    - **Sunshell:** walk up to one and it tucks into its shell (still, catchable). Dash into a tucked one and it slides away, bowling other Sparks.
+    - **Zip Tail:** laps the canyon run fast and ignores you. The rest stone ahead glows about a second before it stops there for 1.5 s; ring it while it rests.
+    - **Prism Prickle:** skitters in straight lines with sharp turns. With its spines out it cuts your ribbon ("SPINES!" the first time). Every third turn the spines go in for 2 s; loop it then.
+    - **Dune Fin:** swims underground between sand mounds, uncatchable. The next mound glows first; it pops up there and basks for 3 s.
+14. F6 twice more, unlock Aurora Arcade, travel.
+    - **The place itself:** the frozen lake with its shimmering ice, the giant lantern (its flame changes colour with the round phase), the observatory dome, crystal spires, the raised north terrace (walk up the stairs), snowbanks with marquee lights. Check the ice doesn't flicker and the stairs feel smooth.
+
+    Each Spark plays differently here too:
+    - **Crownlet:** a court of three in single file. The leader's crown shines brighter gold. Catch the leader and the other two stand confused for 3 s ("The court is CONFUSED"). Catch a follower and the leader bolts.
+    - **Ribbubble:** drifts away from you. Dash near it and it puffs up (catchable for a moment), then floats out of reach; a dark shadow on the ground shows where it will come down.
+    - **Starwhirl:** circles its crystal spire fast. Loop most of the way round it and it spins up (a short violet line shows where it will blink), then blinks out through the gap, so close fast.
+    - **Antlume:** lives on the raised terrace and takes two wraps. After the first ("ANTLUME REARS!") it rears and a red line on the ground shows its charge path; dodge sideways. The charge cuts ribbons. Then loop it while it stands winded. Alone, you should still get the second wrap in.
+15. F6 until REBIRTH has a badge; rebirth. Cash and zones reset, the pen stays, and you head home at the round's end. (Do C2 before rebirthing, or unlock the zones again with F6.)
+
+## C2. Zone events, teaming up, competing — 15 min
+
+Steps 15a–15c work alone. Steps 15d–15f need a 2-player local server (Test → Clients and Servers → 2 players).
+
+15a. In Fizz Canyon, about 26 s into a round: "FIZZ GEYSERS!". Three geysers bubble for 3 s, then erupt one after another. Sparks near a geyser are thrown and land together, dazed (easy to ring). Stand on a bubbling geyser and you're launched high, with no damage.
+15b. In Aurora Arcade, about 27 s into a round: "AURORA STARFALL!". Six stars land 2.5 s apart, each with a shrinking ring 2 s ahead. Sparks near an impact are dazed for 3 s. You are never hit.
+15c. Alone in any zone, press F3: "A LEGEND APPROACHES! … wrap it N times". When it arrives, ring it until it's caught. Alone it needs one wrap fewer than with company. After the catch it is in your pen as a Legendary, and you have 1 of 3 tokens toward that Legend's trail. Without F3 a Legend comes every 4th round, and in a new player's third round. In Aurora, the lake marker the Borealynx rests on (or heads to) glows: wait for it there.
+15d. 2 players, F3: both of you ring the same Legend (the toast now says "together"). When the last wrap lands, both of you get it in the pen and a share of the score.
+15e. 2 players, F2: "THE FIRST SPARK is coming!", then a beam and glints show where it will rest. It rests on a glint for about 2.6 s, then streaks to the next. Ring it at a rest; three rings catch it. The player with the most rings gets "YOU CAUGHT THE FIRST SPARK! Sparkbearer": a crown bonus, a cash gift, an aura for an hour and the Sparkbearer title. The other player gets "FIRST SPARK ASSIST" and an Ember.
+15f. F2 again the same day: nobody wins one zone's crown twice in a UTC day. If today's winner rings most again, the crown goes to the other player (if they landed a ring) and the winner gets the assist. Without F2 the contest runs once an hour per zone (UTC :00 Meadow, :20 Canyon, :40 Aurora).
+15g. Was anything confusing about who won, or why your ribbon vanished? Did any event feel unfair to the player who was alone?
 
 ## D. Storms — 5 min
 

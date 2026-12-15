@@ -43,7 +43,7 @@ Plan and roadmap: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Each entry gives the
 **H-12 Canyon and Aurora are live, cash-unlocked zones.** Both arenas are now built from their arena data (they were stubs). Travel is gated by the cash zone (`tycoon.zone`), not by banked count. Travel asked for mid-round is queued for the next round, so a round's score stays in one arena. A rebirth resets zones and sends the player home to the Meadow at the round's end. Zone species earn ×25 and ×600 (`Traits.ZONE_MULT`).
 - World budget: 1,414 parts in the workspace with all three zones (budget check < 4,000 world parts in ScenarioA).
 
-**H-13 Behaviour fallbacks for the 8 new species.** Their bespoke behaviours (anchor, cutter, burrower, leader, floater, blinker, charger, wild runner) aren't built yet. `Herd.behaviorOf` maps each to the closest existing wild behaviour (clump or hopper). Route habitats (Canyon's "the_run") spawn at the route's first point. Bloom Burst outside the Meadow spawns that zone's species.
+**H-13 Behaviour fallbacks for the 8 new species.** Their bespoke behaviours (anchor, cutter, burrower, leader, floater, blinker, charger, wild runner) aren't built yet. `Herd.behaviorOf` maps each to the closest existing wild behaviour (clump or hopper). Route habitats (Canyon's "the_run") spawn at the route's first point. Bloom Burst outside the Meadow spawns that zone's species. **Superseded 2026-12-14/15:** all eight bespoke behaviours are built (Herd.luau, Habitat.luau kits) and wired into Main: Shelf Sunshell tucks and slides when dashed, Prism Prickle's spines cut ribbons, Zip Tail laps THE RUN and rests at glowing stones, Dune Fin burrows between glowing mounds, Crownlet courts follow a leader (catch the leader: the court freezes; catch only followers: the leader bolts), Ribbubble puffs and floats downwind, Starwhirl orbits its spire and blinks out of near-closed rings, and Antlume rears, charges (cutting ribbons) and stands winded for the next wrap. Each has a client telegraph (pose codes, glowing features, charge and blink lines, float shadow, leader crown). The fallbacks stay only as a safety net (`Herd.FALLBACK`) for a habitat missing its kit.
 - *Known gap:* bespoke Canyon/Aurora behaviours are later polish; the fallbacks are playable, not distinctive.
 
 **H-14 Spark Storms on a fixed, free schedule.** `Storm.luau` is pure and clock-based, so every server agrees without messaging:
@@ -105,3 +105,41 @@ The HUD shows a countdown to the next storm. Storm Sparks expire 10 s after the 
 - **Effects split:** static ornaments (scarf, crest, armour, plume, gems, element parts, Secret void edges) are design parts welded to the root. The animated aura, halo beads, wings and orbs stay in RarityFx, which keeps distance LOD, lite pens, reduced motion and the 20-part budget. RarityFx now takes the design's sizes and positions for them. The spec's baked hover lift is removed because CreatureView already lifts by `Hover`.
 - **Scale:** `SparkArt.ART_SCALE = 0.75` keeps the herd at its previous on-screen size (median old/new height ratio). Species ids, saves, traits, the economy and the server are unchanged. The Silhouette map now covers all 12 species, so Canyon and Aurora get their own gaits instead of the orb hop.
 - *Offline:* `tests/SparkArt.spec.luau` covers 1,260 variants (species × rarity × size × mutation): budgets, Body/Pupil contract, no baked hover, orthonormal rotations, and effect dimensions where the tier draws effects. ScenarioG checks that every herd model in the fake engine is design-built and within 1 + 12 + 20 parts. **Not yet seen in Studio.**
+
+## E: zone events, teaming up and competition (2026-12-14, offline)
+
+The owner asked for areas, teaming up, competition and events, finished from start to finish. Every zone now has its own event, every zone has a co-op Legend, and every zone hosts a competitive hourly contest. All three are optional and never block solo progress. Switches: `Config.ZoneEvents` (`geysers`, `starfall`, `legends`, `firstSpark`). Pure rules: `ZoneEvents.luau` and `Legends.luau`. None of this has run in Studio yet.
+
+**H-34 The First Spark (competition).** Once an hour per zone, at UTC :00 (Meadow), :20 (Canyon) and :40 (Aurora), the same on every server, a white-gold Spark rests on five glints in turn. It rests 2.6 s on each (catchable) and streaks 2 s between them (not catchable). A light beam shows up to 60 s ahead and the glints 10 s ahead. The first valid loop round it at a rest lands a ring and sends it on at once. Three rings catch it; loops within 0.15 s of each other go to a photo finish. Each ring is worth 40 round points.
+- The catcher is crowned. Their rewards are 5 minutes of their income as cash (at least $1,000), 150 round points and the **Sparkbearer** aura: a framed name tag and soft white-gold motes, seen by everyone, for an hour or until the next First Spark in that zone.
+- Everyone else who rang it gets an **assist**: 2 minutes of income (at least $400), 90 points and +1 Ember.
+- One crown per zone per UTC day. A player who already holds today's crown in that zone is passed over: the next ringer is crowned and they take the assist.
+- Earned looks: the Sparkbearer title at 1 crown, the Firstlight trail at 3 crowns (any zones), the Emberlight trail at 4 Embers. They are derived from the saved counters, never sold.
+- The course starts only while the zone's round is between 5 s and 80 s and at most 50 s after the mark; otherwise that hour is skipped (no hopping between zones to farm it). The golden finale is skipped during a course, so there are never two gold targets.
+- Why: appointment play brings players back (like the storms), and a race for one Spark is the purest competitive moment that still works solo. A player alone simply wins it.
+- *Offline:* `SparkZoneEvents.spec` (marks, start windows, course phases, photo finish, crown with the daily cap, rewards and sanitize); ScenarioV (two players: beam, glints, A rings twice and B once, A crowned, B assisted, aura, cash, announcement; then a second course where A is passed over and B is crowned).
+
+**H-35 Legends (teaming up).** Every 4th round in each zone, plus a player's third round if they have never met one, the zone's Legend walks its route for 40 s from t = 68 s, announced at t = 58 s. A loop round its whole body is a **wrap**, and wraps are shared. When the last wrap lands, everyone who wrapped it gets an album stamp, a Legend Token, round points for their share of the wraps (at least half the Legend's value) and the Legend in their pen at Legendary rarity.
+- Grandbloom (Meadow, needs 4): grazes the legend walk at 4 studs/s, +2 per wrap; each wrap shakes 3 Pips loose.
+- Thunderhoof (Canyon, needs 3): leads 8 Zip Tails round THE RUN at 28 studs/s and slows to 22 for 2 s after each wrap.
+- Borealynx (Aurora, needs 3): glides between three lake markers, rests 3 s on each, and blinks to the next marker when wrapped.
+- Pen income: Grandbloom $320/s, Thunderhoof $13,000/s, Borealynx $408,000/s, so a Legend out-earns that zone's best native Legendary. Three Tokens of one Legend unlock its trail (Petal Parade, Thunder Run, Boreal Veil). The Legend Tamer title needs all three.
+- **Solo-completable:** a player alone in the zone needs one wrap fewer (minimum 2). The number is fixed when the Legend is announced. A scripted bot landed only 2 of the Thunderhoof's 3 wraps alone in 40 s, which is why this rule exists.
+- *Offline:* ScenarioV covers two players sharing a Grandbloom catch (4 wraps, both pens, tokens, Pips) and one player alone catching the Thunderhoof (2 wraps, Zip Tail stampede, slow reaction) and the Borealynx (2 wraps, blink reaction). It also checks Legend Tamer. *Not verified:* whether a human can make the Thunderhoof ambush in time. Tune its speed in Studio if not.
+
+**H-36 Each zone's own event.**
+- **Fizz Canyon, Fizz Geysers:** from t = 30 s, three geysers 4 s apart. Each shows a 3 s ring, then erupts. Sparks within 9 studs are tossed 10 studs and dazed for 3 s, and players standing on it are launched 34 studs up.
+- **Aurora Arcade, Starfall:** from t = 30 s, six stars 2.5 s apart, each with a 2 s ring. Sparks within 8 studs are dazed for 3 s, and players within 6 studs are nudged outward.
+- Dazed Sparks are easy to loop, so the event rewards reading the telegraph. Events never take anything from a player.
+- The design's crater "pinch wall" for the starfall is visual only for now.
+- *Offline:* ScenarioV (toast, 3 telegraphs and 3 eruptions at the right spacing, the launch; 6 telegraphs and 6 impacts).
+
+**H-37 Events use the zone's own Sparks.** The golden finale and the stampede runs pick from the zone's species. Canyon and Aurora events no longer bring Meadow Pips. *Offline:* ScenarioV saw 14 Canyon runners, 0 Meadow species.
+
+**H-38 Standing still is not a gap in your path.** Found by ScenarioV, and pre-existing: standing still moved the last path sample's time forward, which opened a hole behind it. So walking, pausing 1–4 s (say, waiting at a glint), then looping was rejected as "path-gap". Standing now adds a keep-alive sample every 0.5 s. *Offline:* a new `SparkLoopService.spec` case fails on the old code and passes now.
+
+**H-39 Arrival and catch announcements have separate rate limits.** They shared one 15 s per-zone limit, so catching a Legendary within 15 s of its arrival banner was never announced. *Offline:* ScenarioT.
+
+**H-40 Studio test keys F2 and F3.** In Studio only, F2 starts a First Spark course in your zone now and F3 calls your zone's Legend now. Live servers refuse both, like F4, F6 and F7.
+
+**H-41 Legend art is a stand-in.** The three Legends use hand-built primitive models (`LegendArt.luau`, 13–14 parts each, about 9 studs tall in the wild and a third of that in pens), with a glow, a light and a "LOOP ITS WHOLE BODY" tag in the wild. Claude Design has not drawn them yet; their art is an open art task.
