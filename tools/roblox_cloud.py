@@ -9,6 +9,10 @@ public or put anything on sale except `go-live`, which needs --owner-approved.
     python tools/roblox_cloud.py store [--apply] [--set-name]   # icon, thumbnails, alt text, description
     python tools/roblox_cloud.py go-live --owner-approved [--apply]  # put items on sale + write MonetizationIds
 
+Add --via-studio STUDIO_ID to any command to send the requests through Roblox Studio's
+MCP server (open_cloud_invoke, signed with the creator's Assistant permissions) instead
+of an API key. Scopes are then granted in Studio: Assistant > Settings > MCP Permissions.
+
 API key: env ROBLOX_API_KEY (sent as x-api-key). In a cloud session whose proxy
 injects the key, set ROBLOX_API_KEY=proxy-injected. Scopes needed on the key (Creator
 Hub > Open Cloud > API Keys, restricted to this experience):
@@ -29,6 +33,7 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import ssl
 import sys
 import time
@@ -51,6 +56,9 @@ AUDIO = ROOT / "assets" / "audio"
 CATALOG = ROOT / "game" / "ReplicatedStorage" / "Spark" / "AudioCatalog.luau"
 SHOP = ROOT / "game" / "ReplicatedStorage" / "Spark" / "Shop.luau"
 IDS_JSON = ROOT / "build" / "monetization-ids.json"
+# --via-studio uploads only from folders the creator approved in Studio (Assistant Settings >
+# MCP Permissions), so every file is staged into this one fixed folder first.
+STUDIO_UPLOAD_DIR = Path(os.environ.get("STUDIO_UPLOAD_DIR") or Path.home() / "ProjectCascadeUploads")
 
 # Exact store text. Each line states what the item does (no odds, no pressure).
 PASS_TEXT = {
@@ -143,6 +151,99 @@ class Client:
     def form(self, method, path, fields: dict, files: dict | None = None):
         body, ctype = multipart(fields, files or {})
         return self.request(method, path, body, ctype)
+
+
+def scopes_for(method: str, path: str) -> list:
+    """Open Cloud scopes a request needs (passed to Studio so a missing grant names itself)."""
+    write = method != "GET"
+    if path.startswith("/game-passes/"):
+        return ["game-pass:read", "game-pass:write"] if write else ["game-pass:read"]
+    if path.startswith("/developer-products/"):
+        return ["developer-product:read", "developer-product:write"] if write else ["developer-product:read"]
+    if path.startswith("/assets/"):
+        return ["asset:read", "asset:write"] if write else ["asset:read"]
+    if path.startswith("/legacy-game-internationalization/"):
+        return ["legacy-universe:manage"]
+    if "/places/" in path:
+        return ["universe.place:write"] if write else ["universe.place:read"]
+    if path.startswith("/cloud/v2/universes/"):
+        return ["universe:write"] if write else ["universe:read"]
+    return []
+
+
+def parse_studio_reply(text: str) -> tuple[int, str]:
+    """open_cloud_invoke replies 'METHOD url -> 200 OK' then a blank line and the body."""
+    head, _, body = text.partition("\n\n")
+    m = re.search(r"-> (\d{3})", head)
+    if not m:
+        raise CloudError(f"unexpected Studio reply: {text[:300]}")
+    return int(m.group(1)), body.strip()
+
+
+class StudioClient:
+    """Same interface as Client, but requests go through Roblox Studio's MCP `open_cloud_invoke`,
+    which signs them with the signed-in creator's Assistant permissions (no API key on disk).
+    Files must be in a folder approved in Studio: Assistant Settings > MCP Permissions."""
+
+    def __init__(self, studio_id: str, session=None, sleep=time.sleep, log=print):
+        self.studio_id, self.sleep, self.log = studio_id, sleep, log
+        if session is None:
+            import studio_mcp  # noqa: PLC0415 (Windows-only bridge; imported on demand)
+            session = studio_mcp.Session(timeout=180)
+        self.session = session
+
+    def _invoke(self, method: str, path: str, body=None, encoding=None, files=None):
+        args = {"studio_id": self.studio_id, "method": method, "endpoint": path, "scopes": scopes_for(method, path)}
+        if body is not None:
+            args["body"] = body if isinstance(body, str) else json.dumps(body)
+        if encoding:
+            args["bodyEncoding"] = encoding
+        if files:
+            args["files"] = files
+        for attempt in range(4):
+            text, is_error = self.session.call("open_cloud_invoke", args)
+            if is_error and "->" not in text.split("\n", 1)[0]:
+                raise CloudError(f"{method} {path} -> Studio refused: {text[:400]}")
+            status, raw = parse_studio_reply(text)
+            if status in (401, 429, 500, 502, 503) and attempt < 3:
+                self.sleep(2 ** attempt)
+                continue
+            if status >= 400:
+                raise CloudError(f"{method} {path} -> HTTP {status}: {raw[:400]}")
+            try:
+                return json.loads(raw) if raw else {}
+            except json.JSONDecodeError:
+                return {"raw": raw}
+        raise CloudError(f"{method} {path}: retries exhausted")
+
+    def get(self, path):
+        return self._invoke("GET", path)
+
+    def json(self, method, path, payload):
+        return self._invoke(method, path, payload)
+
+    def stage(self, src: Path) -> Path:
+        """Copy an upload into the one folder approved in Studio (stable across checkouts)."""
+        STUDIO_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        dst = STUDIO_UPLOAD_DIR / src.name
+        if not dst.exists() or dst.read_bytes() != src.read_bytes():
+            shutil.copyfile(src, dst)
+        return dst.resolve()
+
+    def form(self, method, path, fields: dict, files: dict | None = None):
+        form = {}
+        for name, value in fields.items():
+            if value is None:
+                continue
+            form[name] = ("true" if value else "false") if isinstance(value, bool) else (
+                value if isinstance(value, str) else str(value))
+        file_list = [{"name": n, "path": str(self.stage(Path(p)))} for n, p in (files or {}).items()]
+        if file_list:
+            # The Assets API "request" field is passed as an object; Studio JSON-encodes it.
+            if "request" in form:
+                form["request"] = json.loads(form["request"])
+            return self._invoke(method, path, form, None, file_list)
+        return self._invoke(method, path, form, "multipart")
 
 
 def multipart(fields: dict, files: dict) -> tuple[bytes, str]:
@@ -431,6 +532,8 @@ COMMANDS = {"status": cmd_status, "monetization": cmd_monetization, "audio": cmd
 
 
 def main(argv=None, client: Client | None = None) -> int:
+    if (getattr(sys.stdout, "encoding", "") or "").lower().replace("-", "") != "utf8" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252; names use emoji
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=sorted(COMMANDS))
     p.add_argument("--apply", action="store_true", help="perform the writes (default: plan only)")
@@ -442,7 +545,12 @@ def main(argv=None, client: Client | None = None) -> int:
     p.add_argument("--language", default="en", help="store: language code for icon/thumbnails")
     p.add_argument("--set-name", action="store_true", help=f"store: rename the place to {STORE_NAME!r}")
     p.add_argument("--owner-approved", action="store_true", help="go-live only")
+    p.add_argument("--via-studio", metavar="STUDIO_ID",
+                   help="send requests through Roblox Studio's MCP open_cloud_invoke (no API key needed); "
+                        "id from: python tools/studio_mcp.py list_roblox_studios")
     args = p.parse_args(argv)
+    if client is None and args.via_studio:
+        client = StudioClient(args.via_studio)
     if client is None:
         key = os.environ.get("ROBLOX_API_KEY")
         if not key:

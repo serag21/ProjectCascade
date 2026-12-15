@@ -165,6 +165,37 @@ with tempfile.TemporaryDirectory() as tmp:
 
     rc.set_monetization_ids.TARGET = real_target
 
+    # --via-studio: requests go through Studio's open_cloud_invoke; files are staged first.
+    class FakeSession:
+        def __init__(self, replies):
+            self.calls, self.replies = [], list(replies)
+
+        def call(self, tool, args):
+            self.calls.append((tool, args))
+            return self.replies.pop(0)
+
+    check(rc.parse_studio_reply("GET https://apis.roblox.com/x -> 200 OK\n\n{\"a\":1}") == (200, '{"a":1}'), "studio reply parsed")
+    check(rc.scopes_for("POST", "/game-passes/v1/universes/1/game-passes") == ["game-pass:read", "game-pass:write"], "pass write scopes")
+    check(rc.scopes_for("PATCH", "/cloud/v2/universes/1/places/2?updateMask=description") == ["universe.place:write"], "place write scope")
+    rc.STUDIO_UPLOAD_DIR = tmp / "uploads"
+    s = FakeSession([("POST https://apis.roblox.com/p -> 200 OK\n\n{\"gamePassId\": 7}", False),
+                     ("POST https://apis.roblox.com/p -> 403 Forbidden\n\n{\"code\":\"x\"}", True),
+                     ("Could not acquire an Open Cloud access token: Scope 'game-pass:write' has not been granted.", True)])
+    sc = rc.StudioClient("studio-1", session=s, sleep=lambda _: None)
+    art = rc.ART / "pass_vip.png"
+    out = sc.form("POST", "/game-passes/v1/universes/1/game-passes", {"name": "VIP", "price": 349, "isForSale": False}, {"imageFile": art})
+    tool, args = s.calls[0]
+    check(out == {"gamePassId": 7} and tool == "open_cloud_invoke" and args["studio_id"] == "studio-1", "studio create returns body")
+    check(args["body"] == json.dumps({"name": "VIP", "price": "349", "isForSale": "false"}), f"form fields stringified: {args['body']}")
+    staged = Path(args["files"][0]["path"])
+    check(staged.parent == (tmp / "uploads").resolve() and staged.read_bytes() == art.read_bytes(), "upload staged into approved folder")
+    for label in ("403", "scope refusal"):
+        try:
+            sc.get("/game-passes/v1/universes/1/game-passes/creator")
+            check(False, f"{label} raises")
+        except rc.CloudError:
+            pass
+
     # Roblox caps an experience description at 1000 characters; every art file exists.
     desc = (rc.ROOT / "release" / "store_description.txt").read_text(encoding="utf-8")
     check(len(desc) <= 1000, f"store description fits 1000 characters ({len(desc)})")

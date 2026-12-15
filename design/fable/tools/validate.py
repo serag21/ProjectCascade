@@ -13,11 +13,11 @@ REPO = ROOT.parents[1]
 DATA = ROOT / "data"
 errors, notes = [], []
 def err(msg): errors.append(msg)
-def load(name): return json.loads((DATA / name).read_text())
+def load(name): return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 tuning, creatures, events = load("tuning.json"), load("creatures.json"), load("events.json")
 audio, ui, assets, wps = load("audio_events.json"), load("ui_layout.json"), load("asset_manifest.json"), load("work_packages.json")
-arenas = {p.stem: json.loads(p.read_text()) for p in sorted((DATA / "arenas").glob("*.json"))}
+arenas = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((DATA / "arenas").glob("*.json"))}
 
 # ---------- geometry ----------
 def pip(pt, poly):
@@ -54,7 +54,7 @@ def blocker_clearance(p, f):
 def blocks(f): return f.get("solid") or f.get("creatureBlock")
 
 # ---------- creatures vs live Config ----------
-cfg = (REPO / "game/ReplicatedStorage/Spark/Config.luau").read_text()
+cfg = (REPO / "game/ReplicatedStorage/Spark/Config.luau").read_text(encoding="utf-8")
 live = {}
 for m in re.finditer(r'\{id="(\w+)", name="([^"]+)", shape="\w+", color=\{(\d+),(\d+),(\d+)\}, value=(\d+), speed=\d+, behavior="\w+", signature="(\w+)", biome=(\d), rarity="(\w+)"', cfg):
     live[m.group(1)] = dict(name=m.group(2), color=[int(m.group(i)) for i in (3, 4, 5)], value=int(m.group(6)), signature=m.group(7), biome=int(m.group(8)), rarity=m.group(9))
@@ -270,7 +270,7 @@ for p in wps["packages"]:
 
 
 # ---------- models, reference rules, test vectors, round model ----------
-models = json.loads((DATA / "models/meadow_creatures.json").read_text())
+models = json.loads((DATA / "models/meadow_creatures.json").read_text(encoding="utf-8"))
 scale = tuning["creatures"]["globalScale"]["value"]
 for sid, d in models["species"].items():
     if sid not in species: err(f"model {sid} is not a species"); continue
@@ -284,15 +284,15 @@ if set(models["species"]) != set(assets["creatureModels"]["authored"]): err("ass
 for s in creatures["species"]:
     if s["signature"] == "PRECISE" and s["pod"]["size"][1] == 1 and "soloTightArea" not in s: err(f"{s['id']} is a solo PRECISE species without soloTightArea")
 import io, contextlib
-committed = (DATA / "test_vectors.json").read_text()
+committed = (DATA / "test_vectors.json").read_text(encoding="utf-8")
 with contextlib.redirect_stdout(io.StringIO()):
     import gen_test_vectors  # regenerates data/test_vectors.json from the reference
-if (DATA / "test_vectors.json").read_text() != committed: err("data/test_vectors.json was stale (now regenerated: review and commit)")
-tv = json.loads((DATA / "test_vectors.json").read_text())
+if (DATA / "test_vectors.json").read_text(encoding="utf-8") != committed: err("data/test_vectors.json was stale (now regenerated: review and commit)")
+tv = json.loads((DATA / "test_vectors.json").read_text(encoding="utf-8"))
 notes.append(f"test vectors: {len(tv['closure'])} closure, {len(tv['containment'])} containment, {len(tv['validation'])} validation, {len(tv['resolution'])} resolution, {len(tv['scoring'])} scoring, {len(tv['bank'])} bank")
 import play_model
 with contextlib.redirect_stdout(io.StringIO()): pm = play_model.run_all()
-stored = json.loads((DATA / "play_model_results.json").read_text())["results"]
+stored = json.loads((DATA / "play_model_results.json").read_text(encoding="utf-8"))["results"]
 if stored != json.loads(json.dumps(pm)): err("data/play_model_results.json is stale: run tools/play_model.py --write")
 v1, v2 = pm["v1_db5dd1b"], pm["v2_current"]
 sc = lambda t, k: t[k]["score_mean"]
@@ -306,7 +306,7 @@ if not v2["optimizer_herder"]["score_p10"] >= med["Gold"]: err("provisional Gold
 notes.append("round model (Meadow slice, mean score): " + ", ".join(f"{k} {v['score_mean']}" for k, v in v2.items()))
 
 # ---------- audio vs the live catalog ----------
-catalog = set(re.findall(r"^\t(\w+)=\{", (REPO / "game/ReplicatedStorage/Spark/AudioCatalog.luau").read_text(), re.M))
+catalog = set(re.findall(r"^\t(\w+)=\{", (REPO / "game/ReplicatedStorage/Spark/AudioCatalog.luau").read_text(encoding="utf-8"), re.M))
 for s in audio["sfx"]:
     if "existing" in s and s["existing"] not in catalog: err(f"audio {s['id']}: existing key '{s['existing']}' is not in AudioCatalog.luau")
 audio_files = {p.name for p in (REPO / "assets/audio").glob("*.wav")}
@@ -357,7 +357,7 @@ for aid, a in arenas.items():
 
 # ---------- rotation ----------
 rot = load("rotation.json")
-live_remix = re.findall(r'\{id="(\w+)", name=', (REPO / "game/ReplicatedStorage/Spark/Remix.luau").read_text())
+live_remix = re.findall(r'\{id="(\w+)", name=', (REPO / "game/ReplicatedStorage/Spark/Remix.luau").read_text(encoding="utf-8"))
 if [r["id"] for r in rot["remixes"]] != live_remix: err("rotation remix ids/order differ from Remix.luau (Remix.forWeek indexes by position)")
 if len(rot["gauntlets"]) != 5: err("rotation needs 5 gauntlets (week % 5)")
 order12 = [s["id"] for s in creatures["species"]]
@@ -381,7 +381,7 @@ notes.append("rotation, first 8 week indices: " + " | ".join(f"w{w}: {rot['remix
 # ---------- documents refer only to things that exist ----------
 known_wp = {p["id"] for p in wps["packages"]}
 for md in sorted(ROOT.glob("*.md")):
-    text = md.read_text()
+    text = md.read_text(encoding="utf-8")
     for ref in set(re.findall(r"`((?:data|mockups|maps|assets|tools)/[\w./*{},-]+)`", text)):
         if "*" in ref or "{" in ref: continue
         planned = {"tools/gen_design_data.py", "data/models/canyon_creatures.json", "data/models/aurora_creatures.json"}   # created by WP-01 / WP-10 / WP-12
@@ -475,7 +475,7 @@ def render(a):
     for name, col in [("First Spark glints 1-5", "#fffbe0"), ("stampede route", rc["stampede"]), ("run / burrow circuit", rc["run"]), ("legend route", rc["legend"]), ("wind lane", rc["wind"]), ("bank ring", "#ffcf2e"), ("habitat (dotted)", ink), ("solid = filled, soft = dashed", ink)]:
         o.append(f'<rect x="{lx}" y="{H+52}" width="14" height="8" fill="{col}"/><text x="{lx+18}" y="{H+60}" font-size="10" fill="{ink}">{name}</text>'); lx += 26 + len(name) * 6.2
     o.append("</svg>")
-    (ROOT / "maps" / f"{a['id']}.svg").write_text("\n".join(o))
+    (ROOT / "maps" / f"{a['id']}.svg").write_text("\n".join(o), encoding="utf-8")
 
 def render_hud(vn, out):
     v = ui["viewports"][vn]; W, H = v["size"]; r = v["rects"]
@@ -517,7 +517,7 @@ def render_hud(vn, out):
     for k, q in v["reserved"].items():
         o.append(f'<rect x="{q[0]}" y="{q[1]}" width="{q[2]}" height="{q[3]}" rx="{q[2]/2}" fill="#fff" fill-opacity=".25" stroke="#1b2440" stroke-dasharray="5 4"/><text x="{q[0]+q[2]/2}" y="{q[1]+q[3]/2+4}" font-size="10" text-anchor="middle" fill="#1b2440">{k} (Roblox)</text>')
     o.append(f'<text x="8" y="{H-6}" font-size="9" fill="#1b2440" fill-opacity=".7">HUD v2 mockup · {vn} · generated from data/ui_layout.json · scene is schematic, HUD rects are exact</text></svg>')
-    (ROOT / "mockups" / out).write_text("\n".join(o))
+    (ROOT / "mockups" / out).write_text("\n".join(o), encoding="utf-8")
 
 if "--no-render" not in sys.argv:
     for a in arenas.values(): render(a)

@@ -1,0 +1,9 @@
+# LF everywhere: tools write LF and tests compare bytes; Studio does not care.
+* text=auto eol=lf
+*.png binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.rbxl binary
+*.rbxm binary
+*.zip binary
