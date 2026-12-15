@@ -41,6 +41,7 @@ local DesignCreatures=require("./Design/Creatures")
 local Slice=require("./Design/Slice")
 local ZoneEvents=require("./ZoneEvents")
 local Legends=require("./Legends")
+local Herd=require("./Herd")
 local LOOP_T=Loop.tuning(DesignTuning)
 local loops=LoopService.new(Loop,LOOP_T,{rate=3})
 local currentRemix={}
@@ -84,6 +85,7 @@ local function statsFor(s)
 end
 local function stats(s) if not s.stats then s.stats=statsFor(s) end return s.stats end
 local herd={}
+local herdCtx={}
 local bloomSets={}
 local lifecycle={closing=false}
 local rallies={ArenaRally.new(0)}
@@ -335,7 +337,7 @@ def main() -> None:
         folder = Path(directory)
         for name in ("Config", "Profile", "Challenge", "Rules", "ArenaRally", "ArenaEvents", "Loadout", "Encounters",
                      "Progression", "Cycle", "Cosmetics", "Remix", "Trial", "Loop", "GroundMap", "RoundRecap", "Traits", "Tycoon", "Shop", "MonetizationIds",
-                     "ZoneEvents", "Legends"):
+                     "ZoneEvents", "Legends", "Herd"):
             shutil.copyfile(ROOT / f"game/ReplicatedStorage/Spark/{name}.luau", folder / f"{name}.luau")
         shutil.copyfile(ROOT / "game/ServerScriptService/Spark/LoopService.luau", folder / "LoopService.luau")
         shutil.copytree(ROOT / "game/ReplicatedStorage/Spark/Design", folder / "Design")

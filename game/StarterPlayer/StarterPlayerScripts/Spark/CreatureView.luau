@@ -626,11 +626,44 @@ function CreatureView.new(ctx)
 		local p = CreatureView.pose(rec.family, if state == "startled" then now - rec.startleAt else rec.gait,
 			rec.speed, state, reduced, rec.seed, poseOut)
 		local bob, squash, lean, spin, pitch = p.bob, p.squash, p.lean, p.spin, p.pitch
-		-- Species telegraphs from the HerdNet state code: Bunvolt crouch (3) squashes,
-		-- a Cubloom lean (7) tilts, a perched Flutterwink (5) holds still.
-		if e.state == 3 then squash, bob = 0.72, 0
-		elseif e.state == 7 then lean = 0.18
-		elseif e.state == 5 then bob, spin = 0, 0
+		-- Species telegraphs from the HerdNet state code (Herd.CODES), by gait family:
+		--  3 Bunvolt crouch squashes; a tucked/sliding Sunshell or set Zip Tail (roller)
+		--    hunkers down (a sliding shell spins); a retracted Prism Prickle (walker)
+		--    curls up; a puffing Ribbubble (glider) swells.
+		--  7 a Cubloom lean tilts; Starwhirl spin-up / Zip Tail skid (roller) whirl; an
+		--    Antlume rear (walker) throws its head up; a diving Dune Fin (glider) tips in.
+		--  5 perched / resting / basking holds still;  9 lapping / rampage leans in.
+		-- 14 burrowed Dune Fin: sunk so only the fin cuts the sand (uncatchable).
+		-- 15 winded Antlume / confused Crownlet: head droops, body sways (catchable).
+		local code, fam = e.state, rec.family
+		if code == 3 then
+			if fam == "roller" then
+				squash, bob = 0.78, 0
+				if rec.speed > 4 and not reduced then spin += (now * 2.5 % 1) * TAU end
+			elseif fam == "walker" then squash, bob = 0.86, 0
+			elseif fam == "glider" then squash = 1.18; bob += 0.3
+			else squash, bob = 0.72, 0 end
+		elseif code == 7 then
+			if fam == "roller" then
+				lean = 0.12
+				if not reduced then spin += (now * 3 % 1) * TAU end
+			elseif fam == "walker" then pitch = -0.35; bob += 0.9
+			elseif fam == "glider" then pitch = 0.32; bob -= 0.5
+			else lean = 0.18 end
+		elseif code == 5 then bob, spin = 0, 0
+		elseif code == 9 and fam ~= "hopper" then pitch = 0.3
+		elseif code == 14 then
+			if rec.sinkModel ~= rec.model then
+				-- Sink depth from the model's height, once per model (fin ~ the top half).
+				rec.sinkModel = rec.model
+				local ok, size = pcall(function() return rec.model:GetExtentsSize() end)
+				rec.sinkDepth = if ok and typeof(size) == "Vector3" then clamp(size.Y * 0.47, 1.2, 4) else 2.4
+			end
+			bob, squash, pitch, spin = -(rec.sinkDepth or 2.4) - (rec.hover or 0), 1, 0, 0
+			if not reduced then lean = math.sin(now * 2.2 + rec.seed) * 0.06 end
+		elseif code == 15 then
+			pitch, squash, bob = 0.3, 0.92, 0
+			if not reduced then lean = math.sin(now * 2.6 + rec.seed) * 0.12 end
 		elseif e.state == 0 and not reduced and state == "idle" then
 			-- Idle personality: every few seconds (seeded per creature) a happy hop-spin.
 			local cycle = 4.5 + (rec.seed % 3)

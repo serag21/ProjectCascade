@@ -1437,7 +1437,8 @@ local function makeCreature(biome,def,x,z,extras)
 		seed=random:NextNumber(0,20),claimed=false,history={},golden=extras.golden==true,extra=extras.extra==true,
 		starter=extras.starterOwner~=nil,starterOwner=extras.starterOwner,expiresAt=extras.expiresAt,
 		behavior=extras.behavior,feedUntil=extras.feedUntil,behaviorAfter=extras.behaviorAfter,
-		route=extras.route,routeSpeed=extras.routeSpeed,lane=extras.lane,lag=extras.lag,event=extras.event}
+		route=extras.route,routeSpeed=extras.routeSpeed,lane=extras.lane,lag=extras.lag,event=extras.event,
+		kit=extras.kit,wrapsNeed=extras.wrapsNeed}
 	-- Hype release: earned rarity/size/mutation, rolled by the server (starters are plain).
 	c.traits=if extras.starterOwner or extras.plain then Traits.PLAIN else Traits.roll(traitNext,extras.traitMode or stormModes[biome])
 	if extras.traits then c.traits=Traits.clean(extras.traits) end
@@ -1710,7 +1711,12 @@ local function handleLoop(player,s,claim,now,serverArea)
 			c.wrapCount=(c.wrapCount or 0)+1; c.wrapUntil=now+8
 			c.contributors=c.contributors or {}; c.contributors[player.UserId]=true
 			table.insert(wraps,{creatureId=c.id,count=c.wrapCount,need=c.wrapsNeed})
-			if c.wrapCount<c.wrapsNeed then continue end
+			if c.wrapCount<c.wrapsNeed then
+				if Herd.onWrap(c,herdNow,cx,cz) then
+					hintOnce(player,s,"antlume_charge","ANTLUME REARS! Dodge the charge, then loop it again while it's WINDED")
+				end
+				continue
+			end
 		end
 		if c and not c.claimed then
 			table.insert(info,{creature=c,kept=#info<room})
@@ -1755,6 +1761,14 @@ local function handleLoop(player,s,claim,now,serverArea)
 		metric(player,s,"first_loop_catch")
 		s.lastLoopSize=#info
 		s.bestLoopSize=math.max(s.bestLoopSize or 0,#info)
+	end
+	if #info>0 then
+		local frozen,bolted=0,false
+		for _,reaction in ipairs(Herd.onCaptured(info,herdCtx[s.biome],herdNow)) do
+			if reaction.kind=="freeze" then frozen+=1 else bolted=true end
+		end
+		if frozen>0 then feedback(player,"Hint","You caught the leader! The court is CONFUSED - loop the rest")
+		elseif bolted then feedback(player,"Hint","The CROWNLET LEADER bolts! Its court is scattering") end
 	end
 	-- Two loops over one creature: the first validated claim caught it; this
 	-- (second) claimant ringed it too and earns an ASSIST instead of nothing.
@@ -2087,6 +2101,7 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 			local dir=Vector3.new(look.X,0,look.Z)
 			if dir.Magnitude>0.01 and herdCtx[s.biome] then
 				dir=dir.Unit
+				s.dashDir={x=dir.X,z=dir.Z}
 				local origin=world.arenas[s.biome].origin
 				local ox,oz=root.Position.X-origin.X,root.Position.Z-origin.Z
 				local reach,radius=DesignTuning.dash.distance+2,DesignTuning.dash.boopRadius
@@ -2097,7 +2112,7 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 						local side=rx*(-dir.Z)+rz*dir.X
 						if along>-2 and along<reach and math.abs(side)<=radius then
 							local sign=if side>=0 then 1 else -1
-							Herd.boop(c,arenaClock(),-dir.Z*sign,dir.X*sign)
+							Herd.boop(c,arenaClock(),-dir.Z*sign,dir.X*sign,dir.X,dir.Z)
 						end
 					end
 				end
@@ -2463,7 +2478,17 @@ local function playersIn(biome)
 			local root=rootOf(player)
 			if root and Rules.validPosition(xyz(root.Position)) then
 				local origin=world.arenas[biome].origin
-				table.insert(list,{x=root.Position.X-origin.X,z=root.Position.Z-origin.Z,id=player.UserId})
+				-- Speed from the server's own path samples; dashing from the granted
+				-- dash window (a Ribbubble puffs at a dash or a launch, 02 species kit).
+				local now,speed=os.clock(),0
+				local path=s.loop and s.loop.path
+				if path and #path>=2 then
+					local a,b=path[#path-1],path[#path]
+					if b.t>a.t and now-b.t<0.5 then speed=math.sqrt((b.x-a.x)^2+(b.z-a.z)^2)/(b.t-a.t) end
+				end
+				local dashing=s.motion~=nil and s.motion.dashUntil~=nil and now<=s.motion.dashUntil
+				table.insert(list,{x=root.Position.X-origin.X,z=root.Position.Z-origin.Z,id=player.UserId,speed=speed,
+					dashing=dashing,dashX=if dashing and s.dashDir then s.dashDir.x else nil,dashZ=if dashing and s.dashDir then s.dashDir.z else nil})
 			end
 		end
 	end
@@ -3042,7 +3067,7 @@ function stepHerd(step,herdNow,_now)
 		end
 		for id,members in pairs(starterPods) do pods[id]=members end
 		local shared={players=players,blockers=ctx.blockers,boundary=ctx.boundary,clampInside=ctx.clampInside,
-			pods=pods,speedScale=beat.speedScale}
+			pods=pods,speedScale=beat.speedScale,enclosedFraction=Loop.enclosedFraction,herd=herd}
 		local owners={}
 		for _,p in ipairs(players) do
 			owners[p.id]={players={p},blockers=ctx.blockers,boundary=ctx.boundary,clampInside=ctx.clampInside,pods=pods,speedScale=1}
@@ -3062,6 +3087,8 @@ function stepHerd(step,herdNow,_now)
 				end
 			end
 		end
+		shared.ribbons=wraps
+		local cut={} -- [userId]=true once a ribbon was cut this tick
 		local glow={}
 		for _,c in pairs(herd) do
 			if c.biome~=biome or c.claimed then continue end
@@ -3101,6 +3128,19 @@ function stepHerd(step,herdNow,_now)
 			else
 				Herd.step(c,cctx,step,herdNow)
 				staticZap(c,players,herdNow)
+				-- Prism Prickle spines / a rampaging Antlume cut ribbons they touch.
+				for _,hit in ipairs(Herd.cuts(c,wraps,herdNow)) do
+					if not cut[hit.userId] then
+						local other,os2=sessionFor(hit.userId)
+						if other and os2 and os2.loop then
+							cut[hit.userId]=true
+							LoopService.reset(loops,os2.loop,_now)
+							Feedback:FireClient(other,{kind="RibbonCut",text="",extra={reason=hit.reason}})
+							if hit.reason=="spines" then hintOnce(other,os2,"prickle_cut","SPINES! A Prism Prickle cut your ribbon - loop it while its spines are IN")
+							else hintOnce(other,os2,"antlume_cut","CHARGE! The Antlume cut your ribbon - loop it while it's WINDED") end
+						end
+					end
+				end
 			end
 			local g=GroundMap.height(arena.ground,c.x,c.z,absY and absY+0.5 or nil)
 			c.g=g
@@ -3109,12 +3149,25 @@ function stepHerd(step,herdNow,_now)
 			-- 0.5 s history at the snapshot ticks for lag-compensated loop resolution.
 			LoopService.pushHistory(c.history,herdNow,c.x,c.z,g,c.catchable~=false)
 			if c.glowPerch and c.perches then glow[c.perches[c.glowPerch].id]=true end
+			if c.glowFeature then glow[c.glowFeature]=true end
 		end
-		-- Flutterwink landing telegraph: the target perch glows 1.5 s early.
+		-- Landing telegraphs: a Flutterwink's target perch, a Zip Tail's next rest
+		-- stone and a Dune Fin's next mound glow ahead of time (Glow attribute).
 		if arena.model then
-			for _,perch in ipairs(ctx.habitat.perches) do
-				local model=arena.model:FindFirstChild(perch.id)
-				if model and (model:GetAttribute("Glow")==true)~=(glow[perch.id]==true) then model:SetAttribute("Glow",glow[perch.id]==true) end
+			if not ctx.glowModels then
+				ctx.glowModels={}
+				local ids={}
+				for _,perch in ipairs(ctx.habitat.perches) do table.insert(ids,perch.id) end
+				for id,f in pairs(ctx.habitat.features or {}) do
+					if f.type=="rest_stone" or f.type=="mound" then table.insert(ids,id) end
+				end
+				for _,id in ipairs(ids) do
+					local model=arena.model:FindFirstChild(id) or arena.model:FindFirstChild(id,true)
+					if model then ctx.glowModels[id]=model end
+				end
+			end
+			for id,model in pairs(ctx.glowModels) do
+				if (model:GetAttribute("Glow")==true)~=(glow[id]==true) then model:SetAttribute("Glow",glow[id]==true) end
 			end
 		end
 	end
@@ -3139,11 +3192,12 @@ function broadcastHerd(herdNow)
 				if not near and (herdTick+c.id)%3~=0 then continue end
 			end
 			local flags=0
-			if c.state=="flee" or c.state=="scatter" or c.state=="charging" then flags+=HerdNet.Flags.fleeing end
+			if c.state=="flee" or c.state=="scatter" or c.state=="charging" or c.state=="lapping" or c.state=="rampage" then flags+=HerdNet.Flags.fleeing end
 			if c.state=="dazed" then flags+=HerdNet.Flags.dazed end
 			if c.golden then flags+=HerdNet.Flags.golden end
 			if c.state=="charging" then flags+=HerdNet.Flags.runner end
-			if c.state=="alert" or c.state=="crouch" or c.state=="lean" then flags+=HerdNet.Flags.startled end
+			if c.state=="alert" or c.state=="crouch" or c.state=="lean" or c.state=="tucked" or c.state=="puff" or c.state=="spinup"
+				or c.state=="rear" or c.state=="skid" or c.state=="set" or c.state=="diving" then flags+=HerdNet.Flags.startled end
 			if c.trialOwner then flags+=HerdNet.Flags.trial end
 			if c.starterOwner then flags+=HerdNet.Flags.private end
 			if c.poseUntil and herdNow<c.poseUntil then flags+=HerdNet.Flags.posing end

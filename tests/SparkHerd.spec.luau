@@ -288,4 +288,18 @@ do
 	Herd.encircle(com,ring(8),10,Loop.enclosedFraction)
 	check(Herd.encircle(com,ring(8),20,Loop.enclosedFraction),"Commons never break out of a held ring")
 end
+-- Bloom Burst feeders: after the feeding window a clump-based follow-up (Pip,
+-- Cubloom) must wake up, not stand in "feeding" forever (fixed 2026-12-14).
+do
+	local c=creature("pip",0,0,{behavior="feeder",feedUntil=6,behaviorAfter=Herd.species.clump,state="feeding"})
+	local quiet=ctxWith({})
+	for t=0,5.9,DT do Herd.step(c,quiet,DT,t) end
+	equal(c.state,"feeding","feeds through its window")
+	Herd.step(c,quiet,DT,6.1)
+	check(c.state~="feeding","leaves feeding when the window ends ("..tostring(c.state)..")")
+	local near=ctxWith({{x=-6,z=0,id=1}})
+	local reacted=false
+	for t=6.2,8,DT do Herd.step(c,near,DT,t); if c.state=="alert" or c.state=="flee" then reacted=true end end
+	check(reacted,"after feeding it reacts to players again")
+end
 print("SparkHerd: "..assertions.." assertions passed")

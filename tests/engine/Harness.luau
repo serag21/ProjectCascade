@@ -247,6 +247,28 @@ function Harness.ribbonFor(h, player)
 	if not h.ribbons[player] then h.ribbons[player] = {ribbon = Loop.new(), claims = 0} end
 	return h.ribbons[player]
 end
+-- Ground level under the bot, the way the client's Ribbon takes it (the layer
+-- under the feet: plateaus raise it; a deck counts only when the bot is on it).
+-- Ribbons drawn at g = 0 fail the server's layer check on raised ground.
+function Harness.groundAt(h, arena, x, z, y)
+	if not h.groundMaps then
+		h.groundMaps, h.arenaDefs = {}, {}
+		h.GroundMap = h.engine.requireSource("ReplicatedStorage/Spark/GroundMap.luau")
+		local Arenas = h.engine.requireSource("ReplicatedStorage/Spark/Design/Arenas.luau")
+		for _, def in pairs(Arenas) do
+			if type(def) == "table" and def.biomeIndex then h.arenaDefs[def.biomeIndex] = def end
+		end
+	end
+	local index = arena or 1
+	local map = h.groundMaps[index]
+	if map == nil then
+		local def = h.arenaDefs[index]
+		map = if def then h.GroundMap.build(def) else false
+		h.groundMaps[index] = map
+	end
+	if not map then return 0 end
+	return h.GroundMap.height(map, x, z, y)
+end
 -- Feed the current position into the bot's ribbon; on closure send the claim.
 -- Returns the polygon when a claim was sent.
 function Harness.ribbonStep(h, player, arena)
@@ -255,14 +277,15 @@ function Harness.ribbonStep(h, player, arena)
 	local pos = h:position(player)
 	local origin = Harness.Vector3.new(((arena or 1) - 1) * 300, 0, 0)
 	local x, z = pos.X - origin.X, pos.Z - origin.Z
+	local g = h:groundAt(arena, x, z, pos.Y - 2.5)
 	local now = h.engine.now
-	Loop.push(r.ribbon, x, z, now, T, 0)
-	local poly, kind = Loop.tryClose(r.ribbon, T, {x = x, z = z, t = now, g = 0})
+	Loop.push(r.ribbon, x, z, now, T, g)
+	local poly, kind = Loop.tryClose(r.ribbon, T, {x = x, z = z, t = now, g = g})
 	if poly then
 		r.claims += 1
 		h:send(player, "Loop", {poly = Loop.encode(poly), kind = kind, viewClock = h:viewClock(arena)})
 		r.ribbon = Loop.new()
-		Loop.push(r.ribbon, x, z, now, T, 0)
+		Loop.push(r.ribbon, x, z, now, T, g)
 		return poly
 	end
 	return nil
