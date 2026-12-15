@@ -144,6 +144,7 @@ def main() -> int:
             elif part.get("type") == "image":
                 n += 1
                 ext = part.get("mimeType", "image/png").split("/")[-1]
+                Path(a.image_dir).mkdir(parents=True, exist_ok=True)
                 out = Path(a.image_dir) / f"studio_{int(time.time())}_{n}.{ext}"
                 out.write_bytes(base64.b64decode(part["data"]))
                 print(f"[image saved: {out}]")
