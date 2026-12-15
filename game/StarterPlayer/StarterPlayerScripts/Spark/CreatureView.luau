@@ -20,11 +20,21 @@ CreatureView.GroundY = 2.2 -- server creature root height above the arena origin
 CreatureView.FullRadius = 90 -- full pose within this camera distance (studs)
 CreatureView.BlinkRadius = 40
 CreatureView.FarInterval = 0.1 -- far / masked models: at most 10 PivotTo per second
--- Antlume charge telegraph (Herd: rear 0.8 s, then a 40-stud charge that cuts
--- ribbons): while it rears (code 7) a red strip on the ground shows the charge
--- path, cut short where the ground changes layer (a cliff stops the charge).
--- length = Herd.K.chargeDistance. Drawn into ctx.fxFolder; off without one.
-CreatureView.ChargeLine = {species = "antlume", code = 7, length = 40, step = 2, maxRise = 1.5, width = 1.6}
+-- Ground telegraphs, drawn into ctx.fxFolder (off without one), never colliding:
+--   Antlume charge (Herd: rear 0.8 s, then a 40-stud charge that cuts ribbons):
+--     while it rears (code 7) a red strip shows the charge path, cut short where
+--     the ground changes layer (a cliff stops the charge). length = K.chargeDistance.
+--   Starwhirl blink (0.5 s spin-up, code 7, heading = blink direction): a violet
+--     strip shows the 9-stud blink (K.blinkDistance).
+--   Ribbubble float (code 6, 10 studs up, drifting): a shadow disc on the ground
+--     under it shows where it will come down.
+CreatureView.ChargeLine = {species = "antlume", code = 7, length = 40, step = 2, maxRise = 1.5, width = 1.6,
+	color = {255, 104, 84}, name = "ChargeLine"}
+CreatureView.BlinkLine = {species = "starwhirl", code = 7, length = 9, step = 1, maxRise = 1.5, width = 1.1,
+	color = {178, 140, 255}, name = "BlinkLine"}
+CreatureView.FloatShadow = {species = "ribbubble", code = 6, radius = 2.4, color = {40, 52, 96}, name = "FloatShadow"}
+CreatureView.Telegraphs = {antlume = CreatureView.ChargeLine, starwhirl = CreatureView.BlinkLine,
+	ribbubble = CreatureView.FloatShadow}
 -- Crownlet court leader (design: the leader's crown stands out): its crown plates
 -- shine (Neon, brighter gold) while ctx.isLeader(id) says it leads. Checked with
 -- the 0.25 s mask refresh; the plain look comes back if it stops leading.
@@ -575,15 +585,31 @@ function CreatureView.new(ctx)
 		end
 	end
 
-	local function chargeLine(rec, e, origin)
-		local K = CreatureView.ChargeLine
-		local line = rec.chargeLine
+	local function telegraph(rec, e, origin, K)
+		local part = rec.chargeLine
 		if e.state ~= K.code or ctx.fxFolder == nil then
-			if line and line.Transparency < 1 then line.Transparency = 1 end
+			if part and part.Transparency < 1 then part.Transparency = 1 end
+			return
+		end
+		local g0 = if ctx.groundAt then ctx.groundAt(e.x, e.z) else CreatureView.GroundY
+		if not part then
+			part = api.Instance.new("Part")
+			part.Name = K.name
+			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+			part.Material = api.Enum.Material.SmoothPlastic
+			part.Color = api.Color3.fromRGB(K.color[1], K.color[2], K.color[3])
+			if K.radius then part.Shape = api.Enum.PartType.Cylinder end
+			part.Parent = ctx.fxFolder
+			rec.chargeLine = part
+		end
+		if K.radius then
+			-- A flat disc: Roblox cylinders run along X, so stand X up.
+			part.Size = newVector3(0.1, K.radius * 2, K.radius * 2)
+			part.CFrame = api.CFrame.new(origin.X + e.x, origin.Y + g0 + 0.06, origin.Z + e.z) * angles(0, 0, math.pi / 2)
+			part.Transparency = 0.45
 			return
 		end
 		local hx, hz = math.cos(e.heading), math.sin(e.heading)
-		local g0 = if ctx.groundAt then ctx.groundAt(e.x, e.z) else CreatureView.GroundY
 		local length = K.length
 		if ctx.groundAt then
 			for d = K.step, K.length, K.step do
@@ -591,19 +617,10 @@ function CreatureView.new(ctx)
 			end
 		end
 		length = math.max(length, K.step)
-		if not line then
-			line = api.Instance.new("Part")
-			line.Name = "ChargeLine"
-			line.Anchored, line.CanCollide, line.CanTouch, line.CanQuery, line.CastShadow = true, false, false, false, false
-			line.Material = api.Enum.Material.SmoothPlastic
-			line.Color = api.Color3.fromRGB(255, 104, 84)
-			line.Parent = ctx.fxFolder
-			rec.chargeLine = line
-		end
-		line.Size = newVector3(K.width, 0.12, length)
+		part.Size = newVector3(K.width, 0.12, length)
 		local mid = newVector3(origin.X + e.x + hx * length / 2, origin.Y + g0 + 0.08, origin.Z + e.z + hz * length / 2)
-		line.CFrame = lookAt(mid, newVector3(mid.X + hx, mid.Y, mid.Z + hz))
-		line.Transparency = 0.3
+		part.CFrame = lookAt(mid, newVector3(mid.X + hx, mid.Y, mid.Z + hz))
+		part.Transparency = 0.3
 	end
 
 	local function renderOne(rec, now, dt, frame)
@@ -626,7 +643,8 @@ function CreatureView.new(ctx)
 		rec.drawn = rec.drawn or {}
 		rec.drawn.x, rec.drawn.z, rec.drawn.state = e.x, e.z, e.state
 		local origin = rec.origin
-		if rec.species == CreatureView.ChargeLine.species then chargeLine(rec, e, origin) end
+		local tele = CreatureView.Telegraphs[rec.species]
+		if tele then telegraph(rec, e, origin, tele) end
 		local px, pz = origin.X + e.x, origin.Z + e.z
 		-- Client-built creatures stand on GroundMap ground (+ hop / flight height).
 		local baseY = origin.Y + (if ctx.groundAt then ctx.groundAt(e.x, e.z) else CreatureView.GroundY) + (e.height or 0)

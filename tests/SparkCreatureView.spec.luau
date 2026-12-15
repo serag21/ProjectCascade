@@ -200,6 +200,7 @@ local env = {
 	CFrame = {
 		lookAt = function(p, q) return setmetatable({x = p.X, y = p.Y, z = p.Z, lx = q.X - p.X, lz = q.Z - p.Z, rx = 0, rz = 0}, cfMeta) end,
 		Angles = function(rx, _, rz) return setmetatable({rx = rx, rz = rz}, cfMeta) end,
+		new = function(x, y, z) return setmetatable({x = x, y = y, z = z, lx = 1, lz = 0, rx = 0, rz = 0}, cfMeta) end,
 	},
 	Instance = {new = function(class)
 		created[class] = (created[class] or 0) + 1
@@ -210,7 +211,8 @@ local env = {
 	UDim2 = {fromOffset = function(x, y) return {x, y} end, fromScale = function(x, y) return {x, y} end},
 	UDim = {new = function(s, o) return {s, o} end},
 	Color3 = {fromRGB = function(r, g, bb) return {r, g, bb} end},
-	Enum = {Font = {GothamBlack = "GothamBlack"}, Material = {SmoothPlastic = "SmoothPlastic", Neon = "Neon"}},
+	Enum = {Font = {GothamBlack = "GothamBlack"}, Material = {SmoothPlastic = "SmoothPlastic", Neon = "Neon"},
+		PartType = {Cylinder = "Cylinder"}},
 }
 local folder = {Name = "Creatures"}
 local function isBasePart(_, class) return class == "BasePart" end
@@ -451,6 +453,34 @@ do
 	check(line ~= nil and line.Transparency == 1, "hidden once the charge starts")
 	lineView.untrack(ant)
 	check(line ~= nil and line.destroyed == true, "destroyed with the model")
+	-- Starwhirl blink line (9 studs, K.blinkDistance) during its spin-up; Ribbubble
+	-- shadow disc on the ground under it while it floats.
+	check(CreatureView.BlinkLine.length == Herd.K.blinkDistance and Herd.CODES.spinup == CreatureView.BlinkLine.code,
+		"blink line matches the Starwhirl's blink")
+	check(Herd.CODES.floating == CreatureView.FloatShadow.code, "shadow follows the floating state code")
+	local whirl = fakeModel(62, "star", {Species = "starwhirl"})
+	local bubble = fakeModel(63, "ribbon", {Species = "ribbubble"})
+	lineView.track(whirl); lineView.track(bubble)
+	made = {}
+	local t1 = now
+	local function feed2(whirlState, bubbleState, k)
+		lineView.ingest({arena = 1, origin = origin, clock = 320 + 0.1 * k, receivedAt = t1 + 0.1 * k,
+			entries = {{id = 62, x = 20, z = 4, heading = math.pi / 2, flags = 0, state = whirlState},
+				{id = 63, x = -6, z = 2, heading = 0, flags = 0, state = bubbleState, height = 10}}})
+	end
+	for k = 0, 3 do feed2(7, 6, k) end
+	for _ = 1, 30 do now += 1 / 60; lineView.render(now) end
+	local blink, shadow = nil, nil
+	for _, object in ipairs(made) do
+		if object.Name == "BlinkLine" then blink = object elseif object.Name == "FloatShadow" then shadow = object end
+	end
+	check(blink ~= nil and near(blink.Size.Z, 9, 1e-9) and near(blink.CFrame.z, 4 + 4.5, 1e-9) and near(blink.CFrame.x, 20, 1e-9),
+		"blink line: 9 studs along the Starwhirl's heading")
+	check(shadow ~= nil and shadow.Shape == "Cylinder" and near(shadow.CFrame.x, -6, 1e-9) and near(shadow.CFrame.y, 0.06, 1e-9)
+		and shadow.Transparency == 0.45, "shadow disc on the ground under the floating Ribbubble")
+	for k = 4, 7 do feed2(0, 0, k) end
+	for _ = 1, 30 do now += 1 / 60; lineView.render(now) end
+	check(blink ~= nil and blink.Transparency == 1 and shadow ~= nil and shadow.Transparency == 1, "both hide once it lands or blinks")
 	env.Instance.new = realNew
 	lineView.destroy()
 end
