@@ -210,7 +210,7 @@ local env = {
 	UDim2 = {fromOffset = function(x, y) return {x, y} end, fromScale = function(x, y) return {x, y} end},
 	UDim = {new = function(s, o) return {s, o} end},
 	Color3 = {fromRGB = function(r, g, bb) return {r, g, bb} end},
-	Enum = {Font = {GothamBlack = "GothamBlack"}},
+	Enum = {Font = {GothamBlack = "GothamBlack"}, Material = {SmoothPlastic = "SmoothPlastic", Neon = "Neon"}},
 }
 local folder = {Name = "Creatures"}
 local function isBasePart(_, class) return class == "BasePart" end
@@ -405,6 +405,97 @@ do
 	run(60, false)
 	check(fin.cf.y == 2.2, "back on the sand when it surfaces")
 	view.untrack(fin)
+end
+
+-- Antlume charge telegraph: while it rears (code 7) a strip on the ground shows the
+-- 40-stud charge path (Herd.K.chargeDistance), cut short at a cliff; hidden in any
+-- other state, destroyed with the model. Needs ctx.fxFolder.
+do
+	local Herd = require("../game/ReplicatedStorage/Spark/Herd")
+	check(CreatureView.ChargeLine.length == Herd.K.chargeDistance, "charge line is as long as the charge")
+	check(Herd.CODES.rear == CreatureView.ChargeLine.code, "charge line follows the rear state code")
+	local fx = {Name = "SparkFx"}
+	local lineView = CreatureView.new({folder = folder, camera = function() return camera end, reducedMotion = function() return false end,
+		quality = function() return 10 end, localUserId = 1, guiParent = guiParent, env = env, fxFolder = fx,
+		groundAt = function(x, _) return if x >= 230 then 8 else 0 end})
+	local ant = fakeModel(60, "antler", {Species = "antlume"})
+	local other = fakeModel(61, "orb", {Species = "zipTail"})
+	lineView.track(ant); lineView.track(other)
+	local t0 = now
+	local function feed(state, k)
+		lineView.ingest({arena = 1, origin = origin, clock = 300 + 0.1 * k, receivedAt = t0 + 0.1 * k,
+			entries = {{id = 60, x = 200, z = 0, heading = 0, flags = 0, state = state},
+				{id = 61, x = 10, z = 5, heading = 0, flags = 0, state = state}}})
+	end
+	local made, realNew = {}, env.Instance.new
+	env.Instance.new = function(class)
+		local object = realNew(class)
+		table.insert(made, object)
+		return object
+	end
+	for k = 0, 3 do feed(7, k) end
+	for _ = 1, 30 do now += 1 / 60; lineView.render(now) end
+	local strips = {}
+	for _, object in ipairs(made) do if object.Name == "ChargeLine" then table.insert(strips, object) end end
+	check(#strips == 1, "one strip for the rearing Antlume, none for other species (" .. #strips .. ")")
+	local line = strips[1]
+	if line then
+		check(line.Parent == fx and line.Transparency == 0.3 and line.CanQuery == false and line.CanCollide == false,
+			"strip shows in the fx folder and never collides")
+		check(near(line.Size.Z, 28, 1e-9), "strip stops before the terrace edge at x = 230 (" .. tostring(line.Size.Z) .. ")")
+		check(near(line.CFrame.x, 214, 1e-9) and near(line.CFrame.y, 0.08, 1e-9) and line.CFrame.lx > 0.9,
+			"strip runs along the heading from the Antlume, on its ground")
+	end
+	for k = 4, 7 do feed(9, k) end
+	for _ = 1, 30 do now += 1 / 60; lineView.render(now) end
+	check(line ~= nil and line.Transparency == 1, "hidden once the charge starts")
+	lineView.untrack(ant)
+	check(line ~= nil and line.destroyed == true, "destroyed with the model")
+	env.Instance.new = realNew
+	lineView.destroy()
+end
+
+-- Crownlet court leader: its crown plates shine while ctx.isLeader says it leads,
+-- and get their own look back when it stops; followers and other species untouched.
+do
+	local leading = {[70] = true}
+	local crownView = CreatureView.new({folder = folder, camera = function() return camera end, reducedMotion = function() return false end,
+		quality = function() return 10 end, localUserId = 1, guiParent = guiParent, env = env,
+		isLeader = function(id) return leading[id] == true end})
+	local function crowned(id, species)
+		local m = fakeModel(id, "crown", {Species = species})
+		local parts = {}
+		for _, name in ipairs({"CrownA", "CrownB"}) do
+			local p = {Name = name, Parent = m, Material = "SmoothPlastic", Color = {255, 182, 46}, IsA = isBasePart}
+			parts[name] = p
+		end
+		local find = m.FindFirstChild
+		function m:FindFirstChild(name, _) return parts[name] or find(self, name) end
+		return m, parts
+	end
+	local leader, lp = crowned(70, "crownlet")
+	local follower, fp = crowned(71, "crownlet")
+	local stranger, sp = crowned(72, "starwhirl")
+	leading[72] = true
+	for _, m in ipairs({leader, follower, stranger}) do crownView.track(m) end
+	local t0 = now
+	local function feed(k)
+		local entries = {}
+		for id = 70, 72 do table.insert(entries, {id = id, x = 4 * (id - 70), z = 3, heading = 0, flags = 0, state = 0}) end
+		crownView.ingest({arena = 1, origin = origin, clock = 400 + 0.1 * k, receivedAt = t0 + 0.1 * k, entries = entries})
+	end
+	for k = 0, 3 do feed(k) end
+	for _ = 1, 30 do now += 1 / 60; crownView.render(now) end
+	check(lp.CrownA.Material == "Neon" and lp.CrownB.Material == "Neon" and lp.CrownA.Color[1] == 255 and lp.CrownA.Color[2] == 214,
+		"the court leader's crown shines")
+	check(fp.CrownA.Material == "SmoothPlastic" and fp.CrownB.Color[2] == 182, "followers keep their own crowns")
+	check(sp.CrownA.Material == "SmoothPlastic", "only Crownlets wear the leader's crown")
+	leading[70], leading[71] = nil, true
+	for k = 4, 7 do feed(k) end
+	for _ = 1, 30 do now += 1 / 60; crownView.render(now) end
+	check(lp.CrownA.Material == "SmoothPlastic" and lp.CrownA.Color[2] == 182, "a crown goes back to plain when it stops leading")
+	check(fp.CrownA.Material == "Neon", "the promoted follower's crown shines")
+	crownView.destroy()
 end
 
 -- Untrack + destroy restore state and release pooled instances.

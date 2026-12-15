@@ -325,5 +325,17 @@ if ant then
 end
 h:assertClean("antlume")
 check(saw("crownlet", "graze") or saw("crownlet", "flee"), "Crownlet courts are in Aurora")
+do
+	-- The arena lists each court's leader (the client makes its crown shine).
+	local tag = h.world:FindFirstChild("aurora"):GetAttribute("CrownletLeaders")
+	local ids, allCrownlets = {}, true
+	for item in string.gmatch(tostring(tag or ""), "%d+") do
+		local id = tonumber(item)
+		table.insert(ids, id)
+		local m = h.pseudo and h.pseudo[id]
+		if not m or m.attrs.Species ~= "crownlet" then allCrownlets = false end
+	end
+	check(#ids >= 1 and allCrownlets, "Aurora lists its Crownlet court leaders (" .. tostring(tag) .. ")")
+end
 h:report("species")
 print("PASS ScenarioW_Species: " .. Harness.count() .. " checks")

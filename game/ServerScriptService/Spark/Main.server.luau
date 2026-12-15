@@ -3095,8 +3095,10 @@ function stepHerd(step,herdNow,_now)
 		shared.ribbons=wraps
 		local cut={} -- [userId]=true once a ribbon was cut this tick
 		local glow={}
+		local leaders={} -- Crownlet court leaders (their crowns shine on the client)
 		for _,c in pairs(herd) do
 			if c.biome~=biome or c.claimed then continue end
+			if c.kit and c.kit.court and c.kit.court.leader==c then table.insert(leaders,c.id) end
 			if not c.legend and not c.firstSpark then
 				for _,w in ipairs(wraps) do
 					if (not c.starterOwner or c.starterOwner==w.userId) and (c.x-w.x)^2+(c.z-w.z)^2<=24*24 then
@@ -3195,6 +3197,9 @@ function stepHerd(step,herdNow,_now)
 				end
 			end
 			ctx.lakeLit=glow.lakeOwned==true
+			table.sort(leaders)
+			local tag=table.concat(leaders,",")
+			if ctx.leaderTag~=tag then ctx.leaderTag=tag; arena.model:SetAttribute("CrownletLeaders",tag) end
 		end
 	end
 end

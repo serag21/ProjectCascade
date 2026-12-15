@@ -261,8 +261,9 @@ player:GetAttributeChangedSignal("SparkLasso"):Connect(function() ribbon.setStyl
 
 -- Herd: client-built creatures from HerdNet v2 ------------------------------------
 local perf = {herdBytes = 0, frames = {}, herdWindow = {}}
+local leaderTag, leaderSet = nil, {}
 creatureView = CreatureView.new({folder = creaturesFolder, camera = function() return workspace.CurrentCamera end,
-	reducedMotion = reduced, localUserId = player.UserId, guiParent = playerGui,
+	reducedMotion = reduced, localUserId = player.UserId, guiParent = playerGui, fxFolder = fxFolder,
 	build = function(entry)
 		return CreatureKit.build(entry.species, {Models = DesignModels, Creatures = DesignCreatures,
 			scale = creatureScale(), golden = HerdNet.has(entry.flags, "golden"), traits = Traits.fromByte(entry.traits),
@@ -270,6 +271,19 @@ creatureView = CreatureView.new({folder = creaturesFolder, camera = function() r
 	end,
 	fxOf = RarityFx.of,
 	fxStep = RarityFx.step,
+	-- Crownlet court leaders: the server lists their ids on the arena model.
+	isLeader = function(id)
+		local w = workspace:FindFirstChild("SparkWorld")
+		local biome = Config.Biomes[arenaIndex()]
+		local model = w and biome and w:FindFirstChild(biome.id)
+		local tag = model and model:GetAttribute("CrownletLeaders")
+		if type(tag) ~= "string" then return false end
+		if tag ~= leaderTag then
+			leaderTag, leaderSet = tag, {}
+			for item in string.gmatch(tag, "%d+") do leaderSet[tonumber(item)] = true end
+		end
+		return leaderSet[id] == true
+	end,
 	release = function(model) model:Destroy() end,
 	groundAt = function(x, z) return GroundMap.height(mapFor(arenaIndex()), x, z) end,
 	quality = function()
