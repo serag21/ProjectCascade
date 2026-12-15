@@ -298,6 +298,11 @@ B.records_board = function(m, f, def, origin, pal)
 		label.Text = if row == 0 then "POP MEADOW RECORDS" elseif row == 1 then "Finish a round to set the first record!" else ""
 		label.Parent = surface
 	end
+	-- The text faces into the arena, but the board stands beside the spawn, where new
+	-- players first saw its blank back. A mirrored back face reads from both sides;
+	-- World.setRecords updates it together with the front.
+	local back = surface:Clone()
+	back.Name = "RecordsBack"; back.Face = Enum.NormalId.Back; back.Parent = board
 	return surface
 end
 
@@ -370,14 +375,23 @@ function WorldKit.hedge(parent, def, origin, pal)
 end
 
 ---------------------------------------------------------------- terrain
-local MAT_GRASS = Enum.Material.Grass
-local MAT_RIM = Enum.Material.LeafyGrass
-local MAT_SAND = Enum.Material.Sand
-local MAT_WATERBED = Enum.Material.Mud
+-- Terrain material colours are global to the whole Terrain, so each arena carves
+-- with its own four materials. Shared materials let the last arena carved recolour
+-- the others: the 2026-12-14 Studio play test showed the meadow in aurora's pale
+-- lavender. Water colour is global too; it follows WATER_ARENA's palette.
+local TERRAIN_MATERIALS = {
+	meadow = {ground = Enum.Material.Grass, rim = Enum.Material.LeafyGrass, path = Enum.Material.Sand, bed = Enum.Material.Mud},
+	canyon = {ground = Enum.Material.Sandstone, rim = Enum.Material.Rock, path = Enum.Material.Salt, bed = Enum.Material.Ground},
+	aurora = {ground = Enum.Material.Snow, rim = Enum.Material.Slate, path = Enum.Material.Limestone, bed = Enum.Material.Basalt},
+}
+WorldKit.TERRAIN_MATERIALS = TERRAIN_MATERIALS
+WorldKit.WATER_ARENA = "meadow"
 
 -- Carves the arena's ground, hills, water basins, trail and rim into Terrain from
 -- GroundMap.surface. Clears only the arena's own region first. Yields every
--- `yieldEvery` operations so server start stays responsive.
+-- `yieldEvery` operations so server start stays responsive. Every fill sits
+-- GroundMap.TERRAIN_LIFT lower than the surface it stands for (see GroundMap).
+-- The base slab tops out at the map's zero level, which the dip carving assumes.
 function WorldKit.carveTerrain(terrain, def, origin, palette, yieldEvery)
 	yieldEvery = yieldEvery or 250
 	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
@@ -390,20 +404,25 @@ function WorldKit.carveTerrain(terrain, def, origin, palette, yieldEvery)
 	minZ, maxZ = math.floor((minZ - 24) / cell) * cell, math.ceil((maxZ + 24) / cell) * cell
 	local width, depth = maxX - minX, maxZ - minZ
 	local center = origin + Vector3.new((minX + maxX) / 2, 0, (minZ + maxZ) / 2)
+	local lift = GroundMap.TERRAIN_LIFT
 	local ops = 0
 	local function tick()
 		ops += 1
 		if ops % yieldEvery == 0 then task.wait() end
 	end
-	terrain:FillBlock(CFrame.new(center + Vector3.new(0, 8, 0)), Vector3.new(width, 44, depth), Enum.Material.Air); tick()
-	terrain:FillBlock(CFrame.new(center + Vector3.new(0, -7, 0)), Vector3.new(width, 12, depth), MAT_GRASS); tick()
+	terrain:FillBlock(CFrame.new(center + Vector3.new(0, 8 - lift / 2, 0)), Vector3.new(width, 44 + lift, depth), Enum.Material.Air); tick()
+	local mats = TERRAIN_MATERIALS[def.id] or TERRAIN_MATERIALS.meadow
+	local MAT_GRASS, MAT_RIM, MAT_SAND, MAT_WATERBED = mats.ground, mats.rim, mats.path, mats.bed
+	terrain:FillBlock(CFrame.new(center + Vector3.new(0, -6 - lift, 0)), Vector3.new(width, 12, depth), MAT_GRASS); tick()
 	pcall(function()
 		terrain:SetMaterialColor(MAT_GRASS, rgb(palette.ground))
 		terrain:SetMaterialColor(MAT_RIM, rgb(palette.groundDark))
 		terrain:SetMaterialColor(MAT_SAND, rgb(palette.path))
-		terrain.WaterColor = rgb(palette.water)
-		terrain.WaterTransparency = 0.35
-		terrain.WaterWaveSize = 0.05
+		if def.id == WorldKit.WATER_ARENA then
+			terrain.WaterColor = rgb(palette.water)
+			terrain.WaterTransparency = 0.35
+			terrain.WaterWaveSize = 0.05
+		end
 	end)
 	local trail = GroundMap.TRAILS[def.id]
 	for x = minX, maxX - cell, cell do
@@ -421,12 +440,12 @@ function WorldKit.carveTerrain(terrain, def, origin, palette, yieldEvery)
 				local bottom = -13
 				local top = math.max(h, bottom + 1)
 				if h < 0 then
-					terrain:FillBlock(CFrame.new(origin + Vector3.new(cx, h / 2 - 0.0, cz)), Vector3.new(cell, -h + 0.02, cell), Enum.Material.Air); tick()
+					terrain:FillBlock(CFrame.new(origin + Vector3.new(cx, h / 2 - lift, cz)), Vector3.new(cell, -h + 0.02, cell), Enum.Material.Air); tick()
 				end
-				terrain:FillBlock(CFrame.new(origin + Vector3.new(cx, (bottom + top) / 2, cz)), Vector3.new(cell, top - bottom, cell), material); tick()
+				terrain:FillBlock(CFrame.new(origin + Vector3.new(cx, (bottom + top) / 2 - lift, cz)), Vector3.new(cell, top - bottom, cell), material); tick()
 				if h < GroundMap.WATER_LEVEL then
 					local wTop = GroundMap.WATER_LEVEL
-					terrain:FillBlock(CFrame.new(origin + Vector3.new(cx, (h + wTop) / 2, cz)), Vector3.new(cell, wTop - h, cell), Enum.Material.Water); tick()
+					terrain:FillBlock(CFrame.new(origin + Vector3.new(cx, (h + wTop) / 2 - lift, cz)), Vector3.new(cell, wTop - h, cell), Enum.Material.Water); tick()
 				end
 			end
 		end

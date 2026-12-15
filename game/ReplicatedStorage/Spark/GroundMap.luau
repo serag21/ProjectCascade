@@ -12,6 +12,13 @@ local GroundMap = {}
 GroundMap.CELL = 4
 GroundMap.WATER_DEPTH = 1.5 -- basin floor below the surrounding ground
 GroundMap.WATER_LEVEL = -0.35 -- water surface (ankle deep)
+-- Roblox smooth Terrain showed its surface about half a voxel (2 studs) above the top
+-- of each FillBlock in a Studio play test on 2026-12-14: Sparks rooted on this map
+-- stood 1.5-2.0 studs under the visible ground, and World.verifyGround found every
+-- meadow ray more than 0.5 stud off. WorldKit carves every fill this much lower so the
+-- visible ground matches the map. verifyGround prints the signed mean offset on each
+-- Studio play: if it is not near 0, adjust this value by it.
+GroundMap.TERRAIN_LIFT = 2
 GroundMap.RIM_SLOPE = 0.35 -- ground rise per stud outside the bounds ring
 GroundMap.RIM_MAX = 9
 

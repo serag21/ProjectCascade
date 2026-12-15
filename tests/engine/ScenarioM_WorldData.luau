@@ -53,6 +53,13 @@ check(boundaryCols == #def.bounds, "one boundary collision slab per bounds edge"
 -- Records board wiring survives (World.setRecords writes to its SurfaceGui).
 local board = meadow:FindFirstChild("records_board")
 check(board and board:FindFirstChild("RecordsBoard", true) and board:FindFirstChild("Records", true), "records board surface")
+-- Double-sided: the back face (seen from the spawn) mirrors the front and updates with it.
+local front, back = board:FindFirstChild("Records", true), board:FindFirstChild("RecordsBack", true)
+check(back ~= nil and tostring(back.Face) == "Enum.NormalId.Back" and tostring(front.Face) == "Enum.NormalId.Front", "records board readable from both sides")
+local World = load("ServerScriptService/Spark/World.luau")
+World.setRecords(front, {{name = "Tester", score = 4321}}, nil, "TEST HEADING")
+check(back and back:FindFirstChild("Row1").Text == front:FindFirstChild("Row1").Text and string.find(back:FindFirstChild("Row1").Text, "4321") ~= nil
+	and back:FindFirstChild("Heading").Text == "TEST HEADING", "setRecords updates both faces")
 local serverParts = parts(meadow)
 -- Client decor: build it exactly as the client does, into a scratch folder.
 local Decor = load("StarterPlayer/StarterPlayerScripts/Spark/Decor.luau")
@@ -75,6 +82,53 @@ for x = -86, 86, 2 do
 end
 check(worst <= 0.5, string.format("GroundMap within 0.5 of the surface (worst %.3f)", worst))
 check(GroundMap.height(map, 4, -30, 50) > 5, "clover knoll is raised")
+-- Terrain lift (GroundMap.TERRAIN_LIFT): Roblox shows the terrain surface about half a
+-- voxel above a FillBlock top, so every meadow fill is carved that much lower.
+local lift = GroundMap.TERRAIN_LIFT
+check(type(lift) == "number" and lift > 0, "TERRAIN_LIFT is set")
+local slabOk, cellFills, cellWorst = false, 0, 0
+for _, op in ipairs(e.terrainOps.tops or {}) do
+	if math.abs(op.x) < 150 and op.material ~= "Enum.Material.Air" and op.material ~= "Enum.Material.Water" then
+		if op.sx > GroundMap.CELL then
+			if math.abs(op.top + lift) < 1e-6 then slabOk = true end
+		else
+			cellFills += 1
+			local want = math.max(GroundMap.surface(def, op.x, op.z), -12) - lift
+			cellWorst = math.max(cellWorst, math.abs(op.top - want))
+		end
+	end
+end
+check(slabOk, "base slab tops out at -TERRAIN_LIFT (the map's zero level)")
+check(cellFills > 200 and cellWorst < 1e-6, string.format("%d cell fills carved TERRAIN_LIFT below the surface (worst %.6f)", cellFills, cellWorst))
+-- Terrain material colours are global: each data-driven arena carves with its own
+-- materials, coloured once from its own palette, so no arena recolours another.
+local WorldKit = load("ServerScriptService/Spark/WorldKit.luau")
+local colors = e.terrainColors or {}
+local seen, arenaIds = {}, {"meadow", "canyon", "aurora"}
+for index, id in ipairs(arenaIds) do
+	local mats, pal = WorldKit.TERRAIN_MATERIALS[id], Arenas[id].palette
+	check(mats ~= nil, id .. " has its own terrain materials")
+	for role, paletteKey in pairs({ground = "ground", rim = "groundDark", path = "path"}) do
+		local key = tostring(mats[role])
+		local entry = colors[key]
+		local want = pal[paletteKey]
+		check(entry ~= nil and entry.sets == 1, string.format("%s %s material %s coloured exactly once (%s)", id, role, key, tostring(entry and entry.sets)))
+		check(entry ~= nil and math.abs(entry.color.R * 255 - want[1]) < 1 and math.abs(entry.color.G * 255 - want[2]) < 1
+			and math.abs(entry.color.B * 255 - want[3]) < 1, id .. " " .. role .. " colour is its palette " .. paletteKey)
+	end
+	for _, mat in pairs(mats) do
+		check(not seen[tostring(mat)], id .. " material " .. tostring(mat) .. " is not shared with another arena")
+		seen[tostring(mat)] = true
+	end
+	-- Every solid fill inside this arena's slot uses this arena's materials.
+	local own = {["Enum.Material.Air"] = true, ["Enum.Material.Water"] = true}
+	for _, mat in pairs(mats) do own[tostring(mat)] = true end
+	local x0, foreign = (index - 1) * 300, 0
+	for _, op in ipairs(e.terrainOps.tops or {}) do
+		if math.abs(op.x - x0) < 150 and not own[op.material] then foreign += 1 end
+	end
+	check(foreign == 0, id .. " carves only its own materials (" .. foreign .. " foreign fills)")
+end
 check(GroundMap.height(map, -50, -10, 50) < -1, "pond basin is lowered")
 -- Spawn is inside the bounds, on the ground, facing north.
 check(Arenas.inBounds(def, def.spawn.x, def.spawn.z), "spawn inside bounds")

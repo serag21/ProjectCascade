@@ -1194,12 +1194,23 @@ function Fake.new(options)
 			end
 			local key = tostring(material)
 			engine.terrainOps.materials[key] = (engine.terrainOps.materials[key] or 0) + 1
+			if kind == "FillBlock" then -- top of each block, for the GroundMap lift checks
+				engine.terrainOps.tops = engine.terrainOps.tops or {}
+				table.insert(engine.terrainOps.tops, {material = key, x = a.Position.X, z = a.Position.Z,
+					top = a.Position.Y + b.Y / 2, bottom = a.Position.Y - b.Y / 2, sx = b.X})
+			end
 		end
 	end
 	classMethods.Terrain = {
 		FillBlock = terrainOp("FillBlock"), FillBall = terrainOp("FillBall"),
 		FillCylinder = terrainOp("FillCylinder"), FillWedge = terrainOp("FillWedge"),
-		Clear = function() engine.terrainOps.count = 0; engine.terrainOps.materials = {} end,
+		SetMaterialColor = function(_, material, color) -- material colours are global to Terrain
+			engine.terrainColors = engine.terrainColors or {}
+			local key = tostring(material)
+			local prev = engine.terrainColors[key]
+			engine.terrainColors[key] = {color = color, sets = (prev and prev.sets or 0) + 1}
+		end,
+		Clear = function() engine.terrainOps.count = 0; engine.terrainOps.materials = {}; engine.terrainOps.tops = {} end,
 	}
 	classMethods.Workspace = {
 		GetServerTimeNow = function() return engine.baseTime + engine.now end,

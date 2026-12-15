@@ -610,19 +610,6 @@ local function objective(s)
 	end
 	return "Dash THROUGH Sparks • Chain catches • Bank big hauls"
 end
--- State budget (plan §6.14: <= 2 KB per tick). While a round runs, the client needs
--- only these mastery fields; the full snapshot (splits, counters) goes at results.
-local LEAN_MASTERY={"score","pending","chain","multiplier","chainSeconds","chainWindow","medal","precision","dashCatches",
-	"bestLoop","loops","links",
-	"multiCatches","herded","assists","pops","golden","bestChain","bestHaul","buzzerLost"}
-local function leanMastery(m)
-	local out={}
-	for _,key in ipairs(LEAN_MASTERY) do out[key]=m[key] end
-	local goal=m.challenge
-	if goal then out.challenge={id=goal.id,name=goal.name,target=goal.target,progress=goal.progress,complete=goal.complete} end
-	if m.personalBest and m.personalBest.delta then out.personalBest={delta=m.personalBest.delta,checkpoint=m.personalBest.checkpoint} end
-	return out
-end
 -- Rarely-changing blocks travel only when they change (or every 10 s to self-heal).
 local function changed(s,key,fingerprint,now)
 	s.sentKeys=s.sentKeys or {}
@@ -630,6 +617,26 @@ local function changed(s,key,fingerprint,now)
 	if entry and entry.print==fingerprint and now-entry.at<10 then return false end
 	s.sentKeys[key]={print=fingerprint,at=now}
 	return true
+end
+-- State budget (plan §6.14: <= 2 KB per tick). While a round runs, the client needs
+-- only the live mastery fields every tick. The round counters change only on catches
+-- and nothing reads them mid-round, so they travel when they change (or every 10 s);
+-- the full snapshot (splits, counters) goes at results.
+local LIVE_MASTERY={"score","pending","chain","multiplier","chainSeconds","chainWindow","medal"}
+local COUNTER_MASTERY={"precision","dashCatches","bestLoop","loops","links",
+	"multiCatches","herded","assists","pops","golden","bestChain","bestHaul","buzzerLost"}
+local function leanMastery(s,m,now)
+	local out={}
+	for _,key in ipairs(LIVE_MASTERY) do out[key]=m[key] end
+	local counters={}
+	for index,key in ipairs(COUNTER_MASTERY) do counters[index]=tostring(m[key]) end
+	if changed(s,"masteryCounters",table.concat(counters,"|"),now) then
+		for _,key in ipairs(COUNTER_MASTERY) do out[key]=m[key] end
+	end
+	local goal=m.challenge
+	if goal then out.challenge={id=goal.id,name=goal.name,target=goal.target,progress=goal.progress,complete=goal.complete} end
+	if m.personalBest and m.personalBest.delta then out.personalBest={delta=m.personalBest.delta,checkpoint=m.personalBest.checkpoint} end
+	return out
 end
 -- Round beat speed scale (events.json roundBeats) at a shared-cycle time.
 local function beatAt(clock)
@@ -901,7 +908,7 @@ local function send(player,s)
 		finale=scoredRound(s,now) and s.endsAt-now<=Cycle.FinaleSeconds,
 		statics=s.statics and s.staticCount or 0,
 		boards=if boardsChanged then leaderboard.boards else nil,boardsVersion=leaderboard.version,
-		mastery=if mastery and roundPlaying(s,now) then leanMastery(mastery) else mastery,personalBest=s.newPersonalBest or false,arenaBest=s.newArenaBest or false,ranking=ranking,
+		mastery=if mastery and roundPlaying(s,now) then leanMastery(s,mastery,now) else mastery,personalBest=s.newPersonalBest or false,arenaBest=s.newArenaBest or false,ranking=ranking,
 		startersRemaining=s.starterRemaining or 0,
 		tycoon=(function()
 			local t=s.profile.tycoon

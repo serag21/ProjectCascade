@@ -414,7 +414,7 @@ function World.verifyGround(entry: any, terrain: Instance?)
 	if partsGround then table.insert(include, partsGround) end
 	params.FilterDescendantsInstances = include
 	params.IgnoreWater = true
-	local samples, misses, worst, over = 0, 0, 0, 0
+	local samples, misses, worst, over, sum = 0, 0, 0, 0, 0
 	local def, origin = entry.def, entry.origin
 	for x = -88, 88, GroundMap.CELL do
 		for z = -80, 80, GroundMap.CELL do
@@ -422,7 +422,9 @@ function World.verifyGround(entry: any, terrain: Instance?)
 				local hit = workspace:Raycast(origin + Vector3.new(x, 60, z), Vector3.new(0, -100, 0), params)
 				if hit then
 					samples += 1
-					local deviation = math.abs((hit.Position.Y - origin.Y) - GroundMap.height(entry.ground, x, z))
+					local signed = (hit.Position.Y - origin.Y) - GroundMap.height(entry.ground, x, z)
+					sum += signed
+					local deviation = math.abs(signed)
 					if deviation > worst then worst = deviation end
 					if deviation > 0.5 then over += 1 end
 				else
@@ -437,9 +439,12 @@ function World.verifyGround(entry: any, terrain: Instance?)
 		entry.model:SetAttribute("GroundMapMaxDeviation", worst)
 		entry.model:SetAttribute("GroundMapOverHalfStud", over)
 	end
-	print(string.format("[Spark] GroundMap %s: %d rays, %d misses, max deviation %.2f studs, %d over 0.5",
-		def.id, samples, misses, worst, over))
-	return {samples = samples, misses = misses, worst = worst, over = over}
+	-- mean > 0: the visible ground sits above the map (Sparks look sunk); tune GroundMap.TERRAIN_LIFT by it.
+	local mean = if samples > 0 then sum / samples else 0
+	if entry.model then entry.model:SetAttribute("GroundMapMeanOffset", mean) end
+	print(string.format("[Spark] GroundMap %s: %d rays, %d misses, max deviation %.2f studs, %d over 0.5, mean offset %+.2f (lift %.2f)",
+		def.id, samples, misses, worst, over, mean, GroundMap.TERRAIN_LIFT))
+	return {samples = samples, misses = misses, worst = worst, over = over, mean = mean}
 end
 
 function World.creature(def: any, parent: Instance): Model
@@ -545,6 +550,9 @@ end
 -- rows: all-time {name,score}; weekly: {name,score} (already sorted, server data).
 function World.setRecords(surface: Instance?, alltime: {any}?, weekly: {any}?, heading: string?)
 	if not surface then return end
+	-- Double-sided boards carry a mirrored "RecordsBack" surface (WorldKit.records_board).
+	local back = surface.Parent and surface.Parent:FindFirstChild("RecordsBack")
+	if back and back ~= surface then World.setRecords(back, alltime, weekly, heading) end
 	local head = surface:FindFirstChild("Heading")
 	if heading and head and head:IsA("TextLabel") then head.Text = heading end
 	local lines = {}
