@@ -241,13 +241,16 @@ local function wrapOf(from)
 	end
 	return nil
 end
--- A ring the bot could really walk: every point on the Spark's own ground layer.
--- (The bot walks through the terrace cliff; a ring straddling it puts the Spark
--- on the wrong layer for the server's layer check.) -> centre (world), radius.
+-- A ring a player could really walk: inside the arena bounds and every point on
+-- the Spark's own ground layer. (The bot walks through cliffs and berms; a ring
+-- outside the bounds or straddling a terrace cliff is not one a player can draw.)
+-- -> centre (world), radius; nil when the Spark is pinned where no ring fits.
 local function layerRing(arena, worldPos, radii)
 	local ox = (arena - 1) * 300
+	local def = h.arenaDefs and h.arenaDefs[arena]
 	local x, z = worldPos.X - ox, worldPos.Z
 	local layer = h:groundAt(arena, x, z)
+	def = def or h.arenaDefs[arena]
 	for _, radius in ipairs(radii or {5.5, 4.5, 3.8}) do
 		for _, shift in ipairs({0, 1.5, 2.5}) do
 			for k = 0, (if shift == 0 then 0 else 7) do
@@ -257,13 +260,15 @@ local function layerRing(arena, worldPos, radii)
 				for i = 0, 23 do
 					if not ok then break end
 					local t = i * math.pi / 12
-					ok = math.abs(h:groundAt(arena, cx + math.cos(t) * radius, cz + math.sin(t) * radius) - layer) <= 0.5
+					local px, pz = cx + math.cos(t) * (radius + 1), cz + math.sin(t) * (radius + 1)
+					ok = Arenas.inBounds(def, px, pz)
+						and math.abs(h:groundAt(arena, cx + math.cos(t) * radius, cz + math.sin(t) * radius) - layer) <= 0.5
 				end
 				if ok then return V3.new(ox + cx, 0, cz), radius end
 			end
 		end
 	end
-	return V3.new(worldPos.X, 0, worldPos.Z), (radii or {5.5})[1]
+	return nil
 end
 local ant = h:nearest(h:position(a), bySpecies("antlume"))
 check(ant ~= nil, "an Antlume in Aurora")
@@ -284,7 +289,7 @@ if ant then
 			return still
 		end, 6, 0.1)
 		local centre, radius = layerRing(3, posOf(m), {7, 6, 5.5, 4.5})
-		h:ringAround(a, centre, radius, {arena = 3, turns = 1.3})
+		if centre then h:ringAround(a, centre, radius, {arena = 3, turns = 1.3}) end
 		e.advance(0.3)
 		wrap = wrapOf(from)
 		if wrap then break end
@@ -302,11 +307,19 @@ if ant then
 	check(reared, "the Antlume rears (state code 7)")
 	check(charged, "then charges (state code 9)")
 	check(winded, "then stands winded (state code 15)")
-	-- Second wrap while it is winded catches it.
-	local m = h.pseudo and h.pseudo[antId]
-	if m then
+	-- Second wrap: while it is winded, or (if the charge pinned it against a wall or
+	-- a cliff) as soon as it walks back to where a loop fits. Wraps count for 8 s
+	-- after its winded stand ends.
+	local deadline = e.now + 10
+	while e.now < deadline and not caughtSpecies(from, "antlume") do
+		local m = h.pseudo and h.pseudo[antId]
+		if not m then break end
 		local centre, radius = layerRing(3, posOf(m))
-		h:ringAround(a, centre, radius, {arena = 3, turns = 1.3}); e.advance(0.4)
+		if centre then
+			h:ringAround(a, centre, radius, {arena = 3, turns = 1.3}); e.advance(0.4)
+		else
+			e.advance(0.3)
+		end
 	end
 	check(caughtSpecies(from, "antlume"), "the second wrap catches the Antlume, solo")
 end

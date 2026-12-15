@@ -1713,6 +1713,11 @@ local function handleLoop(player,s,claim,now,serverArea)
 			table.insert(wraps,{creatureId=c.id,count=c.wrapCount,need=c.wrapsNeed})
 			if c.wrapCount<c.wrapsNeed then
 				if Herd.onWrap(c,herdNow,cx,cz) then
+					-- The rear, charge and winded stand (~5 s) don't eat into the 8 s window:
+					-- a charge that ends against a wall leaves no room to loop it until it
+					-- walks back out, and a solo player must still get the next wrap in.
+					local K=Herd.K
+					c.wrapUntil=now+8+K.rearSeconds+K.chargeDistance/K.chargeSpeed+K.windedSeconds
 					hintOnce(player,s,"antlume_charge","ANTLUME REARS! Dodge the charge, then loop it again while it's WINDED")
 				end
 				continue
