@@ -68,6 +68,7 @@ def main() -> int:
     for path in sorted((ROOT / "game").rglob("*.luau")):
         run("compile:" + path.relative_to(ROOT).as_posix(), [str(compiler), "--null", str(path)])
     run("design-data-fresh", [sys.executable, "tools/gen_design_data.py", "--check"])
+    run("creature-art-fresh", [sys.executable, "tools/gen_spark_art.py", "--check"])
     run("design-validate", [sys.executable, "design/fable/tools/validate.py", "--no-render"])
     run("lint:undefined-globals-and-members", [sys.executable, "tools/lint_luau.py"])
     run("api:class-service-enum-names", [sys.executable, "tools/check_api_names.py"])

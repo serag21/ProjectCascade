@@ -1,0 +1,28 @@
+{
+  "name": "SparkArtShowroom",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "SparkArt": {
+        "$path": "SparkArt"
+      }
+    },
+    "ServerScriptService": {
+      "SparkShowroom": {
+        "$path": "Showroom.server.luau"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "SparkShowroomClient": {
+          "$path": "Showroom.client.luau"
+        }
+      }
+    },
+    "Workspace": {
+      "ProofToken_78b9685229e045fd9a41423471c152dc": {
+        "$className": "Folder"
+      }
+    }
+  }
+}

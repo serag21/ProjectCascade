@@ -1,0 +1,23 @@
+{
+  "client": {
+    "models": 84,
+    "stats": {
+      "AnimationSteps": 120,
+      "AnimationMeanMs": 0.7963266631122679,
+      "VariantCount": 84,
+      "PeakAnimatedCreatures": 19,
+      "AnimationPeakMs": 1.457700040191412
+    },
+    "prompts": 84,
+    "instances": 7943,
+    "atSpawn": true,
+    "parts": 1539
+  },
+  "server": {
+    "hasFloor": true,
+    "players": 1,
+    "hasSpawn": true,
+    "displayReplicated": false
+  },
+  "studio_id": "9f44cad2-abbf-44d8-939a-eae6b5217fc4"
+}

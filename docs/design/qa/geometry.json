@@ -1,0 +1,680 @@
+{
+  "primitiveTotal": 1539,
+  "detailedTotal": 3600,
+  "primitiveMax": 32,
+  "variants": [
+    {
+      "rarity": "common",
+      "detailed": 17,
+      "primitive": 7,
+      "species": "pip",
+      "base": 7,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 18,
+      "primitive": 8,
+      "species": "pip",
+      "base": 7,
+      "effects": 1
+    },
+    {
+      "rarity": "rare",
+      "detailed": 33,
+      "primitive": 9,
+      "species": "pip",
+      "base": 7,
+      "effects": 2
+    },
+    {
+      "rarity": "epic",
+      "detailed": 47,
+      "primitive": 13,
+      "species": "pip",
+      "base": 10,
+      "effects": 3
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 69,
+      "primitive": 28,
+      "species": "pip",
+      "base": 10,
+      "effects": 18
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 78,
+      "primitive": 30,
+      "species": "pip",
+      "base": 10,
+      "effects": 20
+    },
+    {
+      "rarity": "secret",
+      "detailed": 64,
+      "primitive": 30,
+      "species": "pip",
+      "base": 10,
+      "effects": 20
+    },
+    {
+      "rarity": "common",
+      "detailed": 22,
+      "primitive": 8,
+      "species": "bunvolt",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 31,
+      "primitive": 8,
+      "species": "bunvolt",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 39,
+      "primitive": 9,
+      "species": "bunvolt",
+      "base": 8,
+      "effects": 1
+    },
+    {
+      "rarity": "epic",
+      "detailed": 59,
+      "primitive": 12,
+      "species": "bunvolt",
+      "base": 10,
+      "effects": 2
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 81,
+      "primitive": 27,
+      "species": "bunvolt",
+      "base": 10,
+      "effects": 17
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 90,
+      "primitive": 29,
+      "species": "bunvolt",
+      "base": 10,
+      "effects": 19
+    },
+    {
+      "rarity": "secret",
+      "detailed": 76,
+      "primitive": 29,
+      "species": "bunvolt",
+      "base": 10,
+      "effects": 19
+    },
+    {
+      "rarity": "common",
+      "detailed": 24,
+      "primitive": 8,
+      "species": "cubloom",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 24,
+      "primitive": 8,
+      "species": "cubloom",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 26,
+      "primitive": 10,
+      "species": "cubloom",
+      "base": 8,
+      "effects": 2
+    },
+    {
+      "rarity": "epic",
+      "detailed": 60,
+      "primitive": 14,
+      "species": "cubloom",
+      "base": 11,
+      "effects": 3
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 82,
+      "primitive": 29,
+      "species": "cubloom",
+      "base": 11,
+      "effects": 18
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 77,
+      "primitive": 31,
+      "species": "cubloom",
+      "base": 11,
+      "effects": 20
+    },
+    {
+      "rarity": "secret",
+      "detailed": 77,
+      "primitive": 31,
+      "species": "cubloom",
+      "base": 11,
+      "effects": 20
+    },
+    {
+      "rarity": "common",
+      "detailed": 23,
+      "primitive": 9,
+      "species": "flutter",
+      "base": 9,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 23,
+      "primitive": 9,
+      "species": "flutter",
+      "base": 9,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 34,
+      "primitive": 10,
+      "species": "flutter",
+      "base": 9,
+      "effects": 1
+    },
+    {
+      "rarity": "epic",
+      "detailed": 47,
+      "primitive": 13,
+      "species": "flutter",
+      "base": 11,
+      "effects": 2
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 69,
+      "primitive": 28,
+      "species": "flutter",
+      "base": 11,
+      "effects": 17
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 78,
+      "primitive": 30,
+      "species": "flutter",
+      "base": 11,
+      "effects": 19
+    },
+    {
+      "rarity": "secret",
+      "detailed": 64,
+      "primitive": 30,
+      "species": "flutter",
+      "base": 11,
+      "effects": 19
+    },
+    {
+      "rarity": "common",
+      "detailed": 13,
+      "primitive": 7,
+      "species": "sunshell",
+      "base": 7,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 15,
+      "primitive": 7,
+      "species": "sunshell",
+      "base": 7,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 18,
+      "primitive": 10,
+      "species": "sunshell",
+      "base": 7,
+      "effects": 3
+    },
+    {
+      "rarity": "epic",
+      "detailed": 21,
+      "primitive": 13,
+      "species": "sunshell",
+      "base": 9,
+      "effects": 4
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 43,
+      "primitive": 28,
+      "species": "sunshell",
+      "base": 9,
+      "effects": 19
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 51,
+      "primitive": 29,
+      "species": "sunshell",
+      "base": 9,
+      "effects": 20
+    },
+    {
+      "rarity": "secret",
+      "detailed": 37,
+      "primitive": 29,
+      "species": "sunshell",
+      "base": 9,
+      "effects": 20
+    },
+    {
+      "rarity": "common",
+      "detailed": 8,
+      "primitive": 8,
+      "species": "ziptail",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 13,
+      "primitive": 8,
+      "species": "ziptail",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 20,
+      "primitive": 9,
+      "species": "ziptail",
+      "base": 8,
+      "effects": 1
+    },
+    {
+      "rarity": "epic",
+      "detailed": 28,
+      "primitive": 13,
+      "species": "ziptail",
+      "base": 11,
+      "effects": 2
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 50,
+      "primitive": 28,
+      "species": "ziptail",
+      "base": 11,
+      "effects": 17
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 59,
+      "primitive": 30,
+      "species": "ziptail",
+      "base": 11,
+      "effects": 19
+    },
+    {
+      "rarity": "secret",
+      "detailed": 45,
+      "primitive": 30,
+      "species": "ziptail",
+      "base": 11,
+      "effects": 19
+    },
+    {
+      "rarity": "common",
+      "detailed": 9,
+      "primitive": 9,
+      "species": "prickle",
+      "base": 9,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 11,
+      "primitive": 11,
+      "species": "prickle",
+      "base": 9,
+      "effects": 2
+    },
+    {
+      "rarity": "rare",
+      "detailed": 12,
+      "primitive": 12,
+      "species": "prickle",
+      "base": 9,
+      "effects": 3
+    },
+    {
+      "rarity": "epic",
+      "detailed": 15,
+      "primitive": 15,
+      "species": "prickle",
+      "base": 11,
+      "effects": 4
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 37,
+      "primitive": 30,
+      "species": "prickle",
+      "base": 11,
+      "effects": 19
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 31,
+      "primitive": 31,
+      "species": "prickle",
+      "base": 11,
+      "effects": 20
+    },
+    {
+      "rarity": "secret",
+      "detailed": 31,
+      "primitive": 31,
+      "species": "prickle",
+      "base": 11,
+      "effects": 20
+    },
+    {
+      "rarity": "common",
+      "detailed": 20,
+      "primitive": 7,
+      "species": "dunefin",
+      "base": 7,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 20,
+      "primitive": 7,
+      "species": "dunefin",
+      "base": 7,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 25,
+      "primitive": 8,
+      "species": "dunefin",
+      "base": 7,
+      "effects": 1
+    },
+    {
+      "rarity": "epic",
+      "detailed": 36,
+      "primitive": 11,
+      "species": "dunefin",
+      "base": 9,
+      "effects": 2
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 58,
+      "primitive": 26,
+      "species": "dunefin",
+      "base": 9,
+      "effects": 17
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 53,
+      "primitive": 28,
+      "species": "dunefin",
+      "base": 9,
+      "effects": 19
+    },
+    {
+      "rarity": "secret",
+      "detailed": 53,
+      "primitive": 28,
+      "species": "dunefin",
+      "base": 9,
+      "effects": 19
+    },
+    {
+      "rarity": "common",
+      "detailed": 33,
+      "primitive": 9,
+      "species": "crownlet",
+      "base": 9,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 33,
+      "primitive": 9,
+      "species": "crownlet",
+      "base": 9,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 35,
+      "primitive": 11,
+      "species": "crownlet",
+      "base": 9,
+      "effects": 2
+    },
+    {
+      "rarity": "epic",
+      "detailed": 48,
+      "primitive": 14,
+      "species": "crownlet",
+      "base": 11,
+      "effects": 3
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 70,
+      "primitive": 29,
+      "species": "crownlet",
+      "base": 11,
+      "effects": 18
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 79,
+      "primitive": 31,
+      "species": "crownlet",
+      "base": 11,
+      "effects": 20
+    },
+    {
+      "rarity": "secret",
+      "detailed": 65,
+      "primitive": 31,
+      "species": "crownlet",
+      "base": 11,
+      "effects": 20
+    },
+    {
+      "rarity": "common",
+      "detailed": 18,
+      "primitive": 8,
+      "species": "ribbubble",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 18,
+      "primitive": 8,
+      "species": "ribbubble",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 20,
+      "primitive": 10,
+      "species": "ribbubble",
+      "base": 8,
+      "effects": 2
+    },
+    {
+      "rarity": "epic",
+      "detailed": 34,
+      "primitive": 14,
+      "species": "ribbubble",
+      "base": 11,
+      "effects": 3
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 56,
+      "primitive": 29,
+      "species": "ribbubble",
+      "base": 11,
+      "effects": 18
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 65,
+      "primitive": 31,
+      "species": "ribbubble",
+      "base": 11,
+      "effects": 20
+    },
+    {
+      "rarity": "secret",
+      "detailed": 51,
+      "primitive": 31,
+      "species": "ribbubble",
+      "base": 11,
+      "effects": 20
+    },
+    {
+      "rarity": "common",
+      "detailed": 33,
+      "primitive": 8,
+      "species": "starwhirl",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 33,
+      "primitive": 8,
+      "species": "starwhirl",
+      "base": 8,
+      "effects": 0
+    },
+    {
+      "rarity": "rare",
+      "detailed": 34,
+      "primitive": 9,
+      "species": "starwhirl",
+      "base": 8,
+      "effects": 1
+    },
+    {
+      "rarity": "epic",
+      "detailed": 52,
+      "primitive": 11,
+      "species": "starwhirl",
+      "base": 9,
+      "effects": 2
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 74,
+      "primitive": 26,
+      "species": "starwhirl",
+      "base": 9,
+      "effects": 17
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 69,
+      "primitive": 28,
+      "species": "starwhirl",
+      "base": 9,
+      "effects": 19
+    },
+    {
+      "rarity": "secret",
+      "detailed": 69,
+      "primitive": 28,
+      "species": "starwhirl",
+      "base": 9,
+      "effects": 19
+    },
+    {
+      "rarity": "common",
+      "detailed": 30,
+      "primitive": 10,
+      "species": "antlume",
+      "base": 10,
+      "effects": 0
+    },
+    {
+      "rarity": "uncommon",
+      "detailed": 32,
+      "primitive": 12,
+      "species": "antlume",
+      "base": 10,
+      "effects": 2
+    },
+    {
+      "rarity": "rare",
+      "detailed": 33,
+      "primitive": 13,
+      "species": "antlume",
+      "base": 10,
+      "effects": 3
+    },
+    {
+      "rarity": "epic",
+      "detailed": 46,
+      "primitive": 16,
+      "species": "antlume",
+      "base": 12,
+      "effects": 4
+    },
+    {
+      "rarity": "legendary",
+      "detailed": 68,
+      "primitive": 31,
+      "species": "antlume",
+      "base": 12,
+      "effects": 19
+    },
+    {
+      "rarity": "mythic",
+      "detailed": 76,
+      "primitive": 32,
+      "species": "antlume",
+      "base": 12,
+      "effects": 20
+    },
+    {
+      "rarity": "secret",
+      "detailed": 62,
+      "primitive": 32,
+      "species": "antlume",
+      "base": 12,
+      "effects": 20
+    }
+  ],
+  "detailedMax": 90
+}

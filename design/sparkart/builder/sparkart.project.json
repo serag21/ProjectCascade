@@ -1,0 +1,17 @@
+{
+  "name": "SparkArtShowroom",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "SparkArt": { "$path": "SparkArt" }
+    },
+    "ServerScriptService": {
+      "SparkShowroom": { "$path": "Showroom.server.luau" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "SparkShowroomClient": { "$path": "Showroom.client.luau" }
+      }
+    }
+  }
+}

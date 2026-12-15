@@ -1,5 +1,16 @@
 # Game #1 — durable production log
 
+## Local PC session: Studio link, store setup path, Claude Design creatures (2026-12-14)
+
+Branch `claude/meadow-stage1-checkpoint1`, taken over from the cloud session ([handoff](HANDOFF_LOCAL_SESSION.md)).
+
+- **Windows checks:** first run 111/115. Fixed: CRLF checkouts (`.gitattributes` now forces LF) and cp1252 text encoding in the design tools and `roblox_cloud.py`. `tests/test_studio_supervisor.py` still fails on Windows: 0.2 s subprocess deadlines, `os.rename` onto existing files, deleting open files. That supervisor guards unattended Studio testing, which stays disabled; it passes on Linux.
+- **Studio MCP:** not registered with this Claude Code install. `tools/studio_mcp.py` drives `%LOCALAPPDATA%\Roblox\mcp.bat` over stdio. Studio was launched minimized on place 127090454461830 (Edit mode only, no play). It already had batch D's content (`441722445641`), so nothing was installed or saved. The place was then closed and Studio exited normally.
+- **Store setup without an API key:** `roblox_cloud.py --via-studio STUDIO_ID` sends the same requests through Studio's `open_cloud_invoke`. Reads work. Writes need the owner to grant `game-pass:write`, `developer-product:write`, `universe.place:write` and `legacy-universe:manage` and to approve the upload folder `C:\Users\serag\ProjectCascadeUploads`, all in Studio Assistant > Settings > MCP Permissions. Nothing has been created yet; nothing is on sale.
+- **Claude Design creatures (H-33):** the merged showroom art is now the in-game creature look, in primitive mode with the design's rarity ornaments, plus RarityFx effects at design dimensions. Source: `design/sparkart/`. Visual reference: `docs/design/qa/renders/`. Offline: `SparkArt.spec` (1,260 variants) and ScenarioG design assertions. **Not yet rendered in Studio.**
+- **Checks (Windows, Luau CLI from `.tools/luau`):** `python tools/run_checks.py` gave 118/119. The only failure is the Windows-only supervisor suite above. The headless engine suite failed intermittently inside 2 of 5 full runs and passed in all 4 standalone runs. Its summary now names failed scenarios, so the next occurrence identifies the cause.
+- Next: owner grants the Studio permissions above, then the agent runs monetization/audio/store. Studio visual check of the new creatures and the pre-release play test need the owner's permission. Then the store art re-render (`tools/store_art/render.js` still mirrors the legacy parts).
+
 ## Hype release, H1–H3: pen, income, traits, store, zones, storms (2026-12-07)
 
 Branch `claude/meadow-stage1-checkpoint1`. The owner removed intermediate playtest gates; work runs through H1–H5 to a release candidate ([plan](GAME1_HYPE_PLAN.md), [decisions](GAME1_HYPE_DECISIONS.md)).

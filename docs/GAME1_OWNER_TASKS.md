@@ -2,25 +2,16 @@
 
 Most store setup is now automated with Roblox Open Cloud (`tools/roblox_cloud.py`). What is left for you is one permission change, the pre-release test, and the final approvals. Nothing here makes the game public or puts anything on sale.
 
-## 1. Give the Open Cloud key more permissions (about 3 minutes; the only blocking step)
+## 1. Grant Studio's MCP permissions (about 1 minute; the only blocking step)
 
-The agent's session already has an API key for `apis.roblox.com`. It works, but it can only read the experience (checked 2026-12-07: Project Cascade [DEV], universe 10769277416, **PRIVATE**). Creating passes and products and uploading audio and images return `403 Scope not authorized`.
+Since 2026-12-14 no API key is needed. The agent sends the Open Cloud requests through Roblox Studio's own MCP connection (`python tools/roblox_cloud.py <command> --via-studio STUDIO_ID`), signed with your Studio login. Reads already work. In Studio, open **Assistant Settings → MCP Permissions** (the wording Studio’s tool uses) and:
 
-Creator Hub → **Open Cloud → API Keys** → edit that key (or make a new one and replace it in the cloud environment's network secrets, under host `apis.roblox.com`, header `x-api-key`). Restrict it to **Project Cascade [DEV]** and add:
+- allow the scopes `game-pass:write`, `developer-product:write`, `universe.place:write` and `legacy-universe:manage` (`asset:write` and the read scopes are already allowed);
+- add the upload folder `C:\Users\serag\ProjectCascadeUploads`. The tool copies icons, thumbnails and audio there before uploading, so it is the only folder that needs approval.
 
-| Scope (as Open Cloud names it) | Used for |
-| --- | --- |
-| `game-pass:read`, `game-pass:write` | Create the 5 passes (not for sale) |
-| `developer-product:read`, `developer-product:write` | Create the 4 products (not for sale) |
-| `asset:read`, `asset:write` | Upload the original audio |
-| `universe.place:write` | Set the place description |
-| `legacy-universe:manage` | Icon and thumbnails (may be refused for your source language; then it is a manual upload, see 4) |
+The older API-key route still works if you prefer it (`ROBLOX_API_KEY` set in the environment, key restricted to Project Cascade [DEV] with the same scopes).
 
-Creator Hub groups these by API system (Game Passes, Developer Products, Assets, Universe Places, legacy Universe); the labels there may differ slightly.
-
-IP restriction: the cloud session has no fixed IP, so allow `0.0.0.0/0` on this key, or keep the key's IP rule and run the tool from your PC with `ROBLOX_API_KEY` set. Tell the agent when it is done; everything below then runs without you.
-
-## 2. What the agent runs once the key has those permissions
+## 2. What the agent runs once those permissions are granted
 
 ```bash
 python tools/roblox_cloud.py status

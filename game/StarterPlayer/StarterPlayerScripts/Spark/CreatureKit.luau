@@ -5,16 +5,23 @@
 -- Ellipsoids are a Part with a SpecialMesh of type Sphere sized to the part.
 -- Cosmetic only: every catch is decided from server positions.
 local CreatureKit = {}
-local Traits = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Traits"))
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Spark")
+local Traits = require(Shared:WaitForChild("Traits"))
 local RarityFx = require(script.Parent:WaitForChild("RarityFx"))
+local SparkArt = require(script.Parent:WaitForChild("SparkArt"))
+-- Claude Design creature art (generated from design/sparkart/creature_spec.json). If a
+-- species were ever missing there, the legacy Design.Models parts below still build it.
+local CreatureArt = require(Shared:WaitForChild("Design"):WaitForChild("CreatureArt"))
 
 local INK = {27, 36, 64}
 local WHITE = {255, 249, 231}
 local GOLD = {255, 217, 90}
 local BLUSH = {255, 150, 170}
 
--- CreatureView gait family per species (hopper / glider / roller / walker).
-CreatureKit.FAMILY = {pip = "orb", bunvolt = "ears", cubloom = "cube", flutter = "moth"}
+-- Silhouette per species; CreatureView maps it to a gait (hopper / glider / roller / walker).
+CreatureKit.FAMILY = {pip = "orb", bunvolt = "ears", cubloom = "cube", flutter = "moth",
+	sunshell = "shell", ziptail = "comet", prickle = "prism", dunefin = "fin",
+	crownlet = "crown", ribbubble = "ribbon", starwhirl = "star", antlume = "antler"}
 
 local function lerpRgb(a, b, t)
 	return {a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t}
@@ -59,14 +66,19 @@ function CreatureKit.mutationColor(rgb, mutation, partIndex)
 	return rgb
 end
 
--- Roblox: build a model. ctx = {Models, Creatures (Design), scale, golden, traits?, tag?}.
+-- Roblox: build a model. ctx = {Models, Creatures (Design), scale, golden, traits?, tag?, Art?, art?}.
+-- Parts come from the Claude Design art (SparkArt, primitive mode); art = false forces the
+-- legacy Design.Models parts (also the fallback for a species missing from CreatureArt).
 -- traits (hype release) scale the model by size, tint by mutation and add a rarity
 -- tag ("EPIC • $45/s") for Rare and better; tag=false suppresses it (pens).
 function CreatureKit.build(speciesId, ctx)
 	local traits = if ctx.traits then Traits.clean(ctx.traits) else nil
 	local sizeScale = if traits then Traits.SIZES[traits.s].scale else 1
-	local specs = CreatureKit.specs(ctx.Models, speciesId, ctx.scale * sizeScale)
 	local def = ctx.Creatures.byId[speciesId]
+	local art = if def and ctx.art ~= false then SparkArt.plan(ctx.Art or CreatureArt, speciesId, {
+		r = if traits then traits.r else 1, sizeId = if traits then Traits.SIZES[traits.s].id else "normal",
+		sizeScale = sizeScale, m = if traits then traits.m else 1, golden = ctx.golden, scale = ctx.scale}) else nil
+	local specs = if art then {} else CreatureKit.specs(ctx.Models, speciesId, ctx.scale * sizeScale)
 	if not specs or not def then return nil end
 	local model = Instance.new("Model")
 	model.Name = "Spark_" .. speciesId
@@ -80,6 +92,7 @@ function CreatureKit.build(speciesId, ctx)
 	root.CFrame = CFrame.new()
 	root.Parent = model
 	model.PrimaryPart = root
+	if art then SparkArt.build(art, model, root) end
 	for partIndex, spec in ipairs(specs) do
 		local p = Instance.new("Part")
 		-- CreatureView blinks parts named Pupil and squashes the part named Body.
@@ -126,7 +139,8 @@ function CreatureKit.build(speciesId, ctx)
 		local rarity = Traits.RARITIES[traits.r]
 		if traits.r >= 3 and ctx.tag ~= false then
 			local gui = Instance.new("BillboardGui")
-			gui.Name = "RarityTag"; gui.Size = UDim2.fromOffset(150, 40); gui.StudsOffset = Vector3.new(0, 2.6 * ctx.scale * sizeScale + 1, 0)
+			gui.Name = "RarityTag"; gui.Size = UDim2.fromOffset(150, 40)
+			gui.StudsOffset = Vector3.new(0, (if art then art.h else 2.6 * ctx.scale * sizeScale) + 1, 0)
 			gui.MaxDistance = 90; gui.LightInfluence = 0; gui.AlwaysOnTop = traits.r >= 5
 			local label = Instance.new("TextLabel")
 			label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.Font = Enum.Font.BuilderSansExtraBold
@@ -140,7 +154,8 @@ function CreatureKit.build(speciesId, ctx)
 		end
 		-- Rarity effects (C3): ctx.fx = "full" (wild), "lite" (pen/parade/Buddy) or false.
 		if ctx.fx ~= false and traits.r >= 2 then
-			RarityFx.attach(model, {r = traits.r, lite = ctx.fx ~= "full", reduced = ctx.reduced == true, beacon = ctx.beacon})
+			RarityFx.attach(model, {r = traits.r, lite = ctx.fx ~= "full", reduced = ctx.reduced == true, beacon = ctx.beacon,
+				design = if art then art.fx else nil, h = if art then art.h else nil, w = if art then art.w else nil})
 		end
 		if traits.r >= 4 and not model.PrimaryPart:FindFirstChild("RarityGlow") then
 			local light = Instance.new("PointLight")

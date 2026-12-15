@@ -51,7 +51,7 @@ def main() -> int:
     if args.scenario:
         scenarios = [s for s in scenarios if any(name in s.stem for name in args.scenario)]
     workdir = Path(tempfile.mkdtemp(prefix="spark-headless-"))
-    failures = 0
+    failures, failed = 0, []
     try:
         for file in ENGINE.glob("*.luau"):
             shutil.copyfile(file, workdir / file.name)
@@ -67,6 +67,8 @@ def main() -> int:
             print(output.rstrip())
             status = "PASS" if code == 0 else "FAIL"
             failures += code != 0
+            if code != 0:
+                failed.append(scenario.stem)
             print(f"{status} {scenario.stem} exit={code} wall={time.time() - started:.1f}s")
     finally:
         if args.keep:
@@ -74,7 +76,8 @@ def main() -> int:
         else:
             shutil.rmtree(workdir, ignore_errors=True)
     print(f"SparkHeadless: {len(scenarios) - failures}/{len(scenarios)} scenarios passed "
-          "(fake engine: API-validated scripts, virtual time; NOT physics/rendering/replication/real DataStore)")
+          "(fake engine: API-validated scripts, virtual time; NOT physics/rendering/replication/real DataStore)"
+          + (f"; failed: {', '.join(failed)}" if failures else ""))
     return 1 if failures else 0
 
 

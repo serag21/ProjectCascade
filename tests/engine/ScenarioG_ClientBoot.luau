@@ -124,6 +124,24 @@ if fx then for _, d in ipairs(fx:GetDescendants()) do if d:IsA("BasePart") then 
 check(fx ~= nil and fxParts <= 80, "Effect parts within budget (" .. fxParts .. " <= 80)")
 local creaturesFolder = e.workspace:FindFirstChild("SparkCreatures")
 check(creaturesFolder ~= nil and #creaturesFolder:GetChildren() > 0, "Client built creatures from HerdNet v2 (" .. (creaturesFolder and #creaturesFolder:GetChildren() or 0) .. ")")
+-- Claude Design art: every herd model is built by SparkArt (not the legacy parts), keeps
+-- the CreatureView contract (Root primary part, one Body, two Pupils) and the 12 + 20 budget.
+local designModels, contractOk, budgetOk = 0, true, true
+for _, model in ipairs(creaturesFolder and creaturesFolder:GetChildren() or {}) do
+	if model:IsA("Model") and model:GetAttribute("DesignArt") == true then designModels += 1 end
+	local bodies, pupils, parts = 0, 0, 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			parts += 1
+			if d.Name == "Body" then bodies += 1 elseif d.Name == "Pupil" then pupils += 1 end
+		end
+	end
+	if not (model.PrimaryPart and model.PrimaryPart.Name == "Root" and bodies == 1 and pupils == 2) then contractOk = false end
+	if parts > 1 + 12 + 20 then budgetOk = false end
+end
+check(creaturesFolder ~= nil and designModels == #creaturesFolder:GetChildren(), "Every herd model uses the design art (" .. designModels .. ")")
+check(contractOk, "Design models keep Root/Body/2 Pupils")
+check(budgetOk, "Design models within 1 root + 12 base + 20 effect parts")
 print("INFO client fx parts " .. fxParts)
 h:report("client-boot")
 print("PASS ScenarioG_ClientBoot: " .. Harness.count() .. " checks")
