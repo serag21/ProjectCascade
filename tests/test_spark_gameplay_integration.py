@@ -39,6 +39,8 @@ local LoopService=require("./LoopService")
 local DesignTuning=require("./Design/Tuning")
 local DesignCreatures=require("./Design/Creatures")
 local Slice=require("./Design/Slice")
+local ZoneEvents=require("./ZoneEvents")
+local Legends=require("./Legends")
 local LOOP_T=Loop.tuning(DesignTuning)
 local loops=LoopService.new(Loop,LOOP_T,{rate=3})
 local currentRemix={}
@@ -138,6 +140,10 @@ local function test(name,callback)
 end
 """
 CASES = r"""
+-- Main's recentCatches (1 s contest credit) is module state: clear it per case, or
+-- one case's catches turn the next case's first loop into a contest ASSIST.
+local baseTest=test
+test=function(name,callback) table.clear(recentCatches); baseTest(name,callback) end
 local function loop(p,s,claim,area) handleLoop(p,s,claim or ring(6),now,area or 500) end
 test("two contenders cannot duplicate a single creature; the second gets an ASSIST",function()
     local a,b=player(1),player(2);local sa,sb=session(),session();sessions[a]=sa;sessions[b]=sb
@@ -166,11 +172,14 @@ test("techniques come from server data: SNAP from arrival times, TIGHT from the 
     s.lastDashAt=now-0.2
     loop(p,s,nil,100)
     assert(s.challenge.score==43,"SNAP + TIGHT pod = 43 ("..s.challenge.score..")")
+    -- 2 s later, so the second loop is not a contest over the first catch (that
+    -- would be an ASSIST, which loop mode now scores at once).
+    now+=2
     local q,t=player(2),session()
     target(4,0);target(5,1,nil,1);target(6,-1,nil,-1)
     t.lastDashAt=now-2
     loop(q,t,nil,500)
-    assert(t.challenge.score==29,"no SNAP (stale dash) and no TIGHT (large server area)")
+    assert(t.challenge.score==29,"no SNAP (stale dash) and no TIGHT (large server area) ("..t.challenge.score..")")
 end)
 test("an empty loop costs nothing and keeps the chain",function()
     local p,s=player(1),session()
@@ -325,7 +334,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="spark-gameplay-") as directory:
         folder = Path(directory)
         for name in ("Config", "Profile", "Challenge", "Rules", "ArenaRally", "ArenaEvents", "Loadout", "Encounters",
-                     "Progression", "Cycle", "Cosmetics", "Remix", "Trial", "Loop", "GroundMap", "RoundRecap", "Traits", "Tycoon", "Shop", "MonetizationIds"):
+                     "Progression", "Cycle", "Cosmetics", "Remix", "Trial", "Loop", "GroundMap", "RoundRecap", "Traits", "Tycoon", "Shop", "MonetizationIds",
+                     "ZoneEvents", "Legends"):
             shutil.copyfile(ROOT / f"game/ReplicatedStorage/Spark/{name}.luau", folder / f"{name}.luau")
         shutil.copyfile(ROOT / "game/ServerScriptService/Spark/LoopService.luau", folder / "LoopService.luau")
         shutil.copytree(ROOT / "game/ReplicatedStorage/Spark/Design", folder / "Design")
