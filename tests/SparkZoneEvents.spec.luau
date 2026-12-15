@@ -1,4 +1,4 @@
--- Zone events (2026-12-15): Fizz Geysers, Aurora Starfall, Legends schedule and
+-- Zone events (2026-12-14): Fizz Geysers, Aurora Starfall, Legends schedule and
 -- movement, and the First Spark contest rules (schedule, course, photo finish,
 -- crown, daily cap). Pure modules only; Main's wiring is covered by ScenarioV.
 local ZoneEvents=require("../game/ReplicatedStorage/Spark/ZoneEvents")

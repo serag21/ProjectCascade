@@ -174,7 +174,7 @@ do
 	local ok,reason=LoopService.validate(svc,sess,{poly=ring},11.6+24*0.09,nil,nil)
 	check(ok,"a ring after a pause validates: "..tostring(reason))
 end
--- Walk, pause, then ring (2026-12-15, found by ScenarioV): the stretch between the
+-- Walk, pause, then ring (2026-12-14, found by ScenarioV): the stretch between the
 -- last step and the pause must not read as a gap either.
 do
 	local svc,sess=service(),LoopService.session()

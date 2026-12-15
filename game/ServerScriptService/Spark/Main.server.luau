@@ -593,7 +593,7 @@ local function stepStarfall(state,fall,arenaIndex,ownerId,draw,now,notify)
 			if c.biome==arenaIndex and not c.claimed and not c.starterOwner and not c.runner and c.trialOwner==ownerId
 				and Vector3.new(c.position.X-center.X,0,c.position.Z-center.Z).Magnitude<=Encounters.StarfallRadius then
 				-- Herd clock (Herd.step compares herdNow): an os.clock deadline here kept
-				-- dazed Sparks frozen for the rest of a Daily Stampede run (fixed 2026-12-15).
+				-- dazed Sparks frozen for the rest of a Daily Stampede run (fixed 2026-12-14).
 				c.dazedUntil=arenaClock()+Encounters.DazeSeconds; dazed+=1
 			end
 		end
@@ -735,7 +735,7 @@ end
 -- whole server. Rate limited so a lucky streak never spams banners.
 Desire.spawnQueue={}
 -- One limiter per kind (arrivals, catches): an arrival banner never swallows the
--- catch of the same Spark a few seconds later (found 2026-12-15, ScenarioT).
+-- catch of the same Spark a few seconds later (found 2026-12-14, ScenarioT).
 Desire.lastAnnounce={spawn={zone={},server=-math.huge},catch={zone={},server=-math.huge}}
 function Desire.queueSpawn(c,scope)
 	if #Desire.spawnQueue<8 then table.insert(Desire.spawnQueue,{c=c,scope=scope,at=os.clock()}) end
@@ -1567,7 +1567,7 @@ local function creditContest(otherPlayer,session,now,position)
 	local ok,points=Challenge.award(session.challenge,now,"contest")
 	if ok then feedback(otherPlayer,"Assist",string.format("ASSIST! +%d style • teamwork",points),nil,position,{tags={"ASSIST"},points=points}) end
 end
--- BEGIN ZONE EVENT REWARDS (2026-12-15). Legends: every player whose loop went round
+-- BEGIN ZONE EVENT REWARDS (2026-12-14). Legends: every player whose loop went round
 -- the whole body is a contributor; on the last wrap each gets an album stamp, a
 -- Legend Token, round points for their wrap share (min 50 %) and the Legend in
 -- their pen. Golden Runaway: every contributor receives the catch (events.json).
@@ -2528,7 +2528,7 @@ local function eventPlan(biome,cycle)
 	return {bud=anchor and DesignArenas.feature(def,anchor.feature),
 		route=routes[(cycle%math.max(1,#routes))+1]}
 end
--- BEGIN ZONE EVENTS (2026-12-15): each zone's own Sparks in its events, Fizz
+-- BEGIN ZONE EVENTS (2026-12-14): each zone's own Sparks in its events, Fizz
 -- Geysers (Canyon), the shared Aurora Starfall, the Legends and the First Spark.
 -- Schedules are pure (ZoneEvents, Legends; tests/SparkZoneEvents.spec).
 Zone.STAMPEDE_KINDS={{"pip","bunvolt","cubloom"},{"ziptail","sunshell","prickle"},{"crownlet","ribbubble","starwhirl"}}

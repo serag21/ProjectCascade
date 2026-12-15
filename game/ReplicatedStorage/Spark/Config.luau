@@ -60,7 +60,7 @@ local Config = {
 	-- Hype release (H3): Spark Storm (schedule in Storm.luau). burst = extra
 	-- storm-rolled Sparks per occupied zone at the start of each storm.
 	Storm = {enabled = true, burst = 4, megaBurst = 6},
-	-- Zone events (2026-12-15): each zone's signature event (Fizz Geysers in the
+	-- Zone events (2026-12-14): each zone's signature event (Fizz Geysers in the
 	-- Canyon, Starfall in the Aurora), the shared co-op Legends and the hourly First
 	-- Spark contest. Schedules: ZoneEvents.luau. Turn one off here to remove it.
 	ZoneEvents = {geysers = true, starfall = true, legends = true, firstSpark = true},

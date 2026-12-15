@@ -104,7 +104,7 @@ Cosmetics.RankTitles = {
 	{id="title_maestro", name="Dash Maestro", rank=40},
 	{id="title_royalty", name="Parade Royalty", rank=45},
 	{id="title_legend", name="Living Legend", rank=50},
-	-- Zone events (2026-12-15): earned titles (Progression.earned; never sold).
+	-- Zone events (2026-12-14): earned titles (Progression.earned; never sold).
 	{id="title_sparkbearer", name="Sparkbearer", earn={crowns=1}, hint="Win a First Spark crown"},
 	{id="title_legendtamer", name="Legend Tamer", earn={legends="all"}, hint="Help catch all three Legends"},
 }

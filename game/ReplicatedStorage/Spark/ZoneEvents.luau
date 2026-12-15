@@ -1,4 +1,4 @@
--- Zone events (2026-12-15): pure schedules and rules for each zone's signature
+-- Zone events (2026-12-14): pure schedules and rules for each zone's signature
 -- event, the shared Legends and the hourly First Spark contest. Main owns
 -- spawning, rewards and messages; this module only decides when, where and who,
 -- identically on every server, so it is tested offline (tests/SparkZoneEvents.spec).

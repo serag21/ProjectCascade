@@ -373,7 +373,7 @@ function Challenge.award(state, now, kind)
 		state.assists+=1; points=math.floor(ASSIST_BONUS*state.rules.herdMultiplier)
 	end
 	if state.loopMode then
-		-- Loop model (2026-12-15 fix): there is no carried style bonus to bank (loop
+		-- Loop model (2026-12-14 fix): there is no carried style bonus to bank (loop
 		-- banks zero pendingBonus), so teamwork points are secured at once instead of
 		-- silently vanishing at the next bank.
 		local applied=math.min(points,MAX_SCORE-state.score)

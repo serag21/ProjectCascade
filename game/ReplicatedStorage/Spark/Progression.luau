@@ -142,7 +142,7 @@ Progression.Trails = {
 	{id="legendtrail", name="Legend Comet", milestone="legend_trio", tier=4, design="comet", colors={{255,214,90},{255,255,255}}},
 	{id="mythictrail", name="Mythic Wake", milestone="mythic", tier=5, design="prism", colors={{120,80,200},{255,140,255}}},
 	{id="voidtrail", name="Void Static", milestone="secret", tier=5, design="bolt", colors={{40,30,70},{170,255,255}}},
-	-- Zone events (2026-12-15): earned only (never sold). Legend trails need 3 of that
+	-- Zone events (2026-12-14): earned only (never sold). Legend trails need 3 of that
 	-- Legend's tokens; First Spark trails need crowns or embers (Progression.earned).
 	{id="petalparade", name="Petal Parade", earn={legend="grandbloom", tokens=3}, tier=4, design="bubbles",
 		colors={{255,170,210},{150,240,150}}, hint="Help catch the Grandbloom 3 times (Pop Meadow Legend)"},
@@ -490,7 +490,7 @@ function Progression.claimGoal(profile, id)
 	return true, message, glow
 end
 
--- Zone-event unlocks (2026-12-15), from profile.events counters (Profile v5):
+-- Zone-event unlocks (2026-12-14), from profile.events counters (Profile v5):
 -- {legend=id, tokens=n} | {crowns=n} (all zones) | {embers=n} | {legends="all"} (a
 -- stamp from every Legend). Derived, so nothing has to be granted or re-granted.
 function Progression.earned(profile, earn)

@@ -1,4 +1,4 @@
--- LegendArt (2026-12-15): primitive-mode art for the three Legends, in the same
+-- LegendArt (2026-12-14): primitive-mode art for the three Legends, in the same
 -- format as the generated Design.CreatureArt so SparkArt.plan/build make them.
 -- Hand-authored from the design silhouettes (design/fable/data/creatures.json
 -- legends: height, width, read). Not from the Claude Design handoff: a stand-in

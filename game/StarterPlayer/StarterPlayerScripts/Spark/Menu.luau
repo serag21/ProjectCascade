@@ -826,7 +826,7 @@ function Menu.new(ctx)
 		end
 	end
 	renderers.Goals = function(d, p)
-		-- Zone events (2026-12-15): when the First Spark and the next Legend come, and
+		-- Zone events (2026-12-14): when the First Spark and the next Legend come, and
 		-- progress toward the event trails. Lines come from ZoneFx (client).
 		local zoneLines = if ctx.zoneLines then ctx.zoneLines(p) else {}
 		if #zoneLines > 0 then

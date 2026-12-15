@@ -32,13 +32,22 @@ for _,item in ipairs(Cosmetics.Items) do
 	end
 	-- Exactly one way to obtain each non-default item.
 	local ways=(if item.default then 1 else 0)+(if item.price then 1 else 0)+(if item.achievement then 1 else 0)
-		+(if item.rank and not item.price and not item.achievement and not item.default then 1 else 0)
+		+(if item.earn then 1 else 0)
+		+(if item.rank and not item.price and not item.achievement and not item.default and not item.earn then 1 else 0)
 	equal(ways,1,"One unlock path for "..item.id)
 	if item.default then check(item.rank==nil and item.price==nil and item.achievement==nil,"Default is free: "..item.id) end
 	if item.rank then check(item.rank%1==0 and item.rank>=2 and item.rank<=Progression.MaxRank,"Rank in 2..50: "..item.id) end
 	if item.price then check(item.price%1==0 and item.price>=1000 and item.price<=15000,"Price 1,000..15,000: "..item.id) end
 	if item.achievement then check(Progression.AchievementById[item.achievement]~=nil,"Achievement exists for "..item.id) end
-	if item.category=="title" then check(item.rank and not item.price and not item.achievement,"Rank titles are rank-only") end
+	if item.category=="title" then check((item.rank or item.earn) and not item.price and not item.achievement,"Titles come from rank or zone events, never bought") end
+	-- Zone-event items (Profile v5): derived from the events block, with a how-to hint.
+	if item.earn then
+		check(type(item.hint)=="string" and #item.hint>0,"Earned item says how to earn it: "..item.id)
+		check(not Progression.earned({events={legends={},tokens={},crowns={},crownDays={},embers=0}},item.earn),"Not earned on a new profile: "..item.id)
+		local full={events={legends={grandbloom=1,thunderhoof=1,borealynx=1},tokens={grandbloom=3,thunderhoof=3,borealynx=3},
+			crowns={meadow=3},crownDays={},embers=4}}
+		check(Progression.earned(full,item.earn),"Earnable from zone events: "..item.id)
+	end
 end
 for category,count in pairs(perCategory) do check(count>=minimum[category],category.." count "..count.." >= "..minimum[category]) end
 local mapped=0; for _ in pairs(ById) do mapped+=1 end

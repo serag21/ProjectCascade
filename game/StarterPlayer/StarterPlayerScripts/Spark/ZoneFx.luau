@@ -1,4 +1,4 @@
--- ZoneFx (2026-12-15): the client side of the zone events: Fizz Geysers (Canyon),
+-- ZoneFx (2026-12-14): the client side of the zone events: Fizz Geysers (Canyon),
 -- the Aurora Starfall, the Legends and the hourly First Spark. Cosmetic only: the
 -- server decides every daze, launch, wrap, ring and reward (Main + ZoneEvents).
 -- The First Spark is not in the herd packets: the client flies its own copy of the

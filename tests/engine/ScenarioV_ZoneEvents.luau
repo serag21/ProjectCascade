@@ -1,5 +1,5 @@
 --!nocheck
--- (v) Zone events through the real server (2026-12-15): the hourly First Spark
+-- (v) Zone events through the real server (2026-12-14): the hourly First Spark
 -- (two players: rings, crown, assist, Sparkbearer, daily stamp), a co-op Legend
 -- (Studio F3; shared wraps, Pips, shared catch into both pens, tokens), Fizz
 -- Geysers in Canyon (telegraph, erupt, launch) and the Aurora Starfall (six

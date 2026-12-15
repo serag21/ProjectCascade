@@ -45,7 +45,7 @@ function LoopService.record(svc, sess, x, z, t, g)
 	if last and (x - last.x) ^ 2 + (z - last.z) ^ 2 < svc.minStep * svc.minStep then
 		-- Standing still is continuous presence, not a hole: every 0.5 s a sample is
 		-- added at the standing spot, so a pause before a ring never reads as a path
-		-- gap (found in WP-06). (Until 2026-12-15 the last sample's time was moved
+		-- gap (found in WP-06). (Until 2026-12-14 the last sample's time was moved
 		-- forward instead, which opened a gap BEHIND it: walk, pause 1-4 s, then ring
 		-- quickly was rejected as "path-gap". Found by ScenarioV.) No bank-ring test
 		-- for a standing sample: nil is returned.
