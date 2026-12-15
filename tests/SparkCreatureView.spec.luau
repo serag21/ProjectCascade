@@ -387,6 +387,26 @@ late.attributes.CreatureId = 40
 run(20, true)
 check(view.stats().pending == 0 and view.stats().tracked == 3 + #startlers, "late CreatureId picked up")
 
+-- A burrowed Dune Fin (state 14) stays sunk at any distance: the far path used to
+-- draw its whole body on the sand.
+do
+	local fin = fakeModel(50, "fin")
+	view.track(fin)
+	for k = 0, 3 do
+		view.ingest({arena = 1, origin = origin, clock = 200 + 0.1 * k, receivedAt = now + 0.1 * k,
+			entries = {{id = 50, x = 250, z = 0, heading = 0, flags = 0, state = 14}}})
+	end
+	local before = fin.pivots
+	run(60, false)
+	check(fin.pivots > before and fin.pivots - before <= 10, "far burrowed creature: position-only updates")
+	check(fin.cf.y < 2.2 - 1, "far burrowed creature is drawn under the sand (y " .. tostring(fin.cf.y) .. ")")
+	view.ingest({arena = 1, origin = origin, clock = 200.5, receivedAt = now,
+		entries = {{id = 50, x = 250, z = 0, heading = 0, flags = 0, state = 5}}})
+	run(60, false)
+	check(fin.cf.y == 2.2, "back on the sand when it surfaces")
+	view.untrack(fin)
+end
+
 -- Untrack + destroy restore state and release pooled instances.
 view.untrack(late)
 check(view.stats().tracked == 2 + #startlers, "untrack removes model")

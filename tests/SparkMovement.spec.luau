@@ -90,6 +90,90 @@ do
 	equal(SparkCamera.alpha(1,0),1)
 end
 
+-- Camera pull-in (2026-12-14): terrain and cliff faces pull the camera in front of
+-- them; fading occluders, rocks and transparent parts never do.
+do
+	local V={}
+	V.__index=function(v,k)
+		if k=="Magnitude" then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z) end
+		if k=="Dot" then return function(a,b) return a.X*b.X+a.Y*b.Y+a.Z*b.Z end end
+		return nil
+	end
+	local function v3(x,y,z) return setmetatable({X=x,Y=y,Z=z},V) end
+	V.__add=function(a,b) return v3(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+	V.__sub=function(a,b) return v3(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+	V.__mul=function(a,b) if type(a)=="number" then a,b=b,a end return v3(a.X*b,a.Y*b,a.Z*b) end
+	V.__div=function(a,b) return v3(a.X/b,a.Y/b,a.Z/b) end
+	local function inst(class,props)
+		local o=props or {}
+		o.attrs=o.attrs or {}
+		o.IsA=function(self,name) return name==class or (name=="BasePart" and class=="Part") end
+		o.GetAttribute=function(self,name) return self.attrs[name] end
+		return o
+	end
+	local terrain=inst("Terrain")
+	local cliffModel=inst("Model",{attrs={FeatureType="cliff_line"}})
+	local fadeModel=inst("Model",{attrs={FeatureType="cliff_circle",Occluder=true}})
+	local rockModel=inst("Model",{attrs={FeatureType="rock"}})
+	local cliff=inst("Part",{Transparency=0,Parent=cliffModel})
+	local collider=inst("Part",{Transparency=1,Parent=cliffModel})
+	local butte=inst("Part",{Transparency=0,Parent=fadeModel})
+	local rock=inst("Part",{Transparency=0,Parent=rockModel})
+	check(SparkCamera.blocksView(terrain),"terrain blocks the view")
+	check(SparkCamera.blocksView(cliff),"a visible cliff face blocks the view")
+	check(not SparkCamera.blocksView(collider),"an invisible collider never pulls the camera in")
+	check(not SparkCamera.blocksView(butte),"an Occluder feature fades instead")
+	check(not SparkCamera.blocksView(rock),"rocks, trees and signs never pull the camera in")
+	check(not SparkCamera.blocksView(nil),"no hit")
+	-- A 38-stud line straight up the +z/+y diagonal; hits are placed along it.
+	local head,cam=v3(0,2,0),v3(0,2+38*math.sin(math.rad(46)),38*math.cos(math.rad(46)))
+	local unit=(cam-head)/38
+	local function caster(hits)
+		local calls=0
+		return function(origin,direction)
+			calls+=1
+			for _,h in ipairs(hits) do
+				local at=(h.at*unit+head-origin):Dot(unit)
+				if at>=-1e-9 and at<=direction.Magnitude then return {Position=head+unit*h.at,Instance=h.inst} end
+			end
+			return nil
+		end,function() return calls end
+	end
+	local blocks=SparkCamera.blocksView
+	equal(SparkCamera.clearance(head,cam,caster({}),blocks,2.5),1,"nothing in the way: full distance")
+	near(SparkCamera.clearance(head,cam,caster({{at=10,inst=terrain}}),blocks,2.5),9/38,1e-9,"terrain at 10 studs: camera 1 stud in front of it")
+	near(SparkCamera.clearance(head,cam,caster({{at=6,inst=butte},{at=20,inst=cliff}}),blocks,2.5),19/38,1e-9,"steps through a fading occluder to the cliff behind it")
+	near(SparkCamera.clearance(head,cam,caster({{at=1,inst=terrain}}),blocks,2.5),2.5/38,1e-9,"never closer than PULL_MIN")
+	equal(SparkCamera.clearance(head,cam,caster({{at=8,inst=rock},{at=12,inst=collider}}),blocks,2.5),1,"rocks and colliders alone: full distance")
+	equal(SparkCamera.clearance(head,head,caster({{at=0,inst=terrain}}),blocks,2.5),1,"degenerate line")
+	-- The ray only meets terrain and visible, non-fading cliff and plateau parts.
+	local function holder(children) return {GetChildren=function() return children end} end
+	local function feature(attrs,parts)
+		local m=inst("Model",{attrs=attrs})
+		m.GetChildren=function() return parts end
+		m.GetDescendants=function() return parts end
+		return m
+	end
+	local face=inst("Part",{Transparency=0})
+	local hidden=inst("Part",{Transparency=1})
+	local top=inst("Part",{Transparency=0})
+	local fadeFace=inst("Part",{Transparency=0})
+	local tree=inst("Part",{Transparency=0})
+	local world=holder({holder({feature({FeatureType="cliff_line"},{face,hidden}),feature({FeatureType="plateau"},{top}),
+		feature({FeatureType="plateau",Occluder=true},{fadeFace}),feature({FeatureType="landmark_tree"},{tree})})})
+	local list=SparkCamera.blockers(world,terrain)
+	equal(#list,3,"terrain + the visible cliff face + the plateau top")
+	check(list[1]==terrain and table.find(list,face)~=nil and table.find(list,top)~=nil,"the right parts")
+	check(table.find(list,hidden)==nil and table.find(list,fadeFace)==nil and table.find(list,tree)==nil,"never colliders, fading features or props")
+	-- Easing: in fast, out slowly; settles on the target.
+	local inStep=SparkCamera.ease(1,0.3,1/60)
+	local outStep=SparkCamera.ease(0.3,1,1/60)
+	check(1-inStep>(outStep-0.3)*3,"pulls in much faster than it eases out")
+	local v=1
+	for _=1,120 do v=SparkCamera.ease(v,0.3,1/60) end
+	near(v,0.3,1e-6,"settles in 2 s")
+end
+
 -- Ribbon claim bookkeeping: rate limit 3/s, slip after resultTimeout, in-order results.
 do
 	local T=Loop.tuning(Tuning)

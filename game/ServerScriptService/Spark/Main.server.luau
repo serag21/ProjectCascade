@@ -3121,6 +3121,20 @@ function stepHerd(step,herdNow,_now)
 			if c.legend then
 				-- Legends follow their own route script (Legends.luau), not a herd behaviour.
 				Legends.step(c,step,herdNow)
+				-- Borealynx: the lake marker it rests on, or glides or blinks to, glows.
+				local lg=c.lg
+				if c.legend=="borealynx" and lg and lg.points then
+					local p=lg.points[lg.leg]
+					if not lg.blinkAt and not (lg.pauseUntil and herdNow<lg.pauseUntil) then
+						local n=lg.leg+lg.dir
+						if n<1 or n>#lg.points then n=lg.leg-lg.dir end
+						p=lg.points[n] or p
+					end
+					for id,f in pairs(ctx.habitat.features or {}) do
+						if p and f.type=="lake_marker" and (f.x-p[1])^2+(f.z-p[2])^2<=9 then glow[id]=true end
+					end
+					glow.lakeOwned=true
+				end
 			elseif c.firstSpark then
 				-- The First Spark flies its course (ZoneEvents); catchable only at rest.
 				local fs=Zone.firstSparks[biome]
@@ -3157,23 +3171,30 @@ function stepHerd(step,herdNow,_now)
 			if c.glowFeature then glow[c.glowFeature]=true end
 		end
 		-- Landing telegraphs: a Flutterwink's target perch, a Zip Tail's next rest
-		-- stone and a Dune Fin's next mound glow ahead of time (Glow attribute).
+		-- stone, a Dune Fin's next mound and the Borealynx's lake marker glow
+		-- ahead of time (Glow attribute; Decor animates them on the client). Lake
+		-- markers are only written while a Borealynx is out, then reset once.
 		if arena.model then
 			if not ctx.glowModels then
-				ctx.glowModels={}
+				ctx.glowModels,ctx.lakeIds={},{}
 				local ids={}
 				for _,perch in ipairs(ctx.habitat.perches) do table.insert(ids,perch.id) end
 				for id,f in pairs(ctx.habitat.features or {}) do
-					if f.type=="rest_stone" or f.type=="mound" then table.insert(ids,id) end
+					if f.type=="rest_stone" or f.type=="mound" or f.type=="lake_marker" then table.insert(ids,id) end
+					if f.type=="lake_marker" then ctx.lakeIds[id]=true end
 				end
 				for _,id in ipairs(ids) do
 					local model=arena.model:FindFirstChild(id) or arena.model:FindFirstChild(id,true)
 					if model then ctx.glowModels[id]=model end
 				end
 			end
+			local lakes=glow.lakeOwned==true or ctx.lakeLit==true
 			for id,model in pairs(ctx.glowModels) do
-				if (model:GetAttribute("Glow")==true)~=(glow[id]==true) then model:SetAttribute("Glow",glow[id]==true) end
+				if (lakes or not ctx.lakeIds[id]) and (model:GetAttribute("Glow")==true)~=(glow[id]==true) then
+					model:SetAttribute("Glow",glow[id]==true)
+				end
 			end
+			ctx.lakeLit=glow.lakeOwned==true
 		end
 	end
 end

@@ -4,11 +4,19 @@
 -- clamped and stepped by the [ and ] debug presets. Position smoothing 0.12 s;
 -- never rolls, never shakes. CameraType is Scriptable only while active;
 -- Classic restores the Roblox camera with zoom clamped 28..55.
+-- Pull-in (2026-12-14, Canyon/Aurora cliffs): Terrain can't fade and the cliff
+-- faces don't (Decor fades parts of features flagged Occluder), so when terrain
+-- or a cliff face hides the player, the camera slides in front of it along the
+-- head-to-camera line: in fast (0.06 s), back out slowly (0.35 s), never closer
+-- than PULL_MIN studs. Nothing else (trees, rocks, signs) moves it.
 local SparkCamera = {}
 
 SparkCamera.SMOOTH = 0.12
 SparkCamera.CLASSIC_ZOOM = {28, 55}
 SparkCamera.LONG_RIBBON = 55
+SparkCamera.PULL_MIN = 2.5
+SparkCamera.PULL_IN, SparkCamera.PULL_OUT = 0.06, 0.35
+SparkCamera.CLIFF_TYPES = {cliff_line = true, plateau = true}
 
 -- Pure: camera offset from the focus point for yaw/pitch (radians) and distance.
 function SparkCamera.offset(yaw, pitch, distance)
@@ -25,6 +33,70 @@ end
 function SparkCamera.alpha(dt, tau)
 	if tau <= 0 then return 1 end
 	return 1 - math.exp(-dt / tau)
+end
+
+-- Does a raycast hit on `inst` hide the player in a way nothing else fixes?
+-- Terrain, or a visible part of a cliff or plateau feature that is not flagged
+-- Occluder (those fade instead).
+function SparkCamera.blocksView(inst)
+	if inst == nil then return false end
+	if inst:IsA("Terrain") then return true end
+	if not inst:IsA("BasePart") or inst.Transparency >= 0.5 then return false end
+	local cliff = false
+	local node = inst.Parent
+	while node ~= nil and node ~= workspace do
+		if node:GetAttribute("Occluder") == true then return false end
+		if SparkCamera.CLIFF_TYPES[node:GetAttribute("FeatureType")] then cliff = true end
+		node = node.Parent
+	end
+	return cliff
+end
+
+-- Pure: fraction (0..1] of the head-to-camera line that is clear. `cast(origin,
+-- direction)` returns a hit {Position, Instance} or nil; hits that don't block
+-- the view are stepped through (up to 4). Never shorter than minDistance.
+function SparkCamera.clearance(head, camera, cast, blocks, minDistance)
+	local line = camera - head
+	local length = line.Magnitude
+	if length < 1e-3 then return 1 end
+	local unit = line / length
+	local origin, travelled = head, 0
+	for _ = 1, 4 do
+		local hit = cast(origin, unit * (length - travelled))
+		if not hit then return 1 end
+		local at = (hit.Position - head):Dot(unit)
+		if blocks(hit.Instance) then
+			return math.clamp((at - 1) / length, math.min(1, minDistance / length), 1)
+		end
+		travelled = at + 0.05
+		if travelled >= length then return 1 end
+		origin = head + unit * travelled
+	end
+	return 1
+end
+
+-- Pure: ease the pull toward `want`: in fast, out slowly.
+function SparkCamera.ease(current, want, dt)
+	local tau = if want < current then SparkCamera.PULL_IN else SparkCamera.PULL_OUT
+	return current + (want - current) * SparkCamera.alpha(dt, tau)
+end
+
+-- What the pull-in ray may hit: Terrain and the visible parts of cliff and
+-- plateau features (not their invisible colliders, which sit inside the faces,
+-- nor features that fade). Arena models are SparkWorld's children; features are
+-- theirs.
+function SparkCamera.blockers(world, terrain)
+	local list = {terrain}
+	for _, arena in ipairs(world:GetChildren()) do
+		for _, feature in ipairs(arena:GetChildren()) do
+			if SparkCamera.CLIFF_TYPES[feature:GetAttribute("FeatureType")] and feature:GetAttribute("Occluder") ~= true then
+				for _, item in ipairs(feature:GetDescendants()) do
+					if item:IsA("BasePart") and item.Transparency < 0.5 then table.insert(list, item) end
+				end
+			end
+		end
+	end
+	return list
 end
 
 function SparkCamera.new(ctx)
@@ -144,6 +216,28 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 		self.currentDistance = if self.currentDistance then self.currentDistance + (distance - self.currentDistance) * SparkCamera.alpha(dt, 0.4) else distance
 		local ox, oy, oz = SparkCamera.offset(self.yaw, self.pitch, self.currentDistance)
 		local position = self.focus + Vector3.new(ox, oy, oz)
+		-- Pull-in: cast from the head (never inside terrain, unlike the look-ahead
+		-- focus) to the wanted position against Terrain and the arena models.
+		local head = root.Position + Vector3.new(0, 2, 0)
+		local world = workspace:FindFirstChild("SparkWorld")
+		local clear = 1
+		if world then
+			-- The blocker list is rebuilt every 10 s (arenas build after the client starts).
+			local clock = os.clock()
+			if self.rayWorld ~= world or clock >= (self.rayRefresh or 0) then
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = SparkCamera.blockers(world, workspace.Terrain)
+				params.IgnoreWater = true
+				self.rayParams, self.rayWorld, self.rayRefresh = params, world, clock + 10
+			end
+			local params = self.rayParams
+			clear = SparkCamera.clearance(head, position, function(origin, direction)
+				return workspace:Raycast(origin, direction, params)
+			end, SparkCamera.blocksView, SparkCamera.PULL_MIN)
+		end
+		self.pull = SparkCamera.ease(self.pull or clear, clear, dt)
+		if self.pull < 0.999 then position = head + (position - head) * self.pull end
 		camera.CFrame = CFrame.lookAt(position, self.focus)
 		local kick = if os.clock() < self.kickUntil and ctx.tuning.dash.fovKickDegrees then ctx.tuning.dash.fovKickDegrees else 0
 		camera.FieldOfView = self.fov + kick

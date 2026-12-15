@@ -521,6 +521,22 @@ for _, f in ipairs(h:feedbackOf(a, "Event")) do
 	if type(f.extra) == "table" and f.extra.legend == "borealynx" and f.extra.spawned then borealynxEvent = f end
 end
 check(borealynxEvent ~= nil and borealynxEvent.extra.need == 2, "alone, the Borealynx needs 2 wraps")
+-- The lake marker it rests on (or glides to) glows; exactly one at a time.
+do
+	local auroraModel = h.world:FindFirstChild("aurora")
+	local lit, most = 0, 0
+	for _ = 1, 40 do
+		e.advance(0.1)
+		local count = 0
+		for _, f in ipairs(Arenas.aurora.features) do
+			local m = f.type == "lake_marker" and auroraModel and auroraModel:FindFirstChild(f.id)
+			if m and m:GetAttribute("Glow") == true then count += 1 end
+		end
+		if count > 0 then lit += 1 end
+		most = math.max(most, count)
+	end
+	check(lit >= 35 and most == 1, string.format("one lake marker glows ahead of the Borealynx (%d/40 ticks, max %d)", lit, most))
+end
 local markers = {}
 for _, p in ipairs(worldRoute(Arenas.aurora, "legend_glide", V3.new(600, 0, 0))) do table.insert(markers, V3.new(p[1], 0, p[2])) end
 soloWraps, tries = 0, 0
@@ -530,6 +546,15 @@ while tries < 14 and not caughtBy(a, "borealynx") and modelOf("borealynx") ~= ni
 end
 print(string.format("INFO borealynx solo: %d wraps in %d tries", soloWraps, tries))
 check(caughtBy(a, "borealynx"), "one player alone catches the Borealynx")
+do
+	e.advance(0.3)
+	local auroraModel, lit = h.world:FindFirstChild("aurora"), 0
+	for _, f in ipairs(Arenas.aurora.features) do
+		local m = f.type == "lake_marker" and auroraModel and auroraModel:FindFirstChild(f.id)
+		if m and m:GetAttribute("Glow") == true then lit += 1 end
+	end
+	check(lit == 0, "the lake markers go dark once the Borealynx is caught")
+end
 local blinked = false
 for _, f in ipairs(h:feedbackOf(a, "Event")) do
 	if type(f.extra) == "table" and f.extra.legend == "borealynx" and f.extra.reaction == "blink" then blinked = true end

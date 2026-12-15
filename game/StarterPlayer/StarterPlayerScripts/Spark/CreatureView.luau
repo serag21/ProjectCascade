@@ -533,6 +533,17 @@ function CreatureView.new(ctx)
 		return ghostCf[key]
 	end
 
+	-- How far a burrowed (code 14) creature sinks: from the model's height, once
+	-- per model (the fin is about the top half).
+	local function sinkDepth(rec)
+		if rec.sinkModel ~= rec.model then
+			rec.sinkModel = rec.model
+			local ok, size = pcall(function() return rec.model:GetExtentsSize() end)
+			rec.sinkDepth = if ok and typeof(size) == "Vector3" then clamp(size.Y * 0.47, 1.2, 4) else 2.4
+		end
+		return rec.sinkDepth or 2.4
+	end
+
 	local function renderOne(rec, now, dt, frame)
 		local model = rec.model
 		local a, b = rec.a, rec.b
@@ -582,7 +593,9 @@ function CreatureView.new(ctx)
 			rec.wasFull = false
 			if now < rec.nextFar then return end
 			rec.nextFar = now + (if d2 > frame.distantR2 then CreatureView.DistantInterval else frame.farInterval)
-			local pos = newVector3(px, baseY, pz)
+			-- A burrowed Dune Fin stays under the sand at any distance (only the fin shows).
+			local y = if e.state == 14 then baseY - sinkDepth(rec) - (rec.hover or 0) else baseY
+			local pos = newVector3(px, y, pz)
 			local cf = lookAt(pos, newVector3(px + math.cos(e.heading), baseY, pz + math.sin(e.heading)))
 			model:PivotTo(cf)
 			rec.cf = cf
@@ -653,13 +666,7 @@ function CreatureView.new(ctx)
 		elseif code == 5 then bob, spin = 0, 0
 		elseif code == 9 and fam ~= "hopper" then pitch = 0.3
 		elseif code == 14 then
-			if rec.sinkModel ~= rec.model then
-				-- Sink depth from the model's height, once per model (fin ~ the top half).
-				rec.sinkModel = rec.model
-				local ok, size = pcall(function() return rec.model:GetExtentsSize() end)
-				rec.sinkDepth = if ok and typeof(size) == "Vector3" then clamp(size.Y * 0.47, 1.2, 4) else 2.4
-			end
-			bob, squash, pitch, spin = -(rec.sinkDepth or 2.4) - (rec.hover or 0), 1, 0, 0
+			bob, squash, pitch, spin = -sinkDepth(rec) - (rec.hover or 0), 1, 0, 0
 			if not reduced then lean = math.sin(now * 2.2 + rec.seed) * 0.06 end
 		elseif code == 15 then
 			pitch, squash, bob = 0.3, 0.92, 0
