@@ -29,6 +29,8 @@ local Tycoon = require(Shared.Tycoon)
 local Shop = require(Shared.Shop)
 local Storm = require(Shared.Storm)
 local Collection = require(Shared.Collection)
+local ZoneEvents = require(Shared.ZoneEvents)
+local Legends = require(Shared.Legends)
 local Design = Shared:WaitForChild("Design")
 local DesignTuning = require(Design.Tuning)
 local Slice = require(Design.Slice)
@@ -276,7 +278,7 @@ local function applyStyle(player,s)
 	local character=player.Character
 	local root=character and character:FindFirstChild("HumanoidRootPart")
 	if not root or not s.profile then return end
-	for _,name in ipairs({"SparkTrail","SparkTrailA","SparkTrailB","SparkTrail2","SparkTrailC","SparkTrailD","SparkTrailFx"}) do
+	for _,name in ipairs({"SparkTrail","SparkTrailA","SparkTrailB","SparkTrail2","SparkTrailC","SparkTrailD","SparkTrailFx","SparkAura"}) do
 		local old=root:FindFirstChild(name); if old then old:Destroy() end
 	end
 	local head=character:FindFirstChild("Head")
@@ -294,6 +296,18 @@ local function applyStyle(player,s)
 	-- VIP pass (H2): a crown prefix on the name tag, visible to everyone.
 	local vipTag=s.passes and s.passes.vip==true
 	if vipTag then title="👑 VIP "..(if title~="" then title else player.DisplayName) end
+	-- First Spark winner (12_CONTEST): the Sparkbearer aura, seen by everyone, until
+	-- the next First Spark in that zone (an hour): a framed tag and a white-gold glow.
+	local bearer=s.sparkbearerUntil~=nil and os.time()<s.sparkbearerUntil
+	player:SetAttribute("SparkBearer",if bearer then true else nil)
+	if bearer then
+		title="✦ "..(if title~="" then title else player.DisplayName).." ✦"
+		local aura=Instance.new("ParticleEmitter"); aura.Name="SparkAura"
+		aura.Color=ColorSequence.new(Color3.fromRGB(255,250,225),Color3.fromRGB(255,214,90)); aura.LightEmission=0.8
+		aura.Rate=6; aura.Lifetime=NumberRange.new(0.8,1.2); aura.Speed=NumberRange.new(0.5,1.2)
+		aura.SpreadAngle=Vector2.new(180,180); aura.Size=NumberSequence.new(0.35,0); aura.Transparency=NumberSequence.new(0.2,1)
+		aura.Drag=1; aura.LockedToPart=false; aura.Parent=root
+	end
 	if head and (title~="" or tag.id~="default") then
 		local function rgb(c,fallback) return if type(c)=="table" then Color3.fromRGB(c[1],c[2],c[3]) else fallback end
 		local gui=Instance.new("BillboardGui"); gui.Name="SparkTitle"; gui.Size=UDim2.fromOffset(170,24)
@@ -324,6 +338,8 @@ for _,def in ipairs(DesignCreatures.species) do table.insert(DEX_IDS,def.id) end
 -- Species income catalog (tycoon): design value and home zone (biome).
 local TYCOON_CATALOG={}
 for _,def in ipairs(DesignCreatures.species) do TYCOON_CATALOG[def.id]={value=def.value,zone=def.biome or 1} end
+-- A caught Legend joins every contributor's pen (ZoneEvents.LegendPen).
+for id,pen in pairs(ZoneEvents.LegendPen) do TYCOON_CATALOG[id]={value=pen.value,zone=pen.zone} end
 local Desire={}
 function Desire.refresh(s)
 	local t=s.profile.tycoon
@@ -525,6 +541,28 @@ end
 -- schedule is pure (Encounters.starfall); the server picks each landing spot from
 -- live Spark clusters at telegraph time and dazes Sparks inside at impact.
 local starfalls={} -- [arena]={key,x,z,impactAt,resolved} (shared arenas)
+-- The First Spark (ZoneEvents): [arena] = {route, startedMark, beamMark, glintMark,
+-- day, course, creature}. Outlives round cycles (the course may span a buzzer).
+local Zone={} -- zone-event state and helpers: one local (Main sits at Luau's 200-local limit)
+Zone.firstSparks={}
+Zone.forceLegend={} -- [biome]=true: Studio TestKit F3
+Zone.forceFirstSpark={} -- [biome]=true: Studio TestKit F2
+local eventState={} -- [biome] = per-cycle event flags (stepEvents)
+Zone.FS=ZoneEvents.FirstSpark
+function Zone.groundAt(arena,x,z,y)
+	return arena.origin+Vector3.new(x,GroundMap.height(arena.ground,x,z,y),z)
+end
+-- The live course in world space for clients (they fly the orb locally with
+-- ZoneEvents.coursePosition and resync on every phase change).
+function Zone.fsSnapshot(biome,fs,now)
+	local course=fs and fs.course
+	if not course then return nil end
+	local arena=world.arenas[biome]
+	local points={}
+	for i,p in ipairs(course.points) do points[i]=Zone.groundAt(arena,p[1],p[2],(p[3] or 0)+0.5) end
+	return {phase=course.phase,glint=course.glint,age=math.max(0,now-course.phaseAt),points=points,rings=#course.rings,
+		need=Zone.FS.rings,rest=Zone.FS.rest,streak=Zone.FS.streak,key=fs.serial}
+end
 local function starfallCandidates(arenaIndex,ownerId)
 	local origin=world.arenas[arenaIndex].origin
 	local list={}
@@ -554,7 +592,9 @@ local function stepStarfall(state,fall,arenaIndex,ownerId,draw,now,notify)
 		for _,c in pairs(herd) do
 			if c.biome==arenaIndex and not c.claimed and not c.starterOwner and not c.runner and c.trialOwner==ownerId
 				and Vector3.new(c.position.X-center.X,0,c.position.Z-center.Z).Magnitude<=Encounters.StarfallRadius then
-				c.dazedUntil=now+Encounters.DazeSeconds; dazed+=1
+				-- Herd clock (Herd.step compares herdNow): an os.clock deadline here kept
+				-- dazed Sparks frozen for the rest of a Daily Stampede run (fixed 2026-12-15).
+				c.dazedUntil=arenaClock()+Encounters.DazeSeconds; dazed+=1
 			end
 		end
 		notify(center+Vector3.new(0,1,0),dazed)
@@ -694,17 +734,20 @@ end
 -- Rare arrivals and captures (C2): Legendary tells its zone, Mythic/Secret the
 -- whole server. Rate limited so a lucky streak never spams banners.
 Desire.spawnQueue={}
-Desire.lastAnnounce={zone={},server=-math.huge}
+-- One limiter per kind (arrivals, catches): an arrival banner never swallows the
+-- catch of the same Spark a few seconds later (found 2026-12-15, ScenarioT).
+Desire.lastAnnounce={spawn={zone={},server=-math.huge},catch={zone={},server=-math.huge}}
 function Desire.queueSpawn(c,scope)
 	if #Desire.spawnQueue<8 then table.insert(Desire.spawnQueue,{c=c,scope=scope,at=os.clock()}) end
 end
-local function announceAllowed(scope,biome,now)
+local function announceAllowed(scope,biome,now,kind)
+	local last=Desire.lastAnnounce[kind]
 	if scope=="server" then
-		if now-Desire.lastAnnounce.server<20 then return false end
-		Desire.lastAnnounce.server=now
+		if now-last.server<20 then return false end
+		last.server=now
 	else
-		if now-(Desire.lastAnnounce.zone[biome] or -math.huge)<15 then return false end
-		Desire.lastAnnounce.zone[biome]=now
+		if now-(last.zone[biome] or -math.huge)<15 then return false end
+		last.zone[biome]=now
 	end
 	return true
 end
@@ -720,7 +763,7 @@ function Desire.flushSpawns()
 	local queue=Desire.spawnQueue; Desire.spawnQueue={}
 	for _,q in ipairs(queue) do
 		local c=q.c
-		if now-q.at<=5 and not c.claimed and not c.gone and announceAllowed(q.scope,c.biome,now) then
+		if now-q.at<=5 and not c.claimed and not c.gone and announceAllowed(q.scope,c.biome,now,"spawn") then
 			local rarity=Traits.RARITIES[c.traits.r]
 			local where=Config.Biomes[c.biome] and Config.Biomes[c.biome].name or "the arena"
 			announce(q.scope,c.biome,"RareSpawn",string.format("A %s %s appeared in %s!",rarity.name,c.def.name or c.def.id,where),
@@ -732,7 +775,7 @@ function Desire.onKeep(player,s,creature)
 	local tier=Collection.tier(creature.traits and creature.traits.r or 1)
 	if not tier.announce then return end
 	local now=os.clock()
-	if not announceAllowed(tier.announce,creature.biome,now) then return end
+	if not announceAllowed(tier.announce,creature.biome,now,"catch") then return end
 	local rarity=Traits.RARITIES[creature.traits.r]
 	announce(tier.announce,creature.biome,"Announce",string.format("%s lassoed a %s %s!",player.DisplayName,rarity.name,creature.def.name or creature.def.id),
 		{species=creature.def.id,r=creature.traits.r,userId=player.UserId})
@@ -896,6 +939,25 @@ local function send(player,s)
 		profile=if includeProfile then s.profile else nil,profileRevision=s.revision,
 		saveStatus=s.saveStatus,event=event.name,objective=objective(s),
 		encounter=if trialMode then trialDescribe(s,now) else Encounters.describe(clockNow,s.biome),gate=gate,stampede=run,goldens=goldens,
+		zone=if trialMode then nil else (function()
+			-- Zone events for this arena: the live First Spark course (late joiners
+			-- draw it), the live Legend, and what's next everywhere (menu Play tab).
+			local fs=Zone.firstSparks[s.biome]
+			local snap=Zone.fsSnapshot(s.biome,fs,now)
+			local unix=os.time()
+			local marks={}
+			for b=1,SHARED_ARENAS do marks[b]=ZoneEvents.firstSparkNext(unix,b) or 0 end
+			local legendIn=ZoneEvents.legendIn(Cycle.at(clockNow).index)
+			local st=eventState[s.biome]
+			local lg=st and st.legend
+			local legend=if lg and not lg.gone then {id=lg.def.id,wraps=lg.wrapCount or 0,need=lg.wrapsNeed,
+				endsIn=math.max(0,(lg.expiresAt or 0)-clockNow)} else nil
+			local fingerprint=table.concat({if snap then snap.phase else "-",if snap then snap.glint else 0,if snap then snap.rings else 0,
+				if snap then snap.key else 0,marks[1],marks[2] or 0,marks[3] or 0,legendIn,if legend then legend.id..legend.wraps else "-"},"|")
+			if not changed(s,"zone",fingerprint,now) then return nil end
+			return {firstSpark=snap,marks=marks,serverTime=unix,legendIn=legendIn,legend=legend,
+				bearer=s.sparkbearerUntil~=nil and unix<s.sparkbearerUntil}
+		end)(),
 		starfall=if not scoredRound(s,now) and s.phase~="Warmup" then nil
 			elseif trialMode then starfallDescriptor(s.trial and s.trial.starfall,now,TRIAL_ARENA)
 			else starfallDescriptor(starfalls[s.biome],now,s.biome),
@@ -991,7 +1053,8 @@ local function validApproach(player,s)
 	-- studs above a 7-stud hill); legacy arenas keep the 78-stud circle.
 	local valid,reason=Rules.movement(s.motion,xyz(root.Position),now,{origin=xyz(arena.origin),radius=78,
 		bounds=arena.bounds,boundsMargin=4,
-		minY=arena.origin.Y-4,maxY=arena.origin.Y+(arena.maxYOffset or 24),speed=speed(s)+2,burst=10,
+		minY=arena.origin.Y-4,maxY=arena.origin.Y+(arena.maxYOffset or 24)+(if now<(s.launchUntil or 0) then ZoneEvents.Geysers.launch+10 else 0),
+		speed=speed(s)+2,burst=10,
 		dashPeak=DesignTuning.dash.serverBudgetPeakSpeed*math.max(1,s.dashScale or 1)})
 	s.suspiciousUntil=s.motion.blockedUntil or 0
 	if not valid and s.mode=="trial" and s.trial then s.trial.rejections+=1 end
@@ -1504,6 +1567,92 @@ local function creditContest(otherPlayer,session,now,position)
 	local ok,points=Challenge.award(session.challenge,now,"contest")
 	if ok then feedback(otherPlayer,"Assist",string.format("ASSIST! +%d style • teamwork",points),nil,position,{tags={"ASSIST"},points=points}) end
 end
+-- BEGIN ZONE EVENT REWARDS (2026-12-15). Legends: every player whose loop went round
+-- the whole body is a contributor; on the last wrap each gets an album stamp, a
+-- Legend Token, round points for their wrap share (min 50 %) and the Legend in
+-- their pen. Golden Runaway: every contributor receives the catch (events.json).
+Zone.LEGEND_BY_BIOME={}
+for _,def in ipairs(DesignCreatures.legends) do Zone.LEGEND_BY_BIOME[def.biome]=def end
+function Zone.arenaSessions(biome)
+	local list={}
+	for other,session in pairs(sessions) do
+		if session.ready and session.biome==biome and session.mode~="trial" and other.Parent==Players then
+			table.insert(list,{player=other,s=session})
+		end
+	end
+	return list
+end
+function Zone.tellArena(biome,kind,text,extra)
+	for _,entry in ipairs(Zone.arenaSessions(biome)) do feedback(entry.player,kind,text,nil,extra and extra.position,extra) end
+end
+-- An income gift: seconds of the player's current rate, with a floor (codes use
+-- the same shape). Server-computed; logged as a Cash source.
+function Zone.incomeGift(player,s,seconds,floor,sku)
+	local amount=Tycoon.addCash(s.profile.tycoon,math.max(floor,math.floor(incomeRate(player,s)*seconds)))
+	if amount>0 then cashFlow(player,s,"source",amount,sku) end
+	return amount
+end
+function Zone.legendWrapped(c,player,herdNow)
+	local def=c.def
+	local reaction=Legends.onWrap(c,herdNow)
+	if reaction=="pips" then
+		-- The Grandbloom shakes loose three Pips (extra Sparks, under the event cap).
+		local live=0
+		for _,o in pairs(herd) do if o.biome==c.biome and not o.claimed and not o.starterOwner then live+=1 end end
+		local room=math.max(0,DesignTuning.density.eventLiveCapPerArena-live)
+		for i=1,math.min(Legends.K.grandbloom.releasePips,room) do
+			local a=i*math.pi*2/3+herdNow
+			local x,z=c.x+math.cos(a)*6,c.z+math.sin(a)*6
+			makeCreature(c.biome,DesignCreatures.byId.pip,x,z,{extra=true,event="legend",home={x=x,z=z,r=5},expiresAt=herdNow+30})
+		end
+	end
+	Zone.tellArena(c.biome,"Event",string.format("%s WRAP %d/%d! %s",string.upper(def.name),c.wrapCount,c.wrapsNeed,
+		if reaction=="slow" then "It's slowing - wrap it again!" elseif reaction=="blink" then "It blinked to the next marker!"
+		elseif reaction=="pips" then "Pips tumbled out!" else "Keep wrapping!"),
+		{event="legend",legend=def.id,wrap=c.wrapCount,need=c.wrapsNeed,by=player.DisplayName,reaction=reaction})
+end
+function Zone.legendCaught(c,now)
+	c.claimed=true; c.gone=true; c.legendCaught=true; herd[c.id]=nil
+	local def=c.def
+	local total=0
+	for _,n in pairs(c.legendWraps) do total+=n end
+	local entry=Traits.encode(def.id,{r=ZoneEvents.LegendPenRarity,s=2,m=1},false)
+	local names={}
+	for userId,mine in pairs(c.legendWraps) do
+		local other,session=sessionFor(userId)
+		if other and session.ready and session.profile and session.mode~="trial" then
+			table.insert(names,other.DisplayName)
+			local ev=session.profile.events
+			ev.legends[def.id]=(ev.legends[def.id] or 0)+1
+			ev.tokens[def.id]=(ev.tokens[def.id] or 0)+1
+			ev.met=true
+			local applied=0
+			if session.challenge and scoredRound(session,now) then
+				local _,points=Challenge.bonus(session.challenge,now,ZoneEvents.legendShare(def.value,mine,total),"legend")
+				applied=points
+			end
+			local t=session.profile.tycoon
+			local deposit=Tycoon.deposit(t,TYCOON_CATALOG,{entry},t.slots+Shop.effects(session.passes).slots,Desire.depositOpts(session))
+			session.incomeDirty=true; session.penDirty=true
+			if deposit.soldCash>0 then cashFlow(other,session,"source",deposit.soldCash,"sell") end
+			Lifecycle.markDirty(session)
+			analytics.custom(other,"legend_catch",1)
+			local tokens=ev.tokens[def.id]
+			local need=ZoneEvents.LegendTokensForTrail
+			local trail=Progression.TrailById[ZoneEvents.LegendTrail[def.id] or ""]
+			feedback(other,"Legend",string.format("%s CAUGHT! +%d • it joins your pen • Token %d/%d",string.upper(def.name),applied,
+				math.min(tokens,need),need),def,c.position,
+				{legend=def.id,name=def.name,points=applied,wraps=mine,total=total,tokens=tokens,need=need,stamps=ev.legends[def.id],
+					placed=deposit.placed+deposit.replaced>0,rate=Tycoon.rateOf(TYCOON_CATALOG,entry),
+					trail=if trail and tokens==need then trail.name else nil})
+			send(other,session)
+		end
+	end
+	table.sort(names)
+	Zone.tellArena(c.biome,"Event",string.format("%s CAUGHT by %s!",string.upper(def.name),table.concat(names,", ")),
+		{event="legend",legend=def.id,caught=true,position=c.position})
+end
+-- END ZONE EVENT REWARDS
 -- Candidate creatures for a player's loop: same arena, unclaimed, owner rules.
 local function loopCandidates(player,s)
 	local list,byId={},{}
@@ -1531,8 +1680,29 @@ local function handleLoop(player,s,claim,now,serverArea)
 	local room=math.max(0,capacity(s)-#s.carry)
 	local catches,result,species,info={},{},{},{}
 	local wraps={}
+	local ringClaim=false
 	for _,id in ipairs(caught) do
 		local c=byId[id]
+		-- The First Spark: a valid loop round it at a rest claims a ring; claims within
+		-- 0.15 s compete in the photo finish (resolved in stepEvents). Never carried.
+		if c and c.firstSpark then
+			local fs=Zone.firstSparks[c.biome]
+			if fs and fs.course and ZoneEvents.claimRing(fs.course,player.UserId,serverArea,now) then ringClaim=true end
+			continue
+		end
+		-- Legends: one shared wrap per loop that goes round the whole body (server
+		-- area >= its footprint); no lapse inside the window; never carried.
+		if c and not c.claimed and c.legend then
+			if Legends.wrapLargeEnough(c.legend,serverArea) then
+				c.wrapCount=(c.wrapCount or 0)+1
+				c.legendWraps[player.UserId]=(c.legendWraps[player.UserId] or 0)+1
+				table.insert(wraps,{creatureId=c.id,count=c.wrapCount,need=c.wrapsNeed,legend=c.legend})
+				if c.wrapCount>=c.wrapsNeed then Zone.legendCaught(c,now) else Zone.legendWrapped(c,player,herdNow) end
+			else
+				feedback(player,"Hint","Too small! Loop around the WHOLE "..c.def.name)
+			end
+			continue
+		end
 		-- Golden Runaway (Build 2): a multi-wrap creature gains a shared wrap instead of
 		-- being caught until the last wrap; wraps lapse after 8 s without another.
 		if c and not c.claimed and c.wrapsNeed then
@@ -1545,7 +1715,7 @@ local function handleLoop(player,s,claim,now,serverArea)
 		if c and not c.claimed then
 			table.insert(info,{creature=c,kept=#info<room})
 			table.insert(catches,{captureId=c.id,value=c.def.value*(if c.golden then 3 else 1),signature=c.def.signature,species=c.def.id,
-				golden=c.golden==true,dazed=c.dazedUntil~=nil and now<c.dazedUntil,starter=c.starterOwner~=nil})
+				golden=c.golden==true,dazed=c.dazedUntil~=nil and herdNow<c.dazedUntil,starter=c.starterOwner~=nil})
 			species[c.def.id]=true
 		end
 	end
@@ -1599,16 +1769,26 @@ local function handleLoop(player,s,claim,now,serverArea)
 	end
 	local escapedSpecies={}
 	for _,id in ipairs(escaped) do local c=byId[id]; if c then table.insert(escapedSpecies,c.def.id) end end
-	-- Golden: every other contributor to the wraps is credited (contribution = reward).
+	-- Golden: every other contributor receives the catch (events.json golden_runaway):
+	-- the same golden Spark joins their parade (room permitting) plus the assist.
 	for _,entry in ipairs(info) do
 		local c=entry.creature
 		if c.golden and c.contributors then
 			for userId in pairs(c.contributors) do
 				if userId~=player.UserId then
 					local other,session=sessionFor(userId)
-					if other and session.ready and session.challenge and scoredRound(session,now) then
-						local awarded,points=Challenge.award(session.challenge,now,"assist")
-						if awarded then feedback(other,"Assist",string.format("GOLDEN SHARED! +%d • you helped wrap it",points),nil,centroid,{tags={"GOLDEN"},points=points}) end
+					if other and session.ready and session.biome==s.biome and session.challenge and scoredRound(session,now) then
+						local copied=#session.carry<capacity(session)
+						if copied then
+							table.insert(session.carry,"*"..c.def.id)
+							session.carryTraits=session.carryTraits or {}
+							table.insert(session.carryTraits,Traits.encode(c.def.id,c.traits,true))
+							parade(other,session)
+						end
+						local _,points=Challenge.award(session.challenge,now,"assist")
+						feedback(other,"Assist",if copied then string.format("GOLDEN SHARED! It's in your parade - bank it! +%d",points)
+							else string.format("GOLDEN SHARED! +%d (parade full)",points),nil,centroid,{tags={"GOLDEN"},points=points,golden=copied})
+						send(other,session)
 					end
 				end
 			end
@@ -1619,15 +1799,17 @@ local function handleLoop(player,s,claim,now,serverArea)
 			end
 		end
 	end
-	if #wraps>0 and #info==0 then
+	local goldenWrap=nil
+	for _,w in ipairs(wraps) do if not w.legend then goldenWrap=w; break end end
+	if goldenWrap and #info==0 then
 		for other,session in pairs(sessions) do
 			if session.ready and session.biome==s.biome then
-				feedback(other,"Event",string.format("GOLDEN WRAP %d/%d! Ring it again!",wraps[1].count,wraps[1].need),nil,nil,
-					{event="golden_runaway",wrap=wraps[1].count,need=wraps[1].need})
+				feedback(other,"Event",string.format("GOLDEN WRAP %d/%d! Ring it again!",goldenWrap.count,goldenWrap.need),nil,nil,
+					{event="golden_runaway",wrap=goldenWrap.count,need=goldenWrap.need})
 			end
 		end
 	end
-	feedback(player,"Loop","",nil,centroid,{id=claim.id,caught=caughtOut,escaped=escaped,escapedSpecies=escapedSpecies,wraps=wraps,points=result.points,
+	feedback(player,"Loop","",nil,centroid,{id=claim.id,caught=caughtOut,escaped=escaped,escapedSpecies=escapedSpecies,wraps=wraps,ring=ringClaim,points=result.points,
 		techs=result.techs,chain=result.links,multiplier=result.multiplier,overflow=result.overflow,size=#info,style=result.style})
 	send(player,s)
 end
@@ -1847,6 +2029,14 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 			stormState.checkedAt=-math.huge
 			if nextMode==nil then stormState.mode="ended" end
 			feedback(player,"Hint","STUDIO TEST: storm "..tostring(nextMode or "off"))
+		elseif payload.op=="zoneLegend" and herdCtx[s.biome] then
+			-- F3: this zone's Legend arrives now (40 s), whatever the round count.
+			Zone.forceLegend[s.biome]=true
+			feedback(player,"Hint","STUDIO TEST: Legend incoming")
+		elseif payload.op=="firstSpark" and herdCtx[s.biome] then
+			-- F2: this zone's First Spark course starts now (real rewards and daily cap).
+			Zone.forceFirstSpark[s.biome]=true
+			feedback(player,"Hint","STUDIO TEST: the First Spark starts now")
 		elseif payload.op=="legend" and herdCtx[s.biome] then
 			-- F4: a Legendary -> Mythic -> Secret Spark 14 studs ahead (expires in 90 s).
 			local root=rootOf(player)
@@ -1901,7 +2091,7 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 				local ox,oz=root.Position.X-origin.X,root.Position.Z-origin.Z
 				local reach,radius=DesignTuning.dash.distance+2,DesignTuning.dash.boopRadius
 				for _,c in pairs(herd) do
-					if c.biome==s.biome and not c.claimed and (not c.starterOwner or c.starterOwner==player.UserId) then
+					if c.biome==s.biome and not c.claimed and not c.legend and not c.firstSpark and (not c.starterOwner or c.starterOwner==player.UserId) then
 						local rx,rz=c.x-ox,c.z-oz
 						local along=rx*dir.X+rz*dir.Z
 						local side=rx*(-dir.Z)+rz*dir.X
@@ -2313,7 +2503,7 @@ local function removeCreature(c)
 end
 -- EVENTS (WP-08): Bloom Burst at 30 s and the route Stampede at 55 s on the
 -- shared arena clock (events.json), for data-driven arenas with someone playing.
-local eventState={} -- [biome] = {cycle, warned, opened, closed, stampedeWarned, horned, ran}
+-- eventState (declared with Zone.firstSparks): [biome] = {cycle, warned, opened, closed, stampedeWarned, horned, ran, ...}
 local EV_BLOOM=DesignEvents.byId.bloom_burst
 local EV_STAMPEDE=DesignEvents.byId.stampede
 local function arenaPlayers(biome)
@@ -2338,6 +2528,364 @@ local function eventPlan(biome,cycle)
 	return {bud=anchor and DesignArenas.feature(def,anchor.feature),
 		route=routes[(cycle%math.max(1,#routes))+1]}
 end
+-- BEGIN ZONE EVENTS (2026-12-15): each zone's own Sparks in its events, Fizz
+-- Geysers (Canyon), the shared Aurora Starfall, the Legends and the First Spark.
+-- Schedules are pure (ZoneEvents, Legends; tests/SparkZoneEvents.spec).
+Zone.STAMPEDE_KINDS={{"pip","bunvolt","cubloom"},{"ziptail","sunshell","prickle"},{"crownlet","ribbubble","starwhirl"}}
+Zone.GOLDEN_KINDS={{"pip","cubloom","bunvolt"},{"sunshell","ziptail","prickle","dunefin"},{"crownlet","ribbubble","starwhirl","antlume"}}
+Zone.GEY=ZoneEvents.Geysers
+Zone.SF=ZoneEvents.Starfall
+Zone.LG=ZoneEvents.Legend
+Zone.FIRST_SPARK_DEF={id="first_spark",name="The First Spark",value=0,behavior="clump",biome=0}
+function Zone.eventTarget(cr)
+	return not cr.claimed and not cr.starterOwner and not cr.trialOwner and not cr.legend and not cr.firstSpark and not cr.route
+end
+function Zone.featurePoints(def,kind)
+	local list={}
+	for _,f in ipairs(def.features or {}) do
+		if f.type==kind and type(f.x)=="number" and type(f.z)=="number" then table.insert(list,{id=f.id,x=f.x,z=f.z}) end
+	end
+	return list
+end
+function Zone.routePoints(def,id)
+	for _,r in ipairs(def.routes or {}) do if r.id==id then return r.points,r end end
+	return nil
+end
+-- FIZZ GEYSERS: 3 of the 5 geysers erupt 4 s apart from t=30, each bubbling 3 s
+-- first. Sparks within 9 studs land together 10 studs toward the bowl, DAZED 3 s;
+-- a player standing on it is launched ~34 studs up (their client applies it).
+function Zone.stepGeysers(biome,c,st,players,arena,herdNow,tell)
+	local ctx=herdCtx[biome]
+	ctx.geysers=ctx.geysers or Zone.featurePoints(arena.def,"geyser")
+	if #ctx.geysers==0 then return end
+	st.geyserPlan=st.geyserPlan or ZoneEvents.geyserPlan(c.index,ctx.geysers)
+	if c.t>=Zone.GEY.toastAt and not st.geyserToast then
+		st.geyserToast=true
+		tell("FIZZ GEYSERS! Sparks near a bubbling geyser get launched and DAZED - ring them!",{event="fizz_geysers",toast=true})
+	end
+	for _,g in ipairs(st.geyserPlan) do
+		local model=arena.model and arena.model:FindFirstChild(g.id)
+		local at=Zone.groundAt(arena,g.x,g.z)
+		if c.t>=g.warnAt and not g.warned then
+			g.warned=true
+			if model then model:SetAttribute("Geyser","telegraph") end
+			tell("",{event="fizz_geysers",telegraph=true,position=at,radius=Zone.GEY.radius,seconds=g.eruptAt-g.warnAt})
+		end
+		if c.t>=g.eruptAt and not g.erupted then
+			g.erupted=true
+			if model then
+				model:SetAttribute("Geyser","erupt")
+				task.delay(1.6,function() if model.Parent and model:GetAttribute("Geyser")=="erupt" then model:SetAttribute("Geyser",nil) end end)
+			end
+			local hits={}
+			for _,cr in pairs(herd) do
+				if cr.biome==biome and Zone.eventTarget(cr) and (cr.x-g.x)^2+(cr.z-g.z)^2<=Zone.GEY.radius*Zone.GEY.radius then table.insert(hits,cr) end
+			end
+			table.sort(hits,function(a,b) return a.id<b.id end)
+			for i,cr in ipairs(hits) do
+				local x,z=ZoneEvents.landing(g.x,g.z,i,#hits)
+				if ctx.clampInside then x,z=ctx.clampInside(x,z,2) end
+				cr.x,cr.z=x,z
+				cr.dazedUntil=herdNow+Zone.GEY.daze
+				cr.history={} -- a launch is a jump: no lag-compensated catch at the old spot
+			end
+			for _,player in ipairs(players) do
+				local root=rootOf(player)
+				local ps=sessions[player]
+				if root and ps then
+					local rel=root.Position-arena.origin
+					if (rel.X-g.x)^2+(rel.Z-g.z)^2<=Zone.GEY.playerRadius*Zone.GEY.playerRadius then
+						local now=os.clock()
+						ps.launchUntil=now+4
+						if ps.motion then ps.motion.dashStarted=now; ps.motion.dashUntil=now+1.2 end
+						Feedback:FireClient(player,{kind="Launch",text="",extra={height=Zone.GEY.launch}})
+					end
+				end
+			end
+			tell("",{event="fizz_geysers",erupt=true,position=at,radius=Zone.GEY.radius,dazed=#hits})
+		end
+	end
+end
+-- AURORA STARFALL (shared arena): six stars, one every 2.5 s from t=30, at the
+-- arena's starfall anchors; a 2 s ring first (State.starfall + an Event cue).
+-- Sparks within 8 studs are DAZED 3 s; players are only nudged 6 studs outward.
+function Zone.stepZoneStarfall(biome,c,st,players,arena,herdNow,tell)
+	local ctx=herdCtx[biome]
+	if not ctx.starAnchors then
+		ctx.starAnchors={}
+		for _,a in ipairs(arena.def.eventAnchors or {}) do
+			if a.event=="starfall" and type(a.x)=="number" and type(a.z)=="number" then table.insert(ctx.starAnchors,{id=a.id,x=a.x,z=a.z}) end
+		end
+	end
+	if #ctx.starAnchors==0 then return end
+	st.starPlan=st.starPlan or ZoneEvents.starfallPlan(c.index,ctx.starAnchors)
+	if c.t>=Zone.SF.toastAt and not st.starToast then
+		st.starToast=true
+		tell("AURORA STARFALL! Stars DAZE the Sparks they land near - ring them while they spin",{event="starfall",toast=true})
+	end
+	local now=os.clock()
+	starfalls[biome]=starfalls[biome] or {}
+	for i,star in ipairs(st.starPlan) do
+		local at=Zone.groundAt(arena,star.x,star.z)
+		local key=c.index..":"..i
+		if c.t>=star.warnAt and not star.warned then
+			star.warned=true
+			starfalls[biome].current={key=key,x=star.x,z=star.z,impactAt=now+(star.impactAt-c.t),resolved=false}
+			tell("",{event="starfall",telegraph=true,position=at,radius=Zone.SF.radius,seconds=star.impactAt-c.t})
+		end
+		if c.t>=star.impactAt and not star.landed then
+			star.landed=true
+			local cur=starfalls[biome].current
+			if cur and cur.key==key then cur.resolved=true end
+			local dazed=0
+			for _,cr in pairs(herd) do
+				if cr.biome==biome and Zone.eventTarget(cr) and (cr.x-star.x)^2+(cr.z-star.z)^2<=Zone.SF.radius*Zone.SF.radius then
+					cr.dazedUntil=herdNow+Zone.SF.daze; dazed+=1
+				end
+			end
+			for _,player in ipairs(players) do
+				local root=rootOf(player)
+				local ps=sessions[player]
+				if root and ps then
+					local flat=Vector3.new(root.Position.X-at.X,0,root.Position.Z-at.Z)
+					if flat.Magnitude<6 then
+						if ps.motion then ps.motion.dashStarted=now; ps.motion.dashUntil=now+0.6 end
+						Feedback:FireClient(player,{kind="Bumped",text="",extra={dir=if flat.Magnitude>0.1 then flat.Unit else Vector3.new(0,0,1),strength=6}})
+					end
+				end
+				feedback(player,"Starfall",if dazed>0 then string.format("STARFALL! %d Spark%s dazed",dazed,if dazed==1 then "" else "s") else "",
+					nil,at+Vector3.new(0,1,0),{dazed=dazed})
+			end
+		end
+	end
+end
+-- LEGENDS: on every 4th cycle (and a player's third-ever round if they have never
+-- met one) the zone's Legend walks its route for 40 s from t=68. Shared wraps.
+function Zone.stepLegend(biome,c,st,players,arena,herdNow,tell)
+	local def=Zone.LEGEND_BY_BIOME[biome]
+	if not def or not Config.ZoneEvents.legends then return end
+	if Zone.forceLegend[biome] then
+		-- Studio test (F3): arrive now for a full window, skipping the countdown.
+		Zone.forceLegend[biome]=nil
+		if not st.legendSpawned then st.legendDue=true; st.legendToast=true; st.legendForced=true end
+	end
+	if st.legendDue==nil then
+		st.legendDue=ZoneEvents.legendDue(c.index)
+		if not st.legendDue then
+			for _,player in ipairs(players) do
+				local ps=sessions[player]
+				if ps and ps.profile and ps.fullRound and not ps.profile.events.met and ps.profile.rounds==2 then st.legendDue=true end
+			end
+		end
+	end
+	if not st.legendDue then return end
+	local K=Legends.K[def.id]
+	local points=K and Zone.routePoints(arena.def,K.route)
+	if not points then return end
+	if c.t>=Zone.LG.toastAt and not st.legendToast and c.t<Zone.LG.start then
+		st.legendToast=true
+		tell(string.format("A LEGEND APPROACHES! %s arrives in %ds - wrap it %d times together",string.upper(def.name),
+			math.ceil(Zone.LG.start-c.t),def.wraps),
+			{event="legend",legend=def.id,telegraph=true,position=Zone.groundAt(arena,points[1][1],points[1][2]),seconds=Zone.LG.start-c.t,need=def.wraps})
+	end
+	if (st.legendForced or c.t>=Zone.LG.start and c.t<Zone.LG.start+Zone.LG.window-5) and not st.legendSpawned then
+		st.legendSpawned=true
+		local data=Legends.new(def.id,points,herdNow)
+		if not data then return end
+		local window=if st.legendForced then Zone.LG.window else Zone.LG.start+Zone.LG.window-c.t
+		local lg=makeCreature(biome,def,data.x,data.z,{extra=true,plain=true,event="legend",expiresAt=herdNow+window})
+		for k,v in pairs(data) do lg[k]=v end
+		lg.wary=nil; lg.poseNext=nil; lg.wrapsNeed=def.wraps; lg.wrapCount=0; lg.legendWraps={}
+		st.legend=lg
+		for _,player in ipairs(players) do
+			local ps=sessions[player]
+			if ps and ps.profile and not ps.profile.events.met then ps.profile.events.met=true; Lifecycle.markDirty(ps) end
+		end
+		if def.id=="thunderhoof" then
+			-- Thunderhoof leads its own stampede of 8 Zip Tails round THE RUN (3 laps).
+			local laps={}
+			for _=1,3 do for _,p in ipairs(points) do table.insert(laps,p) end end
+			table.insert(laps,points[1])
+			for i=1,K.escort do
+				makeCreature(biome,DesignCreatures.byId.ziptail,points[1][1],points[1][2],{extra=true,event="legend",behavior="runner",
+					route=laps,routeSpeed=K.speed,lane=((i-1)%2-0.5)*3,lag=5+math.floor((i-1)/2)*3,expiresAt=lg.expiresAt+2})
+			end
+		end
+		tell(string.format("%s IS HERE! Loop round its whole body - %d wraps, everyone who wraps shares the catch",string.upper(def.name),def.wraps),
+			{event="legend",legend=def.id,spawned=true,need=def.wraps,seconds=lg.expiresAt-herdNow})
+	end
+	local lg=st.legend
+	if lg and lg.gone and not st.legendDone then
+		st.legendDone=true
+		if not lg.legendCaught then
+			tell(string.format("%s wandered off (%d/%d wraps). The next Legend comes in 4 rounds",def.name,lg.wrapCount or 0,lg.wrapsNeed),
+				{event="legend",legend=def.id,escaped=true})
+		end
+	end
+end
+-- THE FIRST SPARK: the hourly contest (UTC :00 Meadow, :20 Canyon, :40 Aurora).
+function Zone.fsTell(biome,fs,now,text,extra)
+	extra=extra or {}
+	extra.course=Zone.fsSnapshot(biome,fs,now)
+	Zone.tellArena(biome,"FirstSpark",text,extra)
+end
+function Zone.finishFirstSpark(biome,fs,now,caught)
+	local course=fs.course
+	local biomeInfo=Config.Biomes[biome]
+	if caught then
+		local participants={}
+		for _,r in ipairs(course.rings) do participants[r.userId]=true end
+		for userId in pairs(course.photoLosers) do participants[userId]=true end
+		local capped={}
+		for userId in pairs(participants) do
+			local _,session=sessionFor(userId)
+			if session and session.profile and session.profile.events.crownDays[biomeInfo.id]==fs.day then capped[userId]=true end
+		end
+		local winner,assists=ZoneEvents.crown(course,capped)
+		local winnerName=nil
+		if winner then
+			local player,session=sessionFor(winner)
+			if player and session.ready and session.profile then
+				winnerName=player.DisplayName
+				local ev=session.profile.events
+				ev.crowns[biomeInfo.id]=(ev.crowns[biomeInfo.id] or 0)+1
+				ev.crownDays[biomeInfo.id]=fs.day
+				local applied=0
+				if session.challenge and scoredRound(session,now) then local _,points=Challenge.bonus(session.challenge,now,Zone.FS.winScore,"crown"); applied=points end
+				local cash=Zone.incomeGift(player,session,Zone.FS.winCashSeconds,Zone.FS.winCashMin,"first_spark_crown")
+				-- The Sparkbearer aura lasts until the next First Spark in this zone.
+				session.sparkbearerUntil=os.time()+3600; session.sparkbearerBiome=biome
+				applyStyle(player,session)
+				Lifecycle.markDirty(session)
+				analytics.custom(player,"first_spark_crown",1)
+				local total=0
+				for _,n in pairs(ev.crowns) do total+=n end
+				feedback(player,"FirstSpark","YOU CAUGHT THE FIRST SPARK! Sparkbearer",nil,nil,
+					{crowned=true,points=applied,cash=cash,crowns=total,course=Zone.fsSnapshot(biome,fs,now)})
+				send(player,session)
+			end
+		end
+		for userId in pairs(assists) do
+			local player,session=sessionFor(userId)
+			if player and session.ready and session.profile then
+				local ev=session.profile.events
+				ev.embers+=1
+				local applied=0
+				if session.challenge and scoredRound(session,now) then local _,points=Challenge.bonus(session.challenge,now,Zone.FS.assistScore,"ember"); applied=points end
+				local cash=Zone.incomeGift(player,session,Zone.FS.assistCashSeconds,Zone.FS.assistCashMin,"first_spark_ember")
+				Lifecycle.markDirty(session)
+				analytics.custom(player,"first_spark_ember",1)
+				feedback(player,"FirstSpark",string.format("FIRST SPARK ASSIST! +%d • +1 Ember (%d)",applied,ev.embers),nil,nil,
+					{ember=true,points=applied,cash=cash,embers=ev.embers,winner=winnerName})
+				send(player,session)
+			end
+		end
+		local text=if winnerName then winnerName.." caught THE FIRST SPARK in "..biomeInfo.name.."!" else "THE FIRST SPARK was caught in "..biomeInfo.name.."!"
+		for other,session in pairs(sessions) do
+			if session.ready and other.UserId~=winner then feedback(other,"Announce",text,nil,nil,{r=6,firstSpark=true}) end
+		end
+		Zone.fsTell(biome,fs,now,"",{caught=true,winner=winnerName})
+	else
+		Zone.fsTell(biome,fs,now,string.format("The First Spark got away (%d/%d rings). It returns in an hour",#course.rings,Zone.FS.rings),{escaped=true})
+	end
+	if fs.creature then fs.creature.claimed=true; fs.creature.gone=true; herd[fs.creature.id]=nil end
+	fs.course=nil; fs.creature=nil
+end
+function Zone.stepFirstSpark(biome,c,players,arena,herdNow,now)
+	if not Config.ZoneEvents.firstSpark then return end
+	local fs=Zone.firstSparks[biome] or {}
+	Zone.firstSparks[biome]=fs
+	if fs.route==nil then
+		local raw,route=Zone.routePoints(arena.def,"first_spark_glints")
+		if not raw or #raw<2 then fs.route=false; return end
+		fs.route={}
+		for i,p in ipairs(raw) do fs.route[i]={p[1],p[2],(route.ys and route.ys[i]) or 0} end
+	end
+	if fs.route==false then return end
+	local unix=os.time()
+	-- Sparkbearer auras end an hour after the crown (checked every few seconds).
+	if now>=(fs.bearerCheck or 0) then
+		fs.bearerCheck=now+5
+		for other,session in pairs(sessions) do
+			if session.sparkbearerBiome==biome and session.sparkbearerUntil and unix>=session.sparkbearerUntil then
+				session.sparkbearerUntil=nil; session.sparkbearerBiome=nil; applyStyle(other,session)
+			end
+		end
+	end
+	local nextMark=ZoneEvents.firstSparkNext(unix,biome)
+	if #players>0 and nextMark then
+		local lead=nextMark-unix
+		if lead<=Zone.FS.beamLead and fs.beamMark~=nextMark then
+			fs.beamMark=nextMark
+			Zone.tellArena(biome,"FirstSpark","THE FIRST SPARK is coming! Most rings wins the crown",
+				{beam=true,position=Zone.groundAt(arena,fs.route[1][1],fs.route[1][2],fs.route[1][3]+0.5),seconds=lead})
+		end
+		if lead<=Zone.FS.glintLead and fs.glintMark~=nextMark then
+			fs.glintMark=nextMark
+			local glints={}
+			for i,p in ipairs(fs.route) do glints[i]=Zone.groundAt(arena,p[1],p[2],p[3]+0.5) end
+			Zone.tellArena(biome,"FirstSpark","",{glints=glints,seconds=lead})
+		end
+	end
+	local mark=ZoneEvents.firstSparkMark(unix,biome)
+	local forced=Zone.forceFirstSpark[biome]
+	Zone.forceFirstSpark[biome]=nil
+	if forced and not fs.course and #players>0 then
+		-- Studio test (F2): start now; the glints show for the course only. The hour's
+		-- real mark counts as used, so it never runs again straight after.
+		local glints={}
+		for i,p in ipairs(fs.route) do glints[i]=Zone.groundAt(arena,p[1],p[2],p[3]+0.5) end
+		Zone.tellArena(biome,"FirstSpark","",{glints=glints,seconds=0})
+	end
+	if not fs.course and #players>0 and mark and (forced or fs.startedMark~=mark and ZoneEvents.firstSparkCanStart(mark,unix,c.t,c.phase=="Play")) then
+		fs.startedMark=mark
+		fs.serial=(fs.serial or 0)+1
+		fs.day=ZoneEvents.utcDay(unix)
+		fs.course=ZoneEvents.newCourse(fs.route,now)
+		local first=fs.route[1]
+		fs.creature=makeCreature(biome,Zone.FIRST_SPARK_DEF,first[1],first[2],{extra=true,plain=true,event="first_spark",
+			expiresAt=herdNow+Zone.FS.rest*5+Zone.FS.streak*5+10})
+		fs.creature.firstSpark=true; fs.creature.wary=nil; fs.creature.poseNext=nil
+		-- A new First Spark here ends the last Sparkbearer's aura in this zone.
+		for other,session in pairs(sessions) do
+			if session.sparkbearerBiome==biome then session.sparkbearerUntil=nil; session.sparkbearerBiome=nil; applyStyle(other,session) end
+		end
+		Zone.fsTell(biome,fs,now,"THE FIRST SPARK! Ring it while it rests on a glint",{started=true})
+	end
+	local course=fs.course
+	if not course then return end
+	for _,e in ipairs(ZoneEvents.stepCourse(course,now)) do
+		if e.kind=="ring" then
+			local player=sessionFor(e.ring.userId)
+			local name=if player then player.DisplayName else "Someone"
+			if player then
+				local session=sessions[player]
+				if session and session.challenge and scoredRound(session,now) then
+					local _,points=Challenge.bonus(session.challenge,now,Zone.FS.ringScore,"ring")
+					feedback(player,"FirstSpark",string.format("RING %d/%d! +%d",#course.rings,Zone.FS.rings,points),nil,nil,{ringMine=true,points=points})
+				end
+			end
+			for userId in pairs(course.photoLosers) do
+				if not course.toldLosers then course.toldLosers={} end
+				if not course.toldLosers[userId] then
+					course.toldLosers[userId]=true
+					local loser=sessionFor(userId)
+					if loser then feedback(loser,"FirstSpark","PHOTO FINISH! "..name.."'s ring was tighter - you still earn the assist",nil,nil,{photo=true}) end
+				end
+			end
+			Zone.fsTell(biome,fs,now,string.format("%s landed ring %d/%d!",name,#course.rings,Zone.FS.rings),{ring=#course.rings,by=name})
+		elseif e.kind=="rest" then
+			Zone.fsTell(biome,fs,now,"",{rest=e.glint})
+		elseif e.kind=="caught" then
+			Zone.finishFirstSpark(biome,fs,now,true)
+			return
+		elseif e.kind=="escaped" then
+			Zone.finishFirstSpark(biome,fs,now,false)
+			return
+		end
+	end
+end
+-- END ZONE EVENTS
 function stepEvents(herdNow)
 	local c=Cycle.at(herdNow)
 	for biome,ctx in pairs(herdCtx) do
@@ -2346,10 +2894,12 @@ function stepEvents(herdNow)
 		if not st or st.cycle~=c.index then
 			st={cycle=c.index}; eventState[biome]=st
 			bloomSets[biome]=nil
+			starfalls[biome]=nil
 		end
+		local arena=world.arenas[biome]
+		Zone.stepFirstSpark(biome,c,players,arena,herdNow,os.clock())
 		if #players==0 or c.phase~="Play" then continue end
 		local plan=eventPlan(biome,c.index)
-		local arena=world.arenas[biome]
 		local model=arena.model and plan.bud and arena.model:FindFirstChild(plan.bud.id)
 		local function tell(text,extra)
 			extra.at=c.t -- shared-cycle time the event fired (evidence for T-E1)
@@ -2395,10 +2945,18 @@ function stepEvents(herdNow)
 				if model then model:SetAttribute("Bloom","closed") end
 			end
 		end
+		-- Zone signature events (ZoneEvents): Canyon geysers, Aurora starfall; Legends.
+		if Config.ZoneEvents.geysers and arena.def and arena.def.id=="canyon" then Zone.stepGeysers(biome,c,st,players,arena,herdNow,tell) end
+		if Config.ZoneEvents.starfall and arena.def and arena.def.id=="aurora" then Zone.stepZoneStarfall(biome,c,st,players,arena,herdNow,tell) end
+		Zone.stepLegend(biome,c,st,players,arena,herdNow,tell)
 		-- Golden Runaway (Build 2): telegraph beam at telegraphAt over the habitat farthest
-		-- from every player; at start a golden variant (x1.35 speed, needs 2 shared wraps).
+		-- from every player; at start a golden variant of a NATIVE species (x1.35 speed,
+		-- wraps = species wraps + 1, min 2). Skipped while the First Spark is out.
 		if Slice.on("golden_runaway") then
 			local ev=DesignEvents.byId.golden_runaway
+			if c.t>=ev.telegraphAt and not st.goldenWarned and Zone.firstSparks[biome] and Zone.firstSparks[biome].course then
+				st.goldenWarned=true; st.goldenHome=nil
+			end
 			if c.t>=ev.telegraphAt and not st.goldenWarned then
 				st.goldenWarned=true
 				local def=arena.def
@@ -2421,16 +2979,18 @@ function stepEvents(herdNow)
 			end
 			if c.t>=ev.start and not st.goldenSpawned and st.goldenHome then
 				st.goldenSpawned=true
-				local kinds={"pip","cubloom","bunvolt"}
+				local kinds=Zone.GOLDEN_KINDS[biome] or Zone.GOLDEN_KINDS[1]
 				local base=DesignCreatures.byId[kinds[c.index%#kinds+1]]
 				local def=table.clone(base)
 				def.speed=table.clone(base.speed)
 				for k,v in pairs(def.speed) do def.speed[k]=v*1.35 end
 				local h=st.goldenHome
+				-- Meadow keeps its tuned behaviours; other zones' goldens dart (hopper), a
+				-- fair chase whatever their species' special ability.
 				local golden=makeCreature(biome,def,h.x,h.z,{golden=true,extra=true,event="golden_runaway",
-					home={x=h.x,z=h.z,r=h.r or 9},behavior=if base.behavior=="flock" then "clump" else base.behavior,
+					home={x=h.x,z=h.z,r=h.r or 9},behavior=if biome~=1 then "hopper" elseif base.behavior=="flock" then "clump" else base.behavior,
 					expiresAt=herdNow+ev.duration})
-				golden.wrapsNeed=2
+				golden.wrapsNeed=math.max(2,(base.wraps or 1)+1)
 				tell("GOLDEN SPARK! Ring it twice - everyone who helps shares it",{event="golden_runaway",spawned=true})
 			end
 		end
@@ -2449,7 +3009,7 @@ function stepEvents(herdNow)
 				st.ran=true
 				local want=math.min(18,12+2*#players)
 				local n=math.min(want,math.max(0,DesignTuning.density.eventLiveCapPerArena-liveCount(biome)))
-				local kinds={"pip","bunvolt","cubloom"}
+				local kinds=Zone.STAMPEDE_KINDS[biome] or Zone.STAMPEDE_KINDS[1]
 				for i=1,n do
 					local def=DesignCreatures.byId[kinds[(i-1)%#kinds+1]]
 					local first=plan.route.points[1]
@@ -2502,9 +3062,11 @@ function stepHerd(step,herdNow,_now)
 		local glow={}
 		for _,c in pairs(herd) do
 			if c.biome~=biome or c.claimed then continue end
-			for _,w in ipairs(wraps) do
-				if (not c.starterOwner or c.starterOwner==w.userId) and (c.x-w.x)^2+(c.z-w.z)^2<=24*24 then
-					if Herd.encircle(c,w.path,herdNow,Loop.enclosedFraction) then break end
+			if not c.legend and not c.firstSpark then
+				for _,w in ipairs(wraps) do
+					if (not c.starterOwner or c.starterOwner==w.userId) and (c.x-w.x)^2+(c.z-w.z)^2<=24*24 then
+						if Herd.encircle(c,w.path,herdNow,Loop.enclosedFraction) then break end
+					end
 				end
 			end
 			if (c.expiresAt and herdNow>c.expiresAt) or c.finished then removeCreature(c); continue end
@@ -2520,10 +3082,26 @@ function stepHerd(step,herdNow,_now)
 					c.poseNext=herdNow+1.5
 				end
 			end
-			Herd.step(c,cctx,step,herdNow)
-			staticZap(c,players,herdNow)
-			local g=GroundMap.height(arena.ground,c.x,c.z)
+			local absY=nil
+			if c.legend then
+				-- Legends follow their own route script (Legends.luau), not a herd behaviour.
+				Legends.step(c,step,herdNow)
+			elseif c.firstSpark then
+				-- The First Spark flies its course (ZoneEvents); catchable only at rest.
+				local fs=Zone.firstSparks[biome]
+				if fs and fs.course then
+					local x,z,y,catchable=ZoneEvents.coursePosition(fs.course,_now)
+					c.x,c.z,c.catchable,absY=x,z,catchable,y
+				else
+					c.catchable=false
+				end
+			else
+				Herd.step(c,cctx,step,herdNow)
+				staticZap(c,players,herdNow)
+			end
+			local g=GroundMap.height(arena.ground,c.x,c.z,absY and absY+0.5 or nil)
 			c.g=g
+			if absY then c.height=math.max(0,absY-g)+0.5 end
 			c.position=arena.origin+Vector3.new(c.x,g+(c.height or 0),c.z)
 			-- 0.5 s history at the snapshot ticks for lag-compensated loop resolution.
 			LoopService.pushHistory(c.history,herdNow,c.x,c.z,g,c.catchable~=false)
@@ -2549,7 +3127,7 @@ function broadcastHerd(herdNow)
 		local players=playersIn(s.biome)
 		local entries={}
 		for _,c in pairs(herd) do
-			if c.biome~=s.biome or c.claimed then continue end
+			if c.biome~=s.biome or c.claimed or c.firstSpark then continue end -- the client draws the First Spark from its course
 			if c.starterOwner and c.starterOwner~=player.UserId then continue end
 			if c.trialOwner and c.trialOwner~=player.UserId then continue end
 			if c.state=="graze" and not c.starterOwner then

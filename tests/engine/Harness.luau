@@ -84,6 +84,7 @@ function Harness.ingestHerd(h, userId, packet)
 		if HerdNet.has(entry.flags, "private") then m.attrs.StarterOwnerId = userId end
 		m.attrs.Trial = HerdNet.has(entry.flags, "trial") or nil
 		m.attrs.Posing = HerdNet.has(entry.flags, "posing") or nil
+		m.attrs.Runner = HerdNet.has(entry.flags, "runner") or nil
 		m.attrs.Traits = entry.traits
 		m.Parent = h.world
 	end
@@ -137,7 +138,7 @@ function Harness.collect(h)
 			if data.profile == nil and previous then data.profile = previous.profile end
 			-- Like the client: blocks sent only on change are merged from the last copy.
 			if previous then
-				for _, key in ipairs({"trial", "stats", "remix"}) do
+				for _, key in ipairs({"trial", "stats", "remix", "zone"}) do
 					if data[key] == nil then data[key] = previous[key] end
 				end
 				if type(data.trial) == "table" and data.trial.board == nil and type(previous.trial) == "table" and previous.trial.board then

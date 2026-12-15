@@ -142,6 +142,19 @@ Progression.Trails = {
 	{id="legendtrail", name="Legend Comet", milestone="legend_trio", tier=4, design="comet", colors={{255,214,90},{255,255,255}}},
 	{id="mythictrail", name="Mythic Wake", milestone="mythic", tier=5, design="prism", colors={{120,80,200},{255,140,255}}},
 	{id="voidtrail", name="Void Static", milestone="secret", tier=5, design="bolt", colors={{40,30,70},{170,255,255}}},
+	-- Zone events (2026-12-15): earned only (never sold). Legend trails need 3 of that
+	-- Legend's tokens; First Spark trails need crowns or embers (Progression.earned).
+	{id="petalparade", name="Petal Parade", earn={legend="grandbloom", tokens=3}, tier=4, design="bubbles",
+		colors={{255,170,210},{150,240,150}}, hint="Help catch the Grandbloom 3 times (Pop Meadow Legend)"},
+	{id="thunderrun", name="Thunder Run", earn={legend="thunderhoof", tokens=3}, tier=4, design="bolt",
+		colors={{255,226,90},{120,170,255}}, hint="Help catch Thunderhoof 3 times (Fizz Canyon Legend)"},
+	{id="borealveil", name="Boreal Veil", earn={legend="borealynx", tokens=3}, tier=4, design="ribbon",
+		colors={{120,255,210},{170,120,255}}, palette={{120,255,210},{150,200,255},{200,130,255}},
+		hint="Help catch the Borealynx 3 times (Aurora Arcade Legend)"},
+	{id="emberlight", name="Emberlight", earn={embers=4}, tier=3, design="flame",
+		colors={{255,170,90},{255,240,200}}, hint="Earn 4 First Spark embers (land a ring, or lose a photo finish)"},
+	{id="firstlight", name="Firstlight", earn={crowns=3}, tier=5, design="comet",
+		colors={{255,250,230},{255,214,90}}, hint="Win 3 First Spark crowns"},
 	-- Optional guaranteed pack (hidden until the owner creates the pass).
 	{id="neonpulse", name="Neon Pulse", pass="trails", tier=4, design="pixel", colors={{0,255,200},{255,0,170}}},
 	{id="sunfire", name="Sunfire", pass="trails", tier=4, design="flame", colors={{255,240,120},{255,90,40}}},
@@ -477,9 +490,35 @@ function Progression.claimGoal(profile, id)
 	return true, message, glow
 end
 
+-- Zone-event unlocks (2026-12-15), from profile.events counters (Profile v5):
+-- {legend=id, tokens=n} | {crowns=n} (all zones) | {embers=n} | {legends="all"} (a
+-- stamp from every Legend). Derived, so nothing has to be granted or re-granted.
+function Progression.earned(profile, earn)
+	local events = type(profile) == "table" and profile.events
+	if type(earn) ~= "table" or type(events) ~= "table" then return false end
+	local function count(map, key)
+		local v = type(map) == "table" and map[key]
+		return if type(v) == "number" and v == v then v else 0
+	end
+	if earn.legend then return count(events.tokens, earn.legend) >= (earn.tokens or 1) end
+	if earn.crowns then
+		local total = 0
+		if type(events.crowns) == "table" then for _, v in pairs(events.crowns) do if type(v) == "number" and v == v then total += v end end end
+		return total >= earn.crowns
+	end
+	if earn.embers then return count(events, "embers") >= earn.embers end
+	if earn.legends == "all" then
+		for _, id in ipairs(Progression.LegendIds) do if count(events.legends, id) < 1 then return false end end
+		return true
+	end
+	return false
+end
+Progression.LegendIds = {"grandbloom", "thunderhoof", "borealynx"}
+
 function Progression.styleUnlocked(profile, trail)
 	if trail.id == "none" then return true end
 	if profile.style.owned[trail.id] then return true end
+	if trail.earn then return Progression.earned(profile, trail.earn) end
 	if trail.achievement then return profile.achievements[trail.achievement] == true end
 	if trail.milestone or trail.pass then return false end -- granted into style.owned by the server
 	if trail.rank and not trail.price then return Progression.rank(profile.xp) >= trail.rank end
@@ -494,6 +533,7 @@ function Progression.style(profile, id)
 		return true, trail.name.." equipped", 0
 	end
 	if trail.pass then return false, "Part of the Neon Trail Pack" end
+	if trail.earn then return false, trail.hint or "Earn this style in zone events" end
 	if trail.milestone then return false, "Complete the Sparkdex goal to earn this" end
 	if not trail.price then return false, "Earn this style through play" end
 	if trail.rank and Progression.rank(profile.xp) < trail.rank then return false, "Reach rank "..trail.rank.." first" end

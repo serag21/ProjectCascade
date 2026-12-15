@@ -25,7 +25,7 @@ local function deriveMutations(profile)
 	end
 end
 
-Profile.Version = 4
+Profile.Version = 5
 Profile.StatKeys = {"herded","assists","pops","zaps","golden","multiCatches","bestMulti","flawless","bestBankCount","rallies"}
 Profile.UiScales = {0.85, 1, 1.15}
 Profile.MaxHints = 64
@@ -73,7 +73,34 @@ function Profile.new()
 		trial={day=0,best=0,runsToday=0,runsDay=0,rewardedDay=0,bestRun=nil},
 		flags={seenHints={},firstSessionDone=false},
 		-- Version 4 (hype release): pen, cash, rebirths, zones, gifts, codes, receipts.
-		tycoon=Tycoon.new()}
+		tycoon=Tycoon.new(),
+		-- Version 5 (zone events): Legend album stamps and tokens, First Spark crowns
+		-- (per zone), the UTC day of each zone's last crown, and embers.
+		events=Profile.newEvents()}
+end
+-- Legend and zone ids the events block may hold (Profile.sanitize whitelists them).
+Profile.LegendIds = {"grandbloom", "thunderhoof", "borealynx"}
+function Profile.newEvents()
+	return {legends={}, tokens={}, met=false, crowns={}, crownDays={}, embers=0}
+end
+local function sanitizeEvents(raw)
+	local result = Profile.newEvents()
+	if type(raw) ~= "table" then return result end
+	for _, id in ipairs(Profile.LegendIds) do
+		local stamps = integer(type(raw.legends) == "table" and raw.legends[id] or 0, MAX_COUNT)
+		if stamps > 0 then result.legends[id] = stamps end
+		local tokens = integer(type(raw.tokens) == "table" and raw.tokens[id] or 0, MAX_COUNT)
+		if tokens > 0 then result.tokens[id] = tokens end
+	end
+	result.met = raw.met == true or next(result.legends) ~= nil
+	for _, biome in ipairs(Config.Biomes) do
+		local crowns = integer(type(raw.crowns) == "table" and raw.crowns[biome.id] or 0, MAX_COUNT)
+		if crowns > 0 then result.crowns[biome.id] = crowns end
+		local day = integer(type(raw.crownDays) == "table" and raw.crownDays[biome.id] or 0, 10000000)
+		if day > 0 then result.crownDays[biome.id] = day end
+	end
+	result.embers = integer(raw.embers, MAX_COUNT)
+	return result
 end
 local function goalBlock(raw, key, pool)
 	local block = {[key]=0, goals={}, progress={}, claimed={}}
@@ -100,8 +127,10 @@ function Profile.sanitize(raw)
 	if raw == nil then return Profile.new(), "new" end
 	if type(raw) ~= "table" then return nil, "corrupt" end
 	-- Version 1 saves migrate forward; anything newer is refused without overwrite.
-	if raw.version ~= nil and raw.version ~= 1 and raw.version ~= 2 and raw.version ~= 3 and raw.version ~= 4 then return nil, "future-version" end
+	if raw.version ~= nil and raw.version ~= 1 and raw.version ~= 2 and raw.version ~= 3 and raw.version ~= 4 and raw.version ~= 5 then return nil, "future-version" end
 	local result = Profile.new()
+	-- Version 5 field (absent on v1-v4 saves -> empty counters).
+	result.events = sanitizeEvents(raw.events)
 	result.coins = integer(raw.coins, MAX_COINS)
 	result.tycoon = Tycoon.sanitize(raw.tycoon)
 	result.totalBanked = integer(raw.totalBanked, MAX_COUNT)

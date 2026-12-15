@@ -12,6 +12,8 @@ local SparkArt = require(script.Parent:WaitForChild("SparkArt"))
 -- Claude Design creature art (generated from design/sparkart/creature_spec.json). If a
 -- species were ever missing there, the legacy Design.Models parts below still build it.
 local CreatureArt = require(Shared:WaitForChild("Design"):WaitForChild("CreatureArt"))
+-- The three Legends (zone events): hand-built stand-in art in the same format.
+local LegendArt = require(script.Parent:WaitForChild("LegendArt"))
 
 local INK = {27, 36, 64}
 local WHITE = {255, 249, 231}
@@ -75,10 +77,14 @@ function CreatureKit.build(speciesId, ctx)
 	local traits = if ctx.traits then Traits.clean(ctx.traits) else nil
 	local sizeScale = if traits then Traits.SIZES[traits.s].scale else 1
 	local def = ctx.Creatures.byId[speciesId]
-	local art = if def and ctx.art ~= false then SparkArt.plan(ctx.Art or CreatureArt, speciesId, {
+	-- A Legend is boss-sized in the wild (fx "full"); pens, parades and the album
+	-- shrink it to sit with the other Sparks.
+	local legend = LegendArt.isLegend(speciesId)
+	local scale = if legend and ctx.fx ~= "full" then ctx.scale * LegendArt.SMALL else ctx.scale
+	local art = if def and ctx.art ~= false then SparkArt.plan(ctx.Art or (if legend then LegendArt else CreatureArt), speciesId, {
 		r = if traits then traits.r else 1, sizeId = if traits then Traits.SIZES[traits.s].id else "normal",
-		sizeScale = sizeScale, m = if traits then traits.m else 1, golden = ctx.golden, scale = ctx.scale}) else nil
-	local specs = if art then {} else CreatureKit.specs(ctx.Models, speciesId, ctx.scale * sizeScale)
+		sizeScale = sizeScale, m = if traits then traits.m else 1, golden = ctx.golden, scale = scale}) else nil
+	local specs = if art then {} else CreatureKit.specs(ctx.Models, speciesId, scale * sizeScale)
 	if not specs or not def then return nil end
 	local model = Instance.new("Model")
 	model.Name = "Spark_" .. speciesId
@@ -133,7 +139,29 @@ function CreatureKit.build(speciesId, ctx)
 		p.Parent = model
 	end
 	model:SetAttribute("Species", speciesId)
-	model:SetAttribute("Silhouette", CreatureKit.FAMILY[speciesId] or "orb")
+	model:SetAttribute("Silhouette", CreatureKit.FAMILY[speciesId] or LegendArt.FAMILY[speciesId] or "orb")
+	if legend and ctx.fx == "full" then
+		-- A wild Legend: outlined through walls, lit, and named (ZoneFx writes the
+		-- wrap count into the tag's second line).
+		local rgb = LegendArt.GLOW[speciesId]
+		local color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		model:SetAttribute("Legend", speciesId)
+		local hl = Instance.new("Highlight")
+		hl.Name = "LegendGlow"; hl.FillTransparency = 1; hl.OutlineColor = color
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop; hl.Parent = model
+		local light = Instance.new("PointLight")
+		light.Name = "LegendLight"; light.Range = 16; light.Brightness = 1.4; light.Color = color; light.Parent = root
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "LegendTag"; gui.Size = UDim2.fromOffset(220, 54); gui.AlwaysOnTop = true; gui.LightInfluence = 0
+		gui.StudsOffset = Vector3.new(0, (if art then art.h else 8) + 2, 0); gui.MaxDistance = 220
+		local label = Instance.new("TextLabel")
+		label.Name = "Label"; label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.BuilderSansExtraBold; label.TextScaled = true; label.TextColor3 = color
+		label.TextStrokeTransparency = 0; label.TextStrokeColor3 = Color3.fromRGB(20, 20, 40)
+		label.Text = string.upper(def.name) .. "\nLOOP ITS WHOLE BODY"
+		label.Parent = gui
+		gui.Parent = root
+	end
 	if traits then
 		model:SetAttribute("Rarity", traits.r); model:SetAttribute("Size", traits.s); model:SetAttribute("Mutation", traits.m)
 		local rarity = Traits.RARITIES[traits.r]

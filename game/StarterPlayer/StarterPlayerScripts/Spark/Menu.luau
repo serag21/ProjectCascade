@@ -229,6 +229,10 @@ function Menu.itemStatus(p, rank, item, unlocked, equipped)
 		return {status="ACHIEVEMENT: "..name, button="LOCKED • ACHIEVEMENT", action="locked",
 			hint=if achievement then name..": "..achievement.description else "Earn "..name}
 	end
+	if item.earn then
+		return {status="EVENT REWARD • earned in play", button="LOCKED • EVENT REWARD", action="locked",
+			hint=item.hint or "Earn this in zone events"}
+	end
 	if item.milestone then
 		return {status="SPARKDEX GOAL • free when completed", button="LOCKED • SPARKDEX GOAL", action="locked",
 			hint="Complete the Sparkdex goal (open PEN > OPEN DEX)"}
@@ -822,6 +826,18 @@ function Menu.new(ctx)
 		end
 	end
 	renderers.Goals = function(d, p)
+		-- Zone events (2026-12-15): when the First Spark and the next Legend come, and
+		-- progress toward the event trails. Lines come from ZoneFx (client).
+		local zoneLines = if ctx.zoneLines then ctx.zoneLines(p) else {}
+		if #zoneLines > 0 then
+			header("ZONE EVENTS • solo or together, always optional")
+			for _, line in ipairs(zoneLines) do
+				local r = row(72, "Event_"..line.name)
+				local heading = rowText(r, line.title, 15, 6)
+				heading.Font = Enum.Font.BuilderSansExtraBold
+				rowText(r, line.detail, 13, 36, palette.purple)
+			end
+		end
 		local canReroll = type(p.daily) == "table" and p.daily.rerolled ~= true
 		header(if canReroll then "DAILY SPARKS • new each UTC day • 1 free reroll" else "DAILY SPARKS • new set each UTC day • no streaks")
 		goalRows(p.daily, "Daily", Progression.DailyGlow, canReroll)
@@ -1027,6 +1043,7 @@ function Menu.new(ctx)
 				{title = "GLOW TRAILS • fixed glow price", test = function(t) return t.price ~= nil end},
 				{title = "ACHIEVEMENT TRAILS • earned in play", test = function(t) return t.achievement ~= nil end},
 				{title = "SPARKDEX TRAILS • complete collection goals", test = function(t) return t.milestone ~= nil end},
+				{title = "EVENT TRAILS • Legends and the First Spark", test = function(t) return t.earn ~= nil end},
 				{title = "NEON TRAIL PACK • 6 guaranteed trails", test = function(t) return t.pass ~= nil end},
 			}
 			local owned = Menu.trailUnlocked(p, Progression.TrailById.none)
@@ -1063,9 +1080,17 @@ function Menu.new(ctx)
 			end, "StyleButton", 44)
 			header("RANK TITLES • free as you rank up")
 			for _, item in ipairs(Cosmetics.RankTitles) do
+				if item.earn then continue end
 				local equipped = active ~= nil and active.kind == "rank" and active.id == item.id
 				styleRow("Title_"..item.id, item, Cosmetics.isUnlocked(p, item), equipped, rank, p,
 					function() ctx.fire("Style", {category="title", id=item.id}) end)
+			end
+			header("EVENT TITLES • Legends and the First Spark")
+			for _, item in ipairs(Cosmetics.RankTitles) do
+				if not item.earn then continue end
+				local equipped = active ~= nil and active.kind == "rank" and active.id == item.id
+				styleRow("Title_"..item.id, item, Cosmetics.isUnlocked(p, item), equipped, rank, p,
+					function() ctx.fire("Style", {category="title", id=item.id}) end, item.hint)
 			end
 			header("ACHIEVEMENT TITLES • earned in play")
 			for _, a in ipairs(Progression.Achievements) do

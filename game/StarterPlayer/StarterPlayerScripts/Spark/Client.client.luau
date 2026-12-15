@@ -52,6 +52,7 @@ local RarityFx = require(script.Parent:WaitForChild("RarityFx"))
 local PenView = require(script.Parent:WaitForChild("PenView"))
 local TycoonUi = require(script.Parent:WaitForChild("TycoonUi"))
 local ShopView = require(script.Parent:WaitForChild("ShopView"))
+local ZoneFx = require(script.Parent:WaitForChild("ZoneFx"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local buildInfoModule = Shared:FindFirstChild("BuildInfo")
 local BuildInfo = if buildInfoModule then require(buildInfoModule) else {id = "dev (not installed from a build)"}
@@ -83,6 +84,7 @@ local classicCamera = false
 
 local function inRound() return latest ~= nil and (latest.phase == "Playing" or latest.phase == "Warmup") end
 local tycoonUi, penView -- hype release; created after the HUD (see "pens and the money HUD")
+local zoneFx -- zone events: geysers, starfall, Legends, the First Spark (ZoneFx.new below)
 local function reduced() return cachedProfile ~= nil and cachedProfile.settings.reducedMotion == true end
 local function setting(key, default)
 	local v = cachedProfile and cachedProfile.settings and cachedProfile.settings[key]
@@ -165,7 +167,13 @@ menu = Menu.new({gui = gui, data = function() return latest end,
 	onBadgeChanged = function(on) hud.setBadge(on) end,
 	cameraClassic = function() return classicCamera end,
 	setCameraClassic = function(on) classicCamera = on; if SparkCameraRef then SparkCameraRef.setClassic(on) end end,
-	onChanged = function() end})
+	onChanged = function() end,
+	zoneLines = function(p)
+		local names, legends = {}, {}
+		for i, biome in ipairs(Config.Biomes) do names[i] = biome.name end
+		for _, def in ipairs(DesignCreatures.legends) do legends[def.biome] = {id = def.id, name = def.name} end
+		return zoneFx and zoneFx.lines(p and p.events, names, legends, arenaIndex()) or {}
+	end})
 
 -- Camera, dash, ribbon -----------------------------------------------------------
 local creatureView
@@ -199,6 +207,10 @@ local loopFx = LoopFx.new({fxFolder = fxFolder, cinch = DesignModels.cinch_effec
 	origin = arenaOrigin, speciesColor = speciesColor,
 	onStampede = function(n) hud.toast(string.format("STAMPEDE! %d in one ring", n), os.clock()) end})
 local coach -- first-round coaching (Coach.new below)
+zoneFx = ZoneFx.new({gui = gui, fxFolder = fxFolder, creaturesFolder = creaturesFolder, hud = hud, loopFx = loopFx, sfx = sfx,
+	player = player, reduced = reduced,
+	pop = function(text, color) if tycoonUi then tycoonUi.pop(text, color) else hud.toast(text, os.clock()) end end,
+	legendName = function(id) local def = DesignCreatures.byId[id or ""]; return def and def.name end})
 local previewCount = 0 -- Sparks inside the would-be ring (shown on the HUD hint line)
 -- Client prediction: which rendered creatures are inside the closed ring.
 local function predict(poly)
@@ -440,6 +452,7 @@ State.OnClientEvent:Connect(function(data)
 	end
 	hud.setScore(data.mastery and data.mastery.score or 0, os.clock())
 	if tycoonUi then tycoonUi.state(data) end
+	if zoneFx then zoneFx.state(data, os.clock()) end
 	-- Chain tier intensity: ribbon colour follows the multiplier; a tier-up chimes
 	-- (rising pitch) and calls out; x4 is FEVER (rainbow ribbon, finale music layer).
 	local mult = if inRound() and data.mastery then (data.mastery.multiplier or 1) else 1
@@ -604,7 +617,11 @@ Feedback.OnClientEvent:Connect(function(data)
 				task.delay(extra.seconds or 6, function() if rumble then rumble.stop(); rumble = nil end end)
 			end
 			if extra.horn then sfx.play("stampede_horn") end
+		elseif zoneFx then
+			zoneFx.event(extra, now) -- Fizz Geysers, Aurora Starfall, Legends
 		end
+	elseif data.kind == "Legend" or data.kind == "FirstSpark" or data.kind == "Launch" or data.kind == "Starfall" then
+		if zoneFx then zoneFx.feedback(data, extra, now) end
 	elseif data.kind == "Hint" then
 		hud.hint(data.text, now)
 	elseif data.kind == "Results" or data.kind == "Quest" or data.kind == "Assist" or data.kind == "Error" then
@@ -683,14 +700,17 @@ tycoonUi = TycoonUi.new({gui = gui, money = Traits.money, reducedMotion = reduce
 		money = Traits.money})})
 
 -- Studio-only test kit for the pre-release test: F6 = cash for the next goal,
--- F7 = cycle storm / mega storm / off, F4 = spawn a Legendary/Mythic/Secret ahead.
+-- F7 = cycle storm / mega storm / off, F4 = spawn a Legendary/Mythic/Secret ahead,
+-- F3 = this zone's Legend now, F2 = this zone's First Spark now.
 -- The server refuses all of them outside Studio.
 if RunService:IsStudio() then
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then return end
 		if input.KeyCode == Enum.KeyCode.F6 then Action:FireServer("TestKit", {op = "cash"})
 		elseif input.KeyCode == Enum.KeyCode.F7 then Action:FireServer("TestKit", {op = "storm"})
-		elseif input.KeyCode == Enum.KeyCode.F4 then Action:FireServer("TestKit", {op = "legend"}) end
+		elseif input.KeyCode == Enum.KeyCode.F4 then Action:FireServer("TestKit", {op = "legend"})
+		elseif input.KeyCode == Enum.KeyCode.F3 then Action:FireServer("TestKit", {op = "zoneLegend"})
+		elseif input.KeyCode == Enum.KeyCode.F2 then Action:FireServer("TestKit", {op = "firstSpark"}) end
 	end)
 end
 
@@ -735,6 +755,7 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 	radarStep(now, root)
+	zoneFx.step(now)
 	if latest then
 		local elapsed = now - stateAt
 		local remaining = if latest.phase == "Results" then (latest.nextRoundIn or 0) - elapsed else (latest.remaining or 0) - elapsed

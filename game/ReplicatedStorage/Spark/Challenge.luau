@@ -174,7 +174,7 @@ function Challenge.snapshot(state, now)
 			elseif chain>0 then math.max(0,state.rules.chainSeconds-(at-state.lastCatch)) else 0,
 		chainWindow=if state.loopMode then state.chainSpan else state.rules.chainSeconds,maxMultiplier=state.rules.maxMultiplier,
 		links=state.links,loops=state.loops,bestLoop=state.bestLoop,roundups=state.roundups,medleys=state.medleys,
-		pinches=state.pinches,loopPoints=state.loopPoints,bankPoints=state.bankPoints,
+		pinches=state.pinches,loopPoints=state.loopPoints,bankPoints=state.bankPoints,eventPoints=state.eventPoints or 0,
 		scoreMultiplier=state.rules.scoreMultiplier,pendingCount=state.pendingCount,
 		multiCatches=state.multiCatches,bestMulti=state.bestMulti,herded=state.herded,assists=state.assists,
 		pops=state.pops,zaps=state.zaps,golden=state.golden,buzzerLost=state.buzzerLost,
@@ -372,8 +372,31 @@ function Challenge.award(state, now, kind)
 	else
 		state.assists+=1; points=math.floor(ASSIST_BONUS*state.rules.herdMultiplier)
 	end
+	if state.loopMode then
+		-- Loop model (2026-12-15 fix): there is no carried style bonus to bank (loop
+		-- banks zero pendingBonus), so teamwork points are secured at once instead of
+		-- silently vanishing at the next bank.
+		local applied=math.min(points,MAX_SCORE-state.score)
+		state.score+=applied; state.eventPoints=(state.eventPoints or 0)+applied
+		return true,applied
+	end
 	state.pendingBonus=math.min(MAX_SCORE,state.pendingBonus+points)
 	return true,points
+end
+
+-- Zone-event points (Legend wrap share, First Spark rings, crown and assist):
+-- server-computed, capped per award, secured into the score at once.
+-- kind: "legend" | "ring" | "crown" | "ember".
+Challenge.EventKinds={legend=true,ring=true,crown=true,ember=true}
+function Challenge.bonus(state, now, points, kind)
+	if state.finished or not clockValid(state,now) or not Challenge.EventKinds[kind] or not finite(points) or points<=0 then return false,0 end
+	if (state.eventAwards or 0)>=64 then return false,0 end
+	state.eventAwards=(state.eventAwards or 0)+1
+	state.lastEvent=now
+	local applied=math.min(math.floor(math.min(points,500)),MAX_SCORE-state.score)
+	state.score+=applied; state.eventPoints=(state.eventPoints or 0)+applied
+	if kind=="ember" then state.assists+=1 end
+	return true,applied
 end
 
 -- Carried Sparks knocked loose by a zap leave the parade, so their unbanked base

@@ -174,4 +174,24 @@ do
 	local ok,reason=LoopService.validate(svc,sess,{poly=ring},11.6+24*0.09,nil,nil)
 	check(ok,"a ring after a pause validates: "..tostring(reason))
 end
+-- Walk, pause, then ring (2026-12-15, found by ScenarioV): the stretch between the
+-- last step and the pause must not read as a gap either.
+do
+	local svc,sess=service(),LoopService.session()
+	for k=0,10 do LoopService.record(svc,sess,-20+k*2.1,0,10+k*0.1,0) end -- walk in at 21 studs/s
+	for k=1,18 do LoopService.record(svc,sess,1.0,0.3,11+k*0.1,0) end -- 1.8 s standing still
+	local ring={}
+	for i=1,24 do
+		local a=i*math.pi/12
+		LoopService.record(svc,sess,8*math.cos(a),8*math.sin(a),12.9+i*0.09,0)
+		ring[i]={x=8*math.cos(a),z=8*math.sin(a),g=0}
+	end
+	local now=12.9+24*0.09
+	local ok,reason=LoopService.validate(svc,sess,{poly=ring},now,nil,nil)
+	check(ok,"walk, pause, ring validates: "..tostring(reason))
+	for i=1,#sess.path-1 do check(sess.path[i+1].t-sess.path[i].t<=0.6,"no hole in the stored path") end
+	-- Standing samples are bounded by the 6 s path window.
+	for k=1,200 do LoopService.record(svc,sess,8,0,now+k*0.1,0) end
+	check(#sess.path<=14,"standing for 20 s keeps a bounded path ("..#sess.path..")")
+end
 print("SparkLoopService: "..assertions.." assertions passed")

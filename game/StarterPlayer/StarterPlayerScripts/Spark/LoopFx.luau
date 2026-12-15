@@ -313,14 +313,17 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 				if not a.whiffed then
 					a.whiffed = true
 					local wrap = r.wraps and r.wraps[1]
-					if wrap then
-						-- A golden wrap landed: gold burst and a WRAP n/m tag instead of a fizz.
+					if wrap or r.ring then
+						-- A golden or Legend wrap, or a First Spark ring claim: a gold burst and
+						-- a tag instead of a fizz.
 						ctx.sfx.play("tech_stinger")
 						emitAt(confetti, a.centroid + Vector3.new(0, 2, 0), 24)
 						self.payoutBase = a.centroid + Vector3.new(0, 3, 0)
 						payoutHost.CFrame = CFrame.new(self.payoutBase)
-						line1.Text = string.format("WRAP %d/%d", wrap.count, wrap.need)
-						line2.Text = "GOLDEN SPARK · ring it again!"
+						line1.Text = if wrap then string.format("WRAP %d/%d", wrap.count, wrap.need) else "RING!"
+						line2.Text = if not wrap then "THE FIRST SPARK"
+							elseif type(wrap.legend) == "string" then string.upper(wrap.legend) .. " · keep wrapping!"
+							else "GOLDEN SPARK · ring it again!"
 						tag.Enabled = true
 						payoutHost:SetAttribute("At", now)
 					else
