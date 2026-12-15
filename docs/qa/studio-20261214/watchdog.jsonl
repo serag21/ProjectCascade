@@ -1,0 +1,4 @@
+{"utc": "2026-12-15T04:30:18Z", "event": "armed", "studio_id": "424e1767-0679-4947-9cf7-48803fa47c11", "place": 127090454461830, "pid": 35060, "minutes": 15.0}
+{"utc": "2026-12-15T04:35:19Z", "event": "stopping", "reason": "stop-file"}
+{"utc": "2026-12-15T04:35:21Z", "event": "stop-sent", "reply": "Game Stopped", "error": false}
+{"utc": "2026-12-15T04:35:21Z", "event": "stopped-verified", "attempt": 0}

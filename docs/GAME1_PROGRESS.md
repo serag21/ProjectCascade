@@ -8,8 +8,25 @@ Branch `claude/meadow-stage1-checkpoint1`, taken over from the cloud session ([h
 - **Studio MCP:** not registered with this Claude Code install. `tools/studio_mcp.py` drives `%LOCALAPPDATA%\Roblox\mcp.bat` over stdio. Studio was launched minimized on place 127090454461830 (Edit mode only, no play). It already had batch D's content (`441722445641`), so nothing was installed or saved. The place was then closed and Studio exited normally.
 - **Store setup without an API key:** `roblox_cloud.py --via-studio STUDIO_ID` sends the same requests through Studio's `open_cloud_invoke`. Reads work. Writes need the owner to grant `game-pass:write`, `developer-product:write`, `universe.place:write` and `legacy-universe:manage` and to approve the upload folder `C:\Users\serag\ProjectCascadeUploads`, all in Studio Assistant > Settings > MCP Permissions. Nothing has been created yet; nothing is on sale.
 - **Claude Design creatures (H-33):** the merged showroom art is now the in-game creature look, in primitive mode with the design's rarity ornaments, plus RarityFx effects at design dimensions. Source: `design/sparkart/`. Visual reference: `docs/design/qa/renders/`. Offline: `SparkArt.spec` (1,260 variants) and ScenarioG design assertions. **Not yet rendered in Studio.**
-- **Checks (Windows, Luau CLI from `.tools/luau`):** `python tools/run_checks.py` gave 118/119. The only failure is the Windows-only supervisor suite above. The headless engine suite failed intermittently inside 2 of 5 full runs and passed in all 4 standalone runs. Its summary now names failed scenarios, so the next occurrence identifies the cause.
-- Next: owner grants the Studio permissions above, then the agent runs monetization/audio/store. Studio visual check of the new creatures and the pre-release play test need the owner's permission. Then the store art re-render (`tools/store_art/render.js` still mirrors the legacy parts).
+- **Checks (Windows, Luau CLI from `.tools/luau`):** `python tools/run_checks.py` gave 118/119. The only failure is the Windows-only supervisor suite above. The headless engine suite failed intermittently; its summary now names failed scenarios. It was ScenarioL_Soak4x20 (see the fix below).
+- **First live Studio run (owner-approved, attended; [report](qa/studio-20261214/REPORT.md)):**
+  - The four MCP write permissions are granted. The upload folder still needs the owner's click.
+  - Build `20adf0dddbd4` was installed in Edit mode (chunked through `_G`, SHA256-verified) and saved as place version 40.
+  - All 84 creature variants rendered in Edit mode.
+  - A 5-minute play test ran under the new `tools/studio_play_watchdog.py`. It booted clean, and the watchdog's stop path was verified live.
+  - Studio was used about 50 minutes and closed normally.
+- **Fixed offline from that run:**
+  - Sparks stood 1.5-2 studs under the visible terrain. Fix: `GroundMap.TERRAIN_LIFT`, and `verifyGround` now prints the signed mean offset.
+  - The meadow was recoloured by aurora's palette, because terrain material colours are global. Fix: per-arena terrain materials.
+  - The records board showed a blank back at the spawn. It now reads from both sides.
+  - The soak scenario's intermittent failure was the per-tick state message sitting at its 2 KB budget (2,040-2,051 B). Mastery counters now travel only when they change.
+  - All of these fixes need one short live check.
+  - `python tools/run_checks.py`: 120/120, including new watchdog tests. The Windows supervisor suite passed this run but has failed on Windows before.
+- Next:
+  - The owner adds the upload folder `C:\Users\serag\ProjectCascadeUploads` (Assistant Settings > MCP Permissions > bottom > Add directory).
+  - Then the agent runs monetization, audio and store setup, with nothing on sale.
+  - A short Studio check of the ground fix comes next. If the signed offset is not near 0, adjust `TERRAIN_LIFT`.
+  - After that: the rest of the pre-release test, then the store art re-render (`tools/store_art/render.js` still mirrors the legacy parts).
 
 ## Hype release, H1–H3: pen, income, traits, store, zones, storms (2026-12-07)
 
