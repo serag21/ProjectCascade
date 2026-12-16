@@ -1,5 +1,60 @@
 # Game #1 — durable production log
 
+## Attended Studio check: install and solo play test of Canyon and Aurora (2026-12-15, 19:30–20:05)
+
+The owner approved about an hour of Studio. It ran alongside the GTA6 clipping and Mind Mechanic sessions, coordinated with both.
+- Studio ran at BelowNormal priority: about 3 GB RAM, 2–3% CPU and under 1 GB VRAM.
+- Both play sessions ran under `tools/studio_play_watchdog.py`, which stops play normally and never force-kills.
+- Both ended verified in Edit mode. Studio was then closed. Nothing was published.
+
+- **Launch and install:**
+  - The Studio updater replaced the minimized launch with a normal window. It never took focus.
+  - Studio draws nothing while its window is minimized or off-screen, so it was moved off-screen briefly (no rendering) and then placed back at its own size behind all other windows, never focused. Screenshots then worked at about 54 fps.
+  - New `tools/studio_stage_install.py` sent build `8588bc724a57-c6e772360ef0` (`c6e7723`, 70 entries) through Studio MCP in 10 chunks.
+  - All 70 scripts read back with matching SHA256 and byte counts and were enabled; `SparkSourceMode=GitExplicitInstall`.
+  - Saved as private place version 42 (`save_place`, not a publish).
+- **Boot:** no game errors or warnings in either session ("3 arenas + Trial Grounds, 54 moving Sparks"). The only other console lines were Studio's Assistant plugin notices.
+- **Events, solo, all on schedule (times in round seconds):**
+  - **Fizz Geysers:** announced at 26.1, telegraph at 27.1 (3 s, radius 9), eruption at 30.0. Three vents went in turn, 4 s apart. The radius-9 warning disc is easy to see on screen.
+  - **Aurora Starfall:** six telegraphs from 28.1 to 40.6, each about 1.9 s ahead, radius 8.
+  - **Legends forced with F3:** Thunderhoof in Canyon and Borealynx in Aurora, each needing 2 wraps solo with 40 s on the clock.
+    - The Borealynx left at 54.1.
+    - In session 2 a scheduled Borealynx arrived at t=68 with the banner "BOREALYNX • WRAPS 0/2 • 37s".
+    - The lake marker under the Borealynx was lit in 78 of about 80 samples, one marker at a time, and went dark afterwards.
+  - **Others:**
+    - The First Spark (F2) started and "got away (0/3 rings)" after about 23 s.
+    - The Golden Spark finale, Stampede, Bloom Burst and a Spark Storm also ran.
+- **Walking the new areas:** I walked with Studio's virtual keyboard.
+  - In Canyon: up the east ramp onto the y12 shelf (y 15.3) and back.
+  - In Aurora: up the east stairs onto the y8 terrace (y 11.1) to the observatory.
+  - Screenshots show the butte, the striped shelf cliff, the Arch fading as an occluder, cacti and vents. In Aurora they show the terrace, stairs, lake, observatory, spires and lanterns.
+  - Everything was bright and readable, with no holes or stuck spots on those walks.
+- **GroundMap check:** max deviation was 1.97 studs in Meadow, 11.5 in Canyon and 8.0 in Aurora.
+  - Probing showed both large values are samples lying exactly on a collider edge, not holes: the butte rim at radius 12, and the terrace cliff at z=-40.
+  - Elsewhere terrain is within about 1 stud (SS-53).
+- **Found live, fixed offline afterwards:**
+  - **Legend leave message (SS-51):** after an off-schedule Legend it always said "The next Legend comes in 4 rounds", but a regular one can be a round away; one came the very next round. `ZoneEvents.legendAfter` now gives the real count, and spec cases cover 24 cycles.
+  - **Rarity and Legend tags (SS-52):** they are fixed-size billboards centred above the creature, so at a distance they slid down over its body. They now anchor by their bottom edge (`SizeOffset (0, 0.5)`, per the Roblox BillboardGui reference). Not yet seen live.
+- **Not covered here (left for the owner's pre-release test, A–G with C2):**
+  - Species telegraphs: no creature reached those states without a player herding it.
+  - Camera feel when turning to face a cliff.
+  - Whether a person can catch a Legend alone in one visit (SS-41).
+  - Live 2–4 player sessions: Studio MCP starts solo play only.
+  - Audio.
+- **Studio MCP limits found:** see SS-54.
+- **Staging installer hardened afterwards (offline):** `tools/studio_stage_install.py` handles lost MCP replies now.
+  - Each chunk writes its entries by index, so sending a chunk twice is harmless.
+  - The staged count is read back after every chunk, and a chunk that didn't land is sent once more.
+  - The installer runs only when exactly slots 1..N are filled.
+  - Entries are split only after a `sha256` field, and each must be one whole entry, so a changed installer format is refused up front.
+  - `tests/test_studio_stage_install.py` (8 cases) runs the generated Luau in the Luau VM. It covers a clean install, a re-sent chunk, a missing chunk and format changes, and splits the real 70-entry installer.
+  - The changed tool has not been run against Studio yet.
+- **Checks:** `python tools/run_checks.py` on the final tree passed 126/127. It ran 20:15–20:18 local (04:15–04:18 UTC on 2026-12-16); the report is `docs/qa/latest-checks.json`.
+  - That covers the new staging test, every Luau suite and all headless scenarios.
+  - The one failure is the Windows supervisor fixture suite. It is load-sensitive, and the PC was busy with other sessions' video encodes (SS-55).
+  - A run before the tool change gave 125/126 with the same single failure.
+- **To see the two fixes in Studio:** the installer for build `10a5236e0c35-7cd0d936d808` (70 entries) is already in `build/`, but not installed. Run `python tools/studio_stage_install.py --studio-id <id>` in Edit mode, or rebuild first with `python tools/build_studio_install.py`. Allow about 5 minutes of Studio. The saved place version 42 still holds `c6e7723`.
+
 ## Offline batch: zone events, Canyon/Aurora species and world art (2026-12-14 → 15)
 
 Owner request: as much autonomous work as possible toward a publishable game (multiple areas, teaming up and competing, events), without opening Studio or using the PC's GPU, then pause for approval. Everything below is **offline only**: specs, the fake-engine headless scenarios and static checks. None of it has been seen in Studio.

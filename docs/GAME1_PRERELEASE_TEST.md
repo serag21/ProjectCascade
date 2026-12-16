@@ -1,6 +1,6 @@
 # Pre-release test (owner, about 60 minutes)
 
-Build: the installer from `python tools/build_studio_install.py` on branch `claude/meadow-stage1-checkpoint1`. Nothing here has been run in Studio by the agent; this test is the first engine run of the hype release.
+Build: the installer from `python tools/build_studio_install.py` on branch `claude/meadow-stage1-checkpoint1`. On 2026-12-15 the agent installed build `c6e7723` into the DEV place (saved as place version 42) and ran a short attended solo check: zone events on schedule, the new Canyon and Aurora areas walkable, no console errors (details in `GAME1_PROGRESS.md`). Two small fixes made afterwards (the Legend leave message and name-tag anchoring) appear only after a reinstall: `python tools/build_studio_install.py`, then `python tools/studio_stage_install.py --studio-id <id>` in Edit mode. Everything that needs a person playing (feel, readability, fairness, 2–4 players) is first tested here.
 
 **Studio test kit:** F6 gives the cash for your next goal. F7 cycles a forced storm → mega storm → off. F4 spawns a Legendary → Mythic → Secret Spark ahead of you. F3 brings your zone's Legend now (it stays 40 s). F2 starts your zone's First Spark contest now (real rewards and the real once-a-day crown rule). F8 shows the overlay with the build ID. The F-key shortcuts work in Studio only; live servers refuse them.
 

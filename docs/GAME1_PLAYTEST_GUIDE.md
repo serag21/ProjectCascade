@@ -28,7 +28,7 @@ The V-numbers match the engine-validation table in `BACKLOG.md` (V1–V12).
    python tools/build_studio_install.py
    ```
    It writes `build/install-spark.luau` and `build/spark-manifest.json` (every `game/**` script, including the new `Cycle`, `HerdNet`, `Trial`, `Cosmetics`, `Remix`, `CreatureView` and `Podium`).
-2. Open Project Cascade [DEV] (place 127090454461830) in **Edit** mode. Paste the installer into the Command Bar, or run it via Studio MCP `run_code`. It preflights, writes, reads back every source and rolls back on any failure.
+2. Open Project Cascade [DEV] (place 127090454461830) in **Edit** mode. Paste the installer into the Command Bar, or send it through Studio MCP with `python tools/studio_stage_install.py --studio-id <id>` (MCP `execute_luau` refuses code this large, so the tool stages it in about 150 KB chunks, confirms each one and runs the installer only when every entry has arrived; `--dry-run` shows the plan). The installer preflights the place, writes, reads back every source and rolls back on any failure.
 3. Expected: every manifest entry reports a matching SHA256 and Output shows no red errors. Git is the source of truth, so do not hand-edit scripts in Studio.
 4. **Audio (V7, optional at this stage).** Upload the 21 new WAVs from `assets/audio/` through the Asset Manager (steps in `docs/GAME1_AUDIO.md`), then fill in the IDs:
    ```bash

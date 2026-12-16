@@ -18,8 +18,8 @@ Plan: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Decisions: [GAME1_HYPE_DECISIONS
 - [ ] Audio uploads complete (10/month unverified); thumbnails replaced with real Studio captures when available.
 - [ ] Experience settings: Max Players 6, genre, maturity questionnaire, private servers.
 - [x] Known gap fixed offline (2026-12-14/15): Canyon and Aurora Sparks have their eight bespoke behaviours and telegraphs (SparkSpecies, SparkHerd, SparkCreatureView specs; ScenarioW 34 checks). Studio look and feel: owner test steps 13–14.
-- [x] Zone events (offline, 2026-12-14): hourly First Spark contest per zone, co-op Legends every 4th round (solo-completable: one wrap fewer alone), Fizz Canyon geysers, Aurora starfall; earned trails, titles and tokens (SparkZoneEvents spec; ScenarioV 66 checks). Studio: owner test section C2.
-- [x] Canyon and Aurora world art (offline, 2026-12-15): cliffs, shelves, the Arch, terrace, landmarks, decor and boundaries within part budgets (ScenarioM 297 checks); camera pull-in at cliffs. Look not yet seen in Studio (SS-45).
+- [x] Zone events (offline, 2026-12-14): hourly First Spark contest per zone, co-op Legends every 4th round (solo-completable: one wrap fewer alone), Fizz Canyon geysers, Aurora starfall; earned trails, titles and tokens (SparkZoneEvents spec; ScenarioV 66 checks). All four ran on schedule with no console errors in an attended solo Studio check on 2026-12-15; readability and fairness with a person playing: owner test section C2.
+- [x] Canyon and Aurora world art (offline, 2026-12-15): cliffs, shelves, the Arch, terrace, landmarks, decor and boundaries within part budgets (ScenarioM 297 checks); camera pull-in at cliffs. Seen in an attended Studio check on 2026-12-15 (solo walks up the Canyon ramp and the Aurora stairs, no holes or stuck spots); still to be judged in the owner test (SS-45).
 - [ ] **Owner approval before any public release.**
 
 
@@ -37,7 +37,7 @@ Plan: `FINAL_PRODUCTION_PLAN.md` Phases 1–8. Owner-facing summary: [final asse
 - [x] Phase 6 Species Signatures, Aurora Starfall, per-arena obstacle layouts: offline (ScenarioK).
 - [x] Phase 7 Weekly Remix: offline (`SparkRemix`).
 - [x] Phase 8 security additions, exploit telemetry, frozen analytics funnel, 20-cycle × 4-player soak with budgets, Studio-only perf overlay (F8), competitor comparison, store copy v3, trailer v3, shot list, playtest guide v2, RC package: offline/docs.
-- [ ] V1 install + readback in Studio · [ ] V2 dash-through reliability · [ ] V3 herd smoothness · [ ] V4 presentation bar · [ ] V5 synced cycles with 2/4 clients · [ ] V6 Daily Stampede parity · [ ] V7 audio uploaded and balanced · [ ] V8 real DataStores in a test universe · [ ] V9 mobile/gamepad devices · [ ] V10 performance budgets on devices · [ ] V11 supervised 4-client soak · [ ] V12 owner RC playtest (G4).
+- [x] V1 install + readback in Studio (build `c6e7723`, 70/70 SHA256 readbacks, 2026-12-15; repeat for each newer build) · [ ] V2 dash-through reliability · [ ] V3 herd smoothness · [ ] V4 presentation bar · [ ] V5 synced cycles with 2/4 clients · [ ] V6 Daily Stampede parity · [ ] V7 audio uploaded and balanced · [ ] V8 real DataStores in a test universe · [ ] V9 mobile/gamepad devices · [ ] V10 performance budgets on devices · [ ] V11 supervised 4-client soak · [ ] V12 owner RC playtest (G4).
 - [ ] Media captured from the real game (icon, thumbnails, trailer).
 - [ ] Experience questionnaire / maturity label; optional badges; private friend beta (owner).
 - [ ] G5 publish decision (owner). Monetization remains a separate approval.
