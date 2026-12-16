@@ -154,6 +154,9 @@ function CreatureKit.build(speciesId, ctx)
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "LegendTag"; gui.Size = UDim2.fromOffset(220, 54); gui.AlwaysOnTop = true; gui.LightInfluence = 0
 		gui.StudsOffset = Vector3.new(0, (if art then art.h else 8) + 2, 0); gui.MaxDistance = 220
+		-- Anchor the tag by its bottom edge: a fixed-pixel tag centred on the point
+		-- slides down over the body as the camera backs off (seen live 2026-12-15).
+		gui.SizeOffset = Vector2.new(0, 0.5)
 		local label = Instance.new("TextLabel")
 		label.Name = "Label"; label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1)
 		label.Font = Enum.Font.BuilderSansExtraBold; label.TextScaled = true; label.TextColor3 = color
@@ -170,6 +173,7 @@ function CreatureKit.build(speciesId, ctx)
 			gui.Name = "RarityTag"; gui.Size = UDim2.fromOffset(150, 40)
 			gui.StudsOffset = Vector3.new(0, (if art then art.h else 2.6 * ctx.scale * sizeScale) + 1, 0)
 			gui.MaxDistance = 90; gui.LightInfluence = 0; gui.AlwaysOnTop = traits.r >= 5
+			gui.SizeOffset = Vector2.new(0, 0.5) -- bottom-anchored, never over the body at range
 			local label = Instance.new("TextLabel")
 			label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.Font = Enum.Font.BuilderSansExtraBold
 			label.TextScaled = true; label.TextColor3 = Color3.fromRGB(rarity.color[1], rarity.color[2], rarity.color[3])

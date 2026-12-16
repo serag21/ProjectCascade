@@ -102,6 +102,14 @@ function ZoneEvents.legendIn(cycle)
 	if not finite(cycle) or cycle < 0 then cycle = 0 end
 	return (L.slot - math.floor(cycle) % L.every) % L.every
 end
+-- Rounds from this cycle to the next scheduled Legend (1-4), for the message when
+-- one leaves. An off-schedule visit (a player's first meeting, the Studio F3 test)
+-- does not move the regular slot, so the next Legend can be one round away
+-- (found live 2026-12-15: a forced Borealynx said "4 rounds", one came next round).
+function ZoneEvents.legendAfter(cycle)
+	if not finite(cycle) or cycle < 0 then cycle = 0 end
+	return ZoneEvents.legendIn(math.floor(cycle) + 1) + 1
+end
 -- Wraps a Legend needs: its design count with company, one fewer (min 2) for a
 -- player alone in the zone, so every Legend is solo-completable.
 function ZoneEvents.legendWraps(designWraps, playersInZone)

@@ -2751,7 +2751,9 @@ function Zone.stepLegend(biome,c,st,players,arena,herdNow,tell)
 	if lg and lg.gone and not st.legendDone then
 		st.legendDone=true
 		if not lg.legendCaught then
-			tell(string.format("%s wandered off (%d/%d wraps). The next Legend comes in 4 rounds",def.name,lg.wrapCount or 0,lg.wrapsNeed),
+			local after=ZoneEvents.legendAfter(c.index)
+			tell(string.format("%s wandered off (%d/%d wraps). The next Legend comes %s",def.name,lg.wrapCount or 0,lg.wrapsNeed,
+				if after==1 then "next round" else string.format("in %d rounds",after)),
 				{event="legend",legend=def.id,escaped=true})
 		end
 	end

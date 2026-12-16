@@ -97,6 +97,17 @@ do
 	equal(due,10,"one Legend per 4 cycles")
 	equal(ZoneEvents.legendIn(0),3,"three rounds away"); equal(ZoneEvents.legendIn(4),3,"wraps")
 	equal(ZoneEvents.legendIn(2),1,"next round")
+	-- When a Legend leaves: four rounds after a scheduled visit, fewer after an
+	-- off-schedule one (first meeting / F3), and always landing on a real slot.
+	equal(ZoneEvents.legendAfter(3),4,"scheduled visit: four rounds")
+	equal(ZoneEvents.legendAfter(2),1,"off-schedule the round before a slot: next round")
+	equal(ZoneEvents.legendAfter(0),3,"off-schedule just after a slot")
+	equal(ZoneEvents.legendAfter(0/0),3,"NaN cycle is safe"); equal(ZoneEvents.legendAfter(-5),3,"negative cycle is safe")
+	for cycle=0,23 do
+		local n=ZoneEvents.legendAfter(cycle)
+		check(n>=1 and n<=4 and ZoneEvents.legendDue(cycle+n),"next Legend after cycle "..cycle.." lands on a slot")
+		for k=1,n-1 do check(not ZoneEvents.legendDue(cycle+k),"no slot skipped after cycle "..cycle) end
+	end
 	check(not ZoneEvents.legendDue(-1) and not ZoneEvents.legendDue(0/0),"bad cycles never due")
 	-- Solo-completable: one wrap fewer alone (min 2); the design count with company.
 	for _, legend in ipairs(Creatures.legends) do
