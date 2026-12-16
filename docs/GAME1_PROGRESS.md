@@ -1,5 +1,22 @@
 # Game #1 — durable production log
 
+## Build installed for the owner's test (2026-12-15, 20:36–20:41)
+
+The owner approved the reinstall. Studio ran about 5 minutes at BelowNormal priority. The GTA6 clipping session was told before and after.
+- **Install:** build `10a5236e0c35-1342c41ed603` (`1342c41`), with both fixes below.
+  - This was the first live use of the hardened `tools/studio_stage_install.py`: all 10 chunks were confirmed on the first try, and the installer replied after 7 s.
+  - An independent read-back matched 70/70 scripts (SHA256 attribute, byte size, enabled) and `BuildInfo`.
+- **Boot check:** one short play session under `tools/studio_play_watchdog.py` (6-minute limit). It ended on my stop file, verified in Edit mode.
+  - Clean boot with the same GroundMap lines as before.
+  - No console errors or warnings.
+- **Fixes confirmed live:**
+  - Meadow's Legend, the Grandbloom, was forced with F3 and needed 3 wraps solo. It wandered off at 42.7 s with "The next Legend comes in 3 rounds". That is correct: the server was in round 0, and the next scheduled Legend is round 3 (SS-51).
+  - Every name tag on the field (1 Legend tag, 3 rarity tags) carried `SizeOffset (0, 0.5)` (SS-52).
+- **State handed back:**
+  - The DEV place was saved as private place version 43 (a save, not a publish).
+  - Studio closed in 1 s. No Roblox or helper processes of mine are left. Two StudioMCP servers from a Codex session on 12/12 were left alone.
+- **Ready for the owner's pre-release test:** open Project Cascade [DEV] in Studio and follow `docs/GAME1_PRERELEASE_TEST.md` (A–G with C2).
+
 ## Attended Studio check: install and solo play test of Canyon and Aurora (2026-12-15, 19:30–20:05)
 
 The owner approved about an hour of Studio. It ran alongside the GTA6 clipping and Mind Mechanic sessions, coordinated with both.
@@ -53,7 +70,7 @@ The owner approved about an hour of Studio. It ran alongside the GTA6 clipping a
   - That covers the new staging test, every Luau suite and all headless scenarios.
   - The one failure is the Windows supervisor fixture suite. It is load-sensitive, and the PC was busy with other sessions' video encodes (SS-55).
   - A run before the tool change gave 125/126 with the same single failure.
-- **To see the two fixes in Studio:** the installer for build `10a5236e0c35-7cd0d936d808` (70 entries) is already in `build/`, but not installed. Run `python tools/studio_stage_install.py --studio-id <id>` in Edit mode, or rebuild first with `python tools/build_studio_install.py`. Allow about 5 minutes of Studio. The saved place version 42 still holds `c6e7723`.
+- **To see the two fixes in Studio:** done at 20:37 as build `10a5236e0c35-1342c41ed603` (same game content); see the section above. The note that follows was written before that install: the installer for build `10a5236e0c35-7cd0d936d808` (70 entries) was in `build/`, but not installed. Run `python tools/studio_stage_install.py --studio-id <id>` in Edit mode, or rebuild first with `python tools/build_studio_install.py`. Allow about 5 minutes of Studio. The saved place version 42 still holds `c6e7723`.
 
 ## Offline batch: zone events, Canyon/Aurora species and world art (2026-12-14 → 15)
 
