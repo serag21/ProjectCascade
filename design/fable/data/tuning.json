@@ -496,24 +496,24 @@
   },
   "camera": {
     "pitchDegrees": {
-      "value": 46,
+      "value": 35,
       "range": [
-        38,
-        54
+        -25,
+        80
       ],
       "status": "hyp",
-      "was": 52,
-      "note": "lowered after the reference render: at 52 no landmark or horizon is on screen; at 46 the Clover Tree trunk and far field are, and a ring still reads as a clear ellipse (height/width 0.72)"
+      "was": 46,
+      "note": "2026-12-18 owner play test: the camera felt too far away and could only turn left/right. Default lowered for a closer chase view (a ring still reads as an ellipse, height/width 0.57). The range is now the PLAYER's tilt range: -25 looks up past the shoulder, 80 is nearly top-down. Earlier: 52 -> 46 after the reference render"
     },
     "distance": {
-      "value": 38,
+      "value": 26,
       "range": [
-        32,
-        46
+        10,
+        60
       ],
       "status": "hyp",
-      "was": 44,
-      "note": "at 44 a Spark was about 20 px wide on a 1280 px screen; 38 with creature scale 1.3 gives about 34 px"
+      "was": 38,
+      "note": "2026-12-18 owner play test: 38 felt too zoomed out. At 26 a Spark is about 50 px wide on a 1280 px screen. The range is now the PLAYER's zoom range (wheel, pinch, I/O, R3 presets)"
     },
     "fov": {
       "value": 68,
@@ -530,17 +530,26 @@
       "note": "extra distance while ribbon length > 55"
     },
     "yawControl": {
-      "value": "player (RMB drag / touch drag / right stick); pitch clamped 38..54",
+      "value": "player turns AND tilts (RMB drag / touch drag / right stick) within the pitch range; zoom with wheel / pinch / I and O / R3 presets within the distance range; the last view is saved in profile settings",
       "status": "hyp"
     },
     "pitchPresets": {
       "value": [
-        54,
-        46,
-        38
+        70,
+        35,
+        10
       ],
       "status": "hyp",
-      "note": "slice debug keys [ and ] step through these so the owner can compare in one session"
+      "note": "[ and ] jump between quick angles: top-down, chase (the default), eye level"
+    },
+    "zoomPresets": {
+      "value": [
+        16,
+        26,
+        42
+      ],
+      "status": "hyp",
+      "note": "gamepad R3 cycles close / normal / far; the middle one is the default distance"
     }
   },
   "performance": {

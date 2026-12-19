@@ -90,6 +90,57 @@ do
 	equal(SparkCamera.alpha(1,0),1)
 end
 
+-- Camera v2 (2026-12-18 owner test: "so zoomed out", "can only move it left and
+-- right"): free tilt from looking up to top-down, zoom, floor, saved view.
+do
+	local minP,maxP,minD,maxD=SparkCamera.limits(Tuning)
+	check(minP<0,"the player can tilt below level (look up)"); check(maxP>=math.rad(75),"and to nearly top-down")
+	check(minD<=12 and maxD>=55,"zoom reaches close and far")
+	check(Tuning.camera.distance<38,"the default is closer than the 38 the owner found too far")
+	check(Tuning.camera.distance>=minD and Tuning.camera.distance<=maxD,"default distance inside the zoom range")
+	local d=math.rad(Tuning.camera.pitchDegrees); check(d>=minP and d<=maxP,"default pitch inside the tilt range")
+	for _,p in ipairs(Tuning.camera.pitchPresets) do local r=math.rad(p); check(r>=minP and r<=maxP,"quick angle "..p.." inside the range") end
+	equal(Tuning.camera.zoomPresets[2],Tuning.camera.distance,"middle zoom preset is the default")
+	-- Tilt: mouse up (negative delta) lowers the camera; clamped both ways; junk ignored.
+	near(SparkCamera.tilt(0.5,-0.2,minP,maxP),0.3,1e-12)
+	equal(SparkCamera.tilt(0.5,-10,minP,maxP),minP,"clamped at the lowest tilt")
+	equal(SparkCamera.tilt(0.5,10,minP,maxP),maxP,"clamped at top-down")
+	equal(SparkCamera.tilt(0.5,0/0,minP,maxP),0.5,"NaN delta ignored")
+	-- Zoom: wheel notches multiply by 0.85; clamped; pinch divides by the scale.
+	near(SparkCamera.zoom(26,1,minD,maxD),26*0.85,1e-9,"one notch in")
+	near(SparkCamera.zoom(26,-2,minD,maxD),26/0.85^2,1e-9,"two notches out")
+	equal(SparkCamera.zoom(26,50,minD,maxD),minD); equal(SparkCamera.zoom(26,-50,minD,maxD),maxD)
+	equal(SparkCamera.zoom(26,math.huge,minD,maxD),26,"infinite notches ignored")
+	near(SparkCamera.pinch(30,2,minD,maxD),15,1e-9,"fingers apart zooms in")
+	equal(SparkCamera.pinch(30,0,minD,maxD),30,"zero scale ignored"); equal(SparkCamera.pinch(30,0.01,minD,maxD),maxD)
+	-- R3 cycles the zoom presets from the nearest one.
+	local zp=Tuning.camera.zoomPresets
+	equal(SparkCamera.cycle(zp,zp[1]),zp[2]); equal(SparkCamera.cycle(zp,zp[#zp]),zp[1],"wraps")
+	equal(SparkCamera.cycle(zp,zp[2]+1),zp[3],"from a hand-zoomed distance: the preset after the nearest")
+	-- Floor: the camera slides along the head-to-camera line to stay above the ground.
+	equal(SparkCamera.floorFraction(5,8,1),1,"above the floor: unchanged")
+	near(SparkCamera.floorFraction(5,-3,1),0.5,1e-12,"halfway down to the floor")
+	equal(SparkCamera.floorFraction(0,-3,1),0,"head under the floor: caller keeps the minimum distance")
+	-- Saved view: fractions of the ranges, round trip, nothing until the player chose one.
+	equal(SparkCamera.savedView({camSaved=false,camTilt=0.2,camZoom=0.2},Tuning),nil,"not saved: follow the default")
+	equal(SparkCamera.savedView(nil,Tuning),nil); equal(SparkCamera.savedView({camSaved=true,camTilt=0/0,camZoom=0.5},Tuning),nil,"NaN refused")
+	local view=SparkCamera.viewSettings(math.rad(20),40,Tuning)
+	equal(view.camSaved,true)
+	check(view.camTilt>=0 and view.camTilt<=1 and view.camZoom>=0 and view.camZoom<=1,"fractions in 0..1")
+	equal(view.camTilt,math.floor(view.camTilt*100+0.5)/100,"rounded to 0.01")
+	local p,dist=SparkCamera.savedView(view,Tuning)
+	near(p,math.rad(20),math.rad(1.1),"tilt survives the round trip (0.01 of the range)")
+	near(dist,40,0.51,"zoom survives the round trip")
+	local outP,outD=SparkCamera.savedView({camSaved=true,camTilt=5,camZoom=-3},Tuning)
+	equal(outP,maxP,"out-of-range tilt clamps"); equal(outD,minD,"out-of-range zoom clamps")
+	-- The profile defaults the server stores match the tuning defaults.
+	local Profile=require("../game/ReplicatedStorage/Spark/Profile")
+	local defaults=Profile.new().settings
+	equal(defaults.camSaved,false)
+	near(SparkCamera.fromFraction(defaults.camZoom,minD,maxD),Tuning.camera.distance,0.5,"profile camZoom default = tuning distance")
+	near(SparkCamera.fromFraction(defaults.camTilt,minP,maxP),math.rad(Tuning.camera.pitchDegrees),math.rad(1.1),"profile camTilt default = tuning pitch")
+end
+
 -- Camera pull-in (2026-12-14): terrain and cliff faces pull the camera in front of
 -- them; fading occluders, rocks and transparent parts never do.
 do

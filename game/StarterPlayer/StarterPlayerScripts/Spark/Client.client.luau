@@ -167,6 +167,7 @@ menu = Menu.new({gui = gui, data = function() return latest end,
 	onBadgeChanged = function(on) hud.setBadge(on) end,
 	cameraClassic = function() return classicCamera end,
 	setCameraClassic = function(on) classicCamera = on; if SparkCameraRef then SparkCameraRef.setClassic(on) end end,
+	resetCamera = function() if SparkCameraRef then SparkCameraRef.reset() end end,
 	onChanged = function() end,
 	zoneLines = function(p)
 		local names, legends = {}, {}
@@ -179,8 +180,21 @@ menu = Menu.new({gui = gui, data = function() return latest end,
 local creatureView
 local sparkCamera = SparkCamera.new({tuning = DesignTuning, reduced = reduced,
 	shouldRun = function() return latest ~= nil and (latest.phase == "Playing" or latest.phase == "Warmup" or latest.phase == "Results") end,
-	onPreset = function(pitch) hud.toast(string.format("Camera pitch %d°", pitch), os.clock()) end})
+	onPreset = function(pitch)
+		hud.toast(if pitch >= 60 then "Camera: top-down view" elseif pitch <= 15 then "Camera: eye level" else "Camera: chase view", os.clock())
+	end,
+	-- World Y of the ground map under (x, z) in the current arena (decks near nearY count).
+	groundAt = function(x, z, nearY)
+		local origin = arenaOrigin()
+		return origin.Y + GroundMap.height(mapFor(arenaIndex()), x - origin.X, z - origin.Z, nearY and nearY - origin.Y)
+	end,
+	onViewChanged = function(view) Action:FireServer("Settings", view) end,
+	onHint = function(touch)
+		hud.toast(if touch then "Drag to turn and tilt the camera • Pinch to zoom"
+			else "Right-drag to turn and tilt the camera • Scroll to zoom", os.clock())
+	end})
 SparkCameraRef = sparkCamera
+local cameraViewApplied = false -- the saved camera view is applied once, from the first profile
 movement = Movement.new({player = player, tuning = DesignTuning, GroundMap = GroundMap,
 	groundMap = function() return mapFor(arenaIndex()) end,
 	arenaDef = function() local biome = Config.Biomes[arenaIndex()]; return biome and DesignArenas[biome.id] end,
@@ -448,6 +462,10 @@ State.OnClientEvent:Connect(function(data)
 	if type(data.profile) == "table" then cachedProfile = data.profile end
 	data.profile = cachedProfile
 	if not data.profile then return end
+	if not cameraViewApplied and type(data.profile.settings) == "table" then
+		cameraViewApplied = true
+		sparkCamera.applySaved(data.profile.settings)
+	end
 	local previous = latest
 	latest = data
 	stateAt = os.clock()

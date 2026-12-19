@@ -3,8 +3,8 @@
 local Tuning = {
 	Ranges = {
 		camera = {
-			distance = {32, 46},
-			pitchDegrees = {38, 54},
+			distance = {10, 60},
+			pitchDegrees = {-25, 80},
 		},
 		creatures = {
 			globalScale = {1.15, 1.45},
@@ -34,13 +34,14 @@ local Tuning = {
 		},
 	},
 	camera = {
-		distance = 38,
+		distance = 26,
 		fov = 68,
 		lookAhead = 5,
 		loopZoomOut = 6,
-		pitchDegrees = 46,
-		pitchPresets = {54, 46, 38},
-		yawControl = "player (RMB drag / touch drag / right stick); pitch clamped 38..54",
+		pitchDegrees = 35,
+		pitchPresets = {70, 35, 10},
+		yawControl = "player turns AND tilts (RMB drag / touch drag / right stick) within the pitch range; zoom with wheel / pinch / I and O / R3 presets within the distance range; the last view is saved in profile settings",
+		zoomPresets = {16, 26, 42},
 	},
 	creatures = {
 		globalScale = 1.3,

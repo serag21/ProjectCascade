@@ -2143,7 +2143,7 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 		feedback(player,if ok then "Quest" else "Hint",message); send(player,s)
 	elseif action=="Settings" and type(payload)=="table" then
 		local changed=false
-		for _,key in ipairs({"reducedMotion","music","sfx","competition","showOnPodium","holdCatch","highContrast","bumps"}) do
+		for _,key in ipairs({"reducedMotion","music","sfx","competition","showOnPodium","holdCatch","highContrast","bumps","camSaved"}) do
 			if type(payload[key])=="boolean" and payload[key]~=s.profile.settings[key] then
 				s.profile.settings[key]=payload[key]; changed=true
 				if payload[key] and (key=="reducedMotion" or key=="holdCatch") then
@@ -2155,6 +2155,14 @@ Action.OnServerEvent:Connect(function(player,action,payload)
 			local value=payload[key]
 			if type(value)=="number" and value==value then
 				value=math.clamp(math.floor(value*20+0.5)/20,0,1)
+				if value~=s.profile.settings[key] then s.profile.settings[key]=value; changed=true end
+			end
+		end
+		-- Saved camera view (2026-12-18): fractions of the player's tilt and zoom ranges.
+		for _,key in ipairs({"camTilt","camZoom"}) do
+			local value=payload[key]
+			if type(value)=="number" and value==value then
+				value=math.clamp(math.floor(value*100+0.5)/100,0,1)
 				if value~=s.profile.settings[key] then s.profile.settings[key]=value; changed=true end
 			end
 		end
@@ -2369,8 +2377,8 @@ local function join(player)
 		return
 	end
 	sessions[player]=s
-	-- SparkCamera drives a raised chase camera in rounds; Classic mode keeps 28..55.
-	player.CameraMinZoomDistance=28; player.CameraMaxZoomDistance=55
+	-- SparkCamera drives the chase camera in rounds; Classic mode keeps 8..60.
+	player.CameraMinZoomDistance=8; player.CameraMaxZoomDistance=60
 	player.CharacterAdded:Connect(function(character)
 		local function group(item) if item:IsA("BasePart") then item.CollisionGroup=PLAYER_GROUP end end
 		for _,item in ipairs(character:GetDescendants()) do group(item) end

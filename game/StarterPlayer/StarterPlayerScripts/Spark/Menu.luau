@@ -1181,6 +1181,12 @@ function Menu.new(ctx)
 				if on then palette.mint else palette.paper, function() ctx.setCameraClassic(not on); self.render() end)
 			b.ZIndex = 9; b.Name = "ToggleButton"
 		end
+		if ctx.resetCamera then
+			-- The chase camera turns, tilts and zooms freely; the view is saved. This restores the default.
+			local view = row(96, "Setting_cameraView")
+			rowText(view, "Turn + tilt: right-drag / drag / right stick • Zoom: wheel / pinch / I O / R3", 13, 6)
+			rowButton(view, "RESET CAMERA VIEW", 44, palette.paper, function() ctx.resetCamera(); ctx.toast("Camera view reset") end, "ResetCameraButton", 44)
+		end
 		local scales = Profile.UiScales
 		local currentScale = number(setting(p, "uiScale"))
 		local scaleRow = row(102, "Setting_uiScale")
@@ -1214,10 +1220,11 @@ function Menu.new(ctx)
 			if ctx.photoMode then self.open(nil); ctx.photoMode() else ctx.toast("Press H to hide the HUD") end
 		end, "PhotoButton", 44)
 		header("CONTROLS")
-		local r = row(124, "ControlsHelp"); rowText(r, "Move: WASD / thumbstick • Jump: Space / A", 14, 7)
+		local r = row(151, "ControlsHelp"); rowText(r, "Move: WASD / thumbstick • Jump: Space / A", 14, 7)
 		rowText(r, "Catch: run a ring around Sparks (your ribbon closes it)", 14, 34)
-		rowText(r, "Dash: Shift / E / B / RT • Camera: right-drag / right stick", 14, 61)
-		rowText(r, "Menu: M / Select • Photo: H • All rewards earned in play", 13, 88)
+		rowText(r, "Dash: Shift / E / B / RT • Camera: right-drag / right stick turns and tilts", 14, 61)
+		rowText(r, "Zoom: mouse wheel / pinch / I and O / R3 • Quick angles: [ and ]", 14, 88)
+		rowText(r, "Menu: M / Select • Photo: H • All rewards earned in play", 13, 115)
 		local help = row(170, "MasteryHelp")
 		rowText(help, "Bigger rings score more: ring a whole pod at once", 13, 7)
 		rowText(help, "SNAP: close a ring within a dash • TIGHT: a snug ring around a group", 13, 33)
