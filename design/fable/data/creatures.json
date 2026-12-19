@@ -72,6 +72,19 @@
           244,
           190
         ]
+      },
+      "personality": {
+        "temperament": "curious",
+        "emotes": [
+          "spin",
+          "sneeze",
+          "stretch"
+        ],
+        "chirp": {
+          "cue": "voice_pip",
+          "speed": 1.0
+        },
+        "read": "The teaching Spark: bounces toward you, happy spins"
       }
     },
     {
@@ -125,6 +138,19 @@
           236,
           92
         ]
+      },
+      "personality": {
+        "temperament": "shy",
+        "emotes": [
+          "stretch",
+          "spin",
+          "sleepy"
+        ],
+        "chirp": {
+          "cue": "voice_bunvolt",
+          "speed": 1.0
+        },
+        "read": "Skittish: crouches with ears back when you dash past"
       }
     },
     {
@@ -171,6 +197,19 @@
           249,
           231
         ]
+      },
+      "personality": {
+        "temperament": "curious",
+        "emotes": [
+          "sleepy",
+          "sneeze",
+          "spin"
+        ],
+        "chirp": {
+          "cue": "voice_cubloom",
+          "speed": 1.0
+        },
+        "read": "Dozy flower-cube: pollen sneezes and slow nods"
       }
     },
     {
@@ -223,6 +262,19 @@
           90
         ]
       },
+      "personality": {
+        "temperament": "shy",
+        "emotes": [
+          "stretch",
+          "sneeze",
+          "sleepy"
+        ],
+        "chirp": {
+          "cue": "voice_flutter",
+          "speed": 1.0
+        },
+        "read": "Timid moth: wing stretches, startles at dashes"
+      },
       "soloTightArea": 330,
       "soloTightNote": "ring between the 9-stud awareness edge and about 10.2 studs"
     },
@@ -270,6 +322,19 @@
           96,
           80
         ]
+      },
+      "personality": {
+        "temperament": "shy",
+        "emotes": [
+          "sleepy",
+          "stretch",
+          "sneeze"
+        ],
+        "chirp": {
+          "cue": "voice_cubloom",
+          "speed": 0.8
+        },
+        "read": "Sleepy shell: yawns and naps in the sun"
       }
     },
     {
@@ -316,6 +381,19 @@
           217,
           90
         ]
+      },
+      "personality": {
+        "temperament": "bold",
+        "emotes": [
+          "spin",
+          "stretch",
+          "sneeze"
+        ],
+        "chirp": {
+          "cue": "voice_bunvolt",
+          "speed": 1.35
+        },
+        "read": "Show-off racer: victory spins, stands its ground"
       }
     },
     {
@@ -362,6 +440,19 @@
           249,
           231
         ]
+      },
+      "personality": {
+        "temperament": "bold",
+        "emotes": [
+          "sneeze",
+          "stretch",
+          "spin"
+        ],
+        "chirp": {
+          "cue": "voice_pip",
+          "speed": 0.75
+        },
+        "read": "Grumpy cactus: spiky sneezes, puffs up at dashes"
       },
       "soloTightArea": 60,
       "soloTightNote": "a ring under 4.4 studs radius: only safe while the spines are in"
@@ -415,6 +506,19 @@
           224,
           131
         ]
+      },
+      "personality": {
+        "temperament": "curious",
+        "emotes": [
+          "spin",
+          "sneeze",
+          "sleepy"
+        ],
+        "chirp": {
+          "cue": "voice_cubloom",
+          "speed": 1.25
+        },
+        "read": "Playful sand-ray: peeks at you, sandy sneezes"
       }
     },
     {
@@ -461,6 +565,19 @@
           249,
           231
         ]
+      },
+      "personality": {
+        "temperament": "bold",
+        "emotes": [
+          "stretch",
+          "spin",
+          "sleepy"
+        ],
+        "chirp": {
+          "cue": "voice_flutter",
+          "speed": 0.8
+        },
+        "read": "Royal: proud stretches, chest out when you rush it"
       }
     },
     {
@@ -514,6 +631,19 @@
           255
         ]
       },
+      "personality": {
+        "temperament": "shy",
+        "emotes": [
+          "sneeze",
+          "spin",
+          "sleepy"
+        ],
+        "chirp": {
+          "cue": "voice_pip",
+          "speed": 1.3
+        },
+        "read": "Bashful bubble: bubbly sneezes, flinches at dashes"
+      },
       "soloTightArea": 90,
       "soloTightNote": "a walked ring under 5.4 studs radius"
     },
@@ -566,6 +696,19 @@
           249,
           231
         ]
+      },
+      "personality": {
+        "temperament": "curious",
+        "emotes": [
+          "spin",
+          "sneeze",
+          "stretch"
+        ],
+        "chirp": {
+          "cue": "voice_flutter",
+          "speed": 1.25
+        },
+        "read": "Inquisitive star: twirls and turns to watch you"
       }
     },
     {
@@ -619,6 +762,19 @@
           217,
           90
         ]
+      },
+      "personality": {
+        "temperament": "bold",
+        "emotes": [
+          "stretch",
+          "sleepy",
+          "sneeze"
+        ],
+        "chirp": {
+          "cue": "voice_cubloom",
+          "speed": 0.7
+        },
+        "read": "Stately: slow stretches, rears tall when rushed"
       }
     }
   ],
