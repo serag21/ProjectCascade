@@ -150,6 +150,21 @@
       "type": "bank_ring",
       "parts": 14,
       "recipe": "upright torus-like ring of 12 segments, 10 studs inner diameter, standing on two short posts; slow rotating inner sparkle; flares on bank"
+    },
+    {
+      "type": "chasm",
+      "parts": 30,
+      "recipe": "risk (2026-12-18): Terrain hole carved from GroundMap (circle or band footprint, 12 deep); rim of alternating bright/dark stripe tiles at the edge (non-colliding), dark inner skirt and void floor (walkable safety net), low-rate mist ParticleEmitter, a glowing checkpoint pad (1 Neon ring + arrow) on the safe side"
+    },
+    {
+      "type": "roller",
+      "parts": 14,
+      "recipe": "risk: a worn track strip with end posts and dashed edge marks; the rolling body (hay bale cylinder with straps / tumbling boulder) is non-colliding and posed by the client from the shared arena clock (Risk.pose); the server hit-tests the same function"
+    },
+    {
+      "type": "swing",
+      "parts": 12,
+      "recipe": "risk: a gantry (two posts and a crossbar) with a lantern on a rod swinging along the painted arc mark; client-posed from Risk.pose, server hit-tested"
     }
   ],
   "creatureModels": {

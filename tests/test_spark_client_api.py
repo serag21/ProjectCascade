@@ -18,7 +18,7 @@ FILES = sorted((ROOT / "game/StarterPlayer/StarterPlayerScripts/Spark").glob("*.
 # Assignment targets that are Luau tables in our own code, not engine properties.
 OWN_TABLES = {"Effects", "Menu", "renderers", "cooldownUntil", "Ui", "self", "CreatureView", "Podium", "Hud", "Audio",
               "Decor", "Ribbon", "SparkCamera", "Movement", "CreatureKit", "Overlay", "Coach", "LoopFx", "Sfx", "SparkArt",
-              "LegendArt", "ZoneFx"}
+              "LegendArt", "ZoneFx", "RiskFx"}
 OWN_FIELDS = {
     "selected", "boardKind", "boardBiome", "tagNext", "tagSerial", "burstCount", "serial", "visible", "center",
     "target", "radius", "active", "Fill",

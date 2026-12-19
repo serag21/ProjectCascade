@@ -65,8 +65,26 @@ local function sphereMesh(p)
 end
 
 -- Ground dressing may not cover water, the trail, solids, bank rings or the spawn pad.
+-- Risk pieces (2026-12-18): no dressing in a chasm or on its striped rim, on a
+-- checkpoint pad, or on a moving obstacle's track (the hazards stay readable).
+local function riskClear(def, GroundMap, x, z)
+	if GroundMap.chasmAt and GroundMap.chasmAt(def, x, z, 2.5) then return false end
+	for _, f in ipairs(def.features) do
+		if (f.type == "roller" or f.type == "swing") and f.points then
+			if GroundMap.polylineDistance(f.points, x, z, false) < (f.r or 2) + 1.5 then return false end
+		elseif f.type == "chasm" then
+			for _, q in ipairs(f.checkpoints or (f.checkpoint and {f.checkpoint}) or {}) do
+				if (x - q[1]) ^ 2 + (z - q[2]) ^ 2 < 3.6 ^ 2 then return false end
+			end
+		end
+	end
+	return true
+end
+Decor.riskClear = riskClear
+
 local function clearSpot(def, GroundMap, blockers, x, z, margin)
 	if not GroundMap.inPolygon(def.bounds, x, z) then return false end
+	if not riskClear(def, GroundMap, x, z) then return false end
 	if GroundMap.polylineDistance(def.bounds, x, z, true) < 3.5 then return false end
 	if GroundMap.waterFactor(def, x, z) > 0 then return false end
 	local trail = GroundMap.TRAILS[def.id]
@@ -207,6 +225,7 @@ end
 -- faces, ramps and stairs, features, bank rings and the spawn pad.
 local function openGround(def, GroundMap, discs, x, z, margin)
 	if not GroundMap.inPolygon(def.bounds, x, z) then return false end
+	if not riskClear(def, GroundMap, x, z) then return false end
 	for _, b in ipairs(discs) do
 		if (x - b.x) ^ 2 + (z - b.z) ^ 2 < (b.r + margin) ^ 2 then return false end
 	end

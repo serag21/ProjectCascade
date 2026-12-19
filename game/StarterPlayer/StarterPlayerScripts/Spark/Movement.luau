@@ -148,6 +148,8 @@ end
 -- ctx: {player, tuning = Design.Tuning, camera = SparkCamera (optional),
 --       onDash(started: boolean, result), sound(name, speed), reduced(), canDash(),
 --       groundMap = function() -> map, GroundMap}
+Movement.DAZE_SCALE = 0.55 -- matches the server's slow (Main speed(): walk x 0.55)
+
 function Movement.new(ctx)
 	local RunService = game:GetService("RunService")
 local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Perf"))
@@ -156,6 +158,7 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 	local velocity, attachment, root, humanoid
 	local bounceParams, bounceList, bounceAt = nil, nil, 0
 	local wading = false
+	local dazedUntil = 0
 
 	local function bind(character)
 		root = character and character:WaitForChild("HumanoidRootPart", 10)
@@ -227,6 +230,15 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 		return result
 	end
 
+	-- Dazed (static zap, stampede trample): walk at Movement.DAZE_SCALE until it ends.
+	-- The server slows WalkSpeed too; without this the wading refresh below reset it
+	-- to full walk speed at once (found 2026-12-18), so a "slow" never showed.
+	function self.daze(seconds)
+		if type(seconds) ~= "number" or seconds ~= seconds or seconds <= 0 then return end
+		dazedUntil = math.max(dazedUntil, os.clock() + math.min(seconds, 5))
+	end
+	function self.dazed() return os.clock() < dazedUntil end
+
 	-- Knocked back by another player's dash: slide `distance` studs along dir.
 	function self.knock(dir, distance)
 		if not root or typeof(dir) ~= "Vector3" or dir.Magnitude < 0.01 then return end
@@ -288,6 +300,7 @@ local Perf = require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):
 			local inWater = def ~= nil and ctx.GroundMap.waterFactor(def, root.Position.X, root.Position.Z) > 0.6
 			local walk = self.overrides.walk or Tuning.movement.walkSpeed
 			local want = if inWater then walk * Tuning.movement.waterSpeedScale else walk
+			if now < dazedUntil then want *= Movement.DAZE_SCALE end
 			if map and (inWater ~= wading or math.abs(humanoid.WalkSpeed - want) > 0.01) and humanoid.WalkSpeed <= walk + 0.01 then
 				wading = inWater
 				humanoid.WalkSpeed = want

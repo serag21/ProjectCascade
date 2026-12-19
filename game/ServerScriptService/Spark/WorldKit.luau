@@ -14,6 +14,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Spark")
 local GroundMap = require(Shared:WaitForChild("GroundMap"))
+local Risk = require(Shared:WaitForChild("Risk"))
 
 local WorldKit = {}
 
@@ -818,6 +819,258 @@ B.lake_marker = function(m, f, def, origin, pal)
 	m:SetAttribute("Radius", r)
 end
 
+---------------------------------------------------------------- risk (2026-12-18)
+-- Themes: bright rim stripe, dark stripe, void and mist colours per chasm theme.
+local RISK_THEMES = {
+	sinkhole = {bright = Color3.fromRGB(255, 214, 72), dark = Color3.fromRGB(92, 60, 48), void = Color3.fromRGB(26, 20, 30),
+		mist = Color3.fromRGB(196, 176, 255), neon = true},
+	rift = {bright = Color3.fromRGB(84, 236, 214), dark = Color3.fromRGB(120, 62, 52), void = Color3.fromRGB(28, 18, 24),
+		mist = Color3.fromRGB(255, 150, 120), neon = true},
+	ice = {bright = Color3.fromRGB(210, 246, 255), dark = Color3.fromRGB(96, 110, 196), void = Color3.fromRGB(10, 16, 44),
+		mist = Color3.fromRGB(170, 220, 255), neon = false}, -- Aurora's Neon budget is spent: bright ice, no Neon
+}
+WorldKit.RISK_THEMES = RISK_THEMES
+
+local function chasmOf(def, id)
+	for _, h in ipairs(GroundMap.chasms(def)) do if h.id == id then return h end end
+	return nil
+end
+
+-- One rim stripe tile lying on the ground at arena (x, z), long side along (tx, tz).
+local function stripe(m, def, origin, x, z, tx, tz, length, bright, theme, index)
+	local y = GroundMap.baseSurface(def, x, z)
+	local color = if bright then theme.bright else theme.dark
+	local material = if bright and theme.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	local p = part(m, if bright then "RimGlow" else "RimDark", Vector3.new(length, 0.5, 1.3),
+		along(origin + Vector3.new(x, y + 0.12, z), tx, tz), color, material)
+	p.CastShadow = false
+	p:SetAttribute("Stripe", index)
+	return p
+end
+
+-- Warning post: a short striped pole with a bright cap (seen from 60 studs).
+local function warnPost(m, def, origin, x, z, theme)
+	local base = ground(def, origin, x, z)
+	column(m, "WarnPost", 0.6, 3.4, base - Vector3.new(0, 0.2, 0), WHITE)
+	column(m, "WarnBand", 0.7, 0.8, base + Vector3.new(0, 1.6, 0), theme.dark)
+	ellipsoid(m, "WarnCap", Vector3.new(1.2, 1.2, 1.2), CFrame.new(base + Vector3.new(0, 3.4, 0)), theme.bright)
+end
+
+-- Chasm: GroundMap carves the Terrain hole (WorldKit.carveTerrain); here the readable
+-- dressing: alternating bright/dark rim stripes on the edge, four warning posts, a
+-- dark walkable void floor (a safety net; the server catches the fall above it), a
+-- low-rate mist emitter, and the glowing checkpoint pad on the safe side. Nothing
+-- collides at the rim: no invisible walls, no lips to snag on.
+B.chasm = function(m, f, def, origin, _pal)
+	local h = chasmOf(def, f.id)
+	if not h then return end
+	local theme = RISK_THEMES[f.theme or ""] or RISK_THEMES.sinkhole
+	local index = 0
+	local floorY = h.floor
+	local floor
+	if h.points then
+		-- Band: stripes down both long sides and round each rounded end.
+		local pts = h.points
+		for i = 1, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local dx, dz = b[1] - a[1], b[2] - a[2]
+			local len = math.sqrt(dx * dx + dz * dz)
+			local tx, tz = dx / len, dz / len
+			local n = math.max(2, math.floor(len / 2.3 + 0.5))
+			for _, side in ipairs({1, -1}) do
+				local nx, nz = -tz * side, tx * side
+				for k = 0, n - 1 do
+					local s = (k + 0.5) / n * len
+					index += 1
+					stripe(m, def, origin, a[1] + tx * s + nx * (h.half + 0.55), a[2] + tz * s + nz * (h.half + 0.55), tx, tz, len / n - 0.1,
+						index % 2 == 0, theme, index)
+				end
+			end
+			local mid = Vector3.new((a[1] + b[1]) / 2, floorY - 0.2, (a[2] + b[2]) / 2)
+			floor = walkable(part(m, "VoidFloor", Vector3.new(len + h.half * 2, 1, h.half * 2), along(origin + mid, tx, tz), theme.void, nil, true))
+		end
+		for e, q in ipairs({pts[1], pts[#pts]}) do
+			local o = if e == 1 then pts[2] else pts[#pts - 1]
+			local ax = math.atan2(q[2] - o[2], q[1] - o[1])
+			for k = -2, 2 do
+				local ang = ax + k * math.pi / 5
+				local rr = h.half + 0.55
+				index += 1
+				stripe(m, def, origin, q[1] + math.cos(ang) * rr, q[2] + math.sin(ang) * rr, -math.sin(ang), math.cos(ang),
+					rr * math.pi / 5 - 0.1, index % 2 == 0, theme, index)
+			end
+		end
+		local a, b = pts[1], pts[#pts]
+		local dx, dz = b[1] - a[1], b[2] - a[2]
+		local len = math.sqrt(dx * dx + dz * dz)
+		local nx, nz = -dz / len, dx / len
+		for _, at in ipairs({{a[1], a[2], 1}, {b[1], b[2], -1}}) do
+			for _, side in ipairs({1, -1}) do
+				warnPost(m, def, origin, at[1] - dx / len * 2 * at[3] + nx * side * (h.half + 2.2),
+					at[2] - dz / len * 2 * at[3] + nz * side * (h.half + 2.2), theme)
+			end
+		end
+	else
+		local n = math.max(12, math.floor(TAU * (h.r + 0.55) / 2.3 / 2 + 0.5) * 2)
+		for k = 0, n - 1 do
+			local ang = (k + 0.5) / n * TAU
+			index += 1
+			stripe(m, def, origin, h.x + math.cos(ang) * (h.r + 0.55), h.z + math.sin(ang) * (h.r + 0.55), -math.sin(ang), math.cos(ang),
+				TAU * (h.r + 0.55) / n - 0.08, k % 2 == 0, theme, index)
+		end
+		for k = 0, 3 do
+			local ang = k * TAU / 4 + math.pi / 4
+			warnPost(m, def, origin, h.x + math.cos(ang) * (h.r + 2.4), h.z + math.sin(ang) * (h.r + 2.4), theme)
+		end
+		floor = column(m, "VoidFloor", h.r * 2, 1, origin + Vector3.new(h.x, floorY - 0.7, h.z), theme.void, nil, true)
+		walkable(floor)
+	end
+	if floor then
+		local mist = Instance.new("ParticleEmitter")
+		mist.Name = "Mist"
+		mist.Color = ColorSequence.new(theme.mist)
+		mist.LightEmission = 0.3
+		mist.Rate = 3 -- bounded: ~9 puffs alive
+		mist.Lifetime = NumberRange.new(2.5, 3.5)
+		mist.Speed = NumberRange.new(2, 3.5)
+		mist.SpreadAngle = Vector2.new(12, 12)
+		mist.Size = NumberSequence.new({NumberSequenceKeypoint.new(0, 3), NumberSequenceKeypoint.new(1, 6)})
+		mist.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 0.75), NumberSequenceKeypoint.new(1, 1)})
+		mist.EmissionDirection = Enum.NormalId.Top
+		mist.Parent = floor
+	end
+	-- Checkpoint pad(s): where a faller pops back up.
+	for i, cp in ipairs(h.checkpoints) do
+		local base = ground(def, origin, cp.x, cp.z)
+		local ring = column(m, "PadRing", 5.6, 0.18, base - Vector3.new(0, 0.02, 0), theme.bright,
+			if theme.neon or i == 1 then Enum.Material.Neon else nil)
+		ring.Transparency = 0.25
+		column(m, "PadStone", 4.4, 0.24, base - Vector3.new(0, 0.02, 0), WHITE:Lerp(theme.bright, 0.25))
+		local towards = Vector3.new(h.cx - cp.x, 0, h.cz - cp.z)
+		local away = if towards.Magnitude > 0.1 then -towards.Unit else Vector3.new(0, 0, 1)
+		part(m, "PadArrow", Vector3.new(1.6, 0.12, 0.7), along(base + Vector3.new(0, 0.24, 0) + away * 0.6, away.X, away.Z), INK:Lerp(theme.dark, 0.4))
+		m:SetAttribute("Checkpoint" .. i, base)
+	end
+	m:SetAttribute("Rim", h.rim)
+	m:SetAttribute("Floor", h.floor)
+	m:SetAttribute("Theme", f.theme or "sinkhole")
+	m:SetAttribute("Occluder", false)
+end
+
+-- Obstacle body frame: X along the track, Y up (rolling about the track normal).
+function WorldKit.obstacleFrame(o, pose, origin)
+	local u = Vector3.new(o.ux, 0, o.uz)
+	if o.kind == "swing" then
+		local cx, cz = (o.ax + o.bx) / 2, (o.az + o.bz) / 2
+		return CFrame.fromMatrix(origin + Vector3.new(cx, o.g + o.pivot, cz), u, Vector3.yAxis) * CFrame.Angles(0, 0, pose.swing)
+	end
+	return CFrame.fromMatrix(origin + Vector3.new(pose.x, pose.y, pose.z), u, Vector3.yAxis) * CFrame.Angles(0, 0, -pose.roll)
+end
+
+local function obstacleOf(def, id)
+	for _, o in ipairs(Risk.obstacles(def)) do if o.id == id then return o end end
+	return nil
+end
+
+-- A visible track: a worn strip, two edge rails and an end post at each end.
+local function obstacleTrack(m, def, origin, o, strip, rail, post)
+	local u = Vector3.new(o.ux, 0, o.uz)
+	local n = Vector3.new(-o.uz, 0, o.ux)
+	local mid = Vector3.new((o.ax + o.bx) / 2, 0, (o.az + o.bz) / 2)
+	local y = GroundMap.baseSurface(def, mid.X, mid.Z)
+	local width = o.r * 2 + 1.4
+	local track = part(m, "Track", Vector3.new(o.len + o.r * 2, 0.16, width), along(origin + mid + Vector3.new(0, y + 0.06, 0), u.X, u.Z), strip)
+	track.CastShadow = false
+	for _, side in ipairs({1, -1}) do
+		local r = part(m, "Rail", Vector3.new(o.len + o.r * 2, 0.32, 0.4),
+			along(origin + mid + n * side * (width / 2 + 0.2) + Vector3.new(0, y + 0.14, 0), u.X, u.Z), rail)
+		r.CastShadow = false
+	end
+	for _, e in ipairs({-1, 1}) do
+		local at = mid + u * e * (o.len / 2 + o.r + 0.9)
+		column(m, "EndPost", 1, 2.6, ground(def, origin, at.X, at.Z) - Vector3.new(0, 0.2, 0), post)
+		ellipsoid(m, "EndCap", Vector3.new(1.3, 0.8, 1.3), CFrame.new(ground(def, origin, at.X, at.Z) + Vector3.new(0, 2.5, 0)), rail)
+	end
+end
+
+-- Roller: a hay bale (Meadow) or boulder (Canyon) rolling to and fro along a visible
+-- track. The body never collides (the server hit-tests Risk.pose); the client poses
+-- it every frame from the shared arena clock.
+B.roller = function(m, f, def, origin, pal)
+	local o = obstacleOf(def, f.id)
+	if not o then return end
+	local hay = f.theme == "hay"
+	obstacleTrack(m, def, origin, o,
+		if hay then Color3.fromRGB(214, 186, 120) else rgb(pal.groundDark):Lerp(INK, 0.25),
+		if hay then Color3.fromRGB(255, 150, 90) else rgb(pal.accent),
+		if hay then Color3.fromRGB(150, 104, 84) else rgb(pal.wall))
+	local body = Instance.new("Model")
+	body.Name = "Body"
+	local pivot = part(body, "Pivot", Vector3.new(0.2, 0.2, 0.2), CFrame.new(), WHITE)
+	pivot.Transparency = 1
+	if hay then
+		local core = part(body, "Bale", Vector3.new(o.r * 1.7, o.r * 2, o.r * 2), CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(238, 204, 112), Enum.Material.Fabric)
+		core.Shape = Enum.PartType.Cylinder
+		for _, s in ipairs({-0.45, 0.45}) do
+			local strap = part(body, "Strap", Vector3.new(0.3, o.r * 2 + 0.12, o.r * 2 + 0.12), CFrame.new(0, 0, s * o.r) * CFrame.Angles(0, math.pi / 2, 0),
+				Color3.fromRGB(255, 120, 110))
+			strap.Shape = Enum.PartType.Cylinder
+		end
+		local face = part(body, "Swirl", Vector3.new(0.2, o.r * 1.2, o.r * 1.2), CFrame.new(0, 0, o.r * 0.86) * CFrame.Angles(0, math.pi / 2, 0),
+			Color3.fromRGB(214, 170, 84), Enum.Material.Fabric)
+		face.Shape = Enum.PartType.Cylinder
+	else
+		ellipsoid(body, "Boulder", Vector3.new(o.r * 2, o.r * 2, o.r * 2), CFrame.new(), rgb(pal.wall):Lerp(INK, 0.15), Enum.Material.Slate)
+		ellipsoid(body, "Lump", Vector3.new(o.r * 1.1, o.r * 0.9, o.r * 1.2), CFrame.new(o.r * 0.55, o.r * 0.4, 0.2), rgb(pal.wall))
+		ellipsoid(body, "Band", Vector3.new(o.r * 2.05, o.r * 0.5, o.r * 2.05), CFrame.Angles(0.4, 0, 0.3), rgb(pal.accent))
+	end
+	body.PrimaryPart = pivot
+	body:PivotTo(WorldKit.obstacleFrame(o, Risk.pose(o, 0), origin))
+	body.Parent = m
+	m:SetAttribute("Radius", o.r)
+	m:SetAttribute("Period", o.period)
+	m:SetAttribute("Occluder", false)
+end
+
+-- Swing: a lantern on a rod swinging from a gantry; a painted arc mark on the ice
+-- shows its path. Low only mid-arc (Risk.pose); client-posed, server hit-tested.
+B.swing = function(m, f, def, origin, pal)
+	local o = obstacleOf(def, f.id)
+	if not o then return end
+	local u = Vector3.new(o.ux, 0, o.uz)
+	local n = Vector3.new(-o.uz, 0, o.ux)
+	local mid = Vector3.new((o.ax + o.bx) / 2, 0, (o.az + o.bz) / 2)
+	local y = GroundMap.baseSurface(def, mid.X, mid.Z)
+	local mark = part(m, "ArcMark", Vector3.new(o.len, 0.14, o.r * 2 + 1.2), along(origin + mid + Vector3.new(0, y + 0.06, 0), u.X, u.Z),
+		rgb(pal.accent2):Lerp(WHITE, 0.35))
+	mark.Transparency = 0.35
+	mark.CastShadow = false
+	for _, side in ipairs({1, -1}) do
+		local at = mid + n * side * 3.4
+		column(m, "GantryPost", 0.9, o.pivot + 0.8, ground(def, origin, at.X, at.Z) - Vector3.new(0, 0.2, 0), BRASS:Lerp(INK, 0.2))
+	end
+	part(m, "GantryBar", Vector3.new(0.8, 0.8, 7.6), along(origin + mid + Vector3.new(0, o.g + o.pivot + 0.3, 0), u.X, u.Z), BRASS)
+	local body = Instance.new("Model")
+	body.Name = "Body"
+	local hinge = part(body, "Hinge", Vector3.new(0.6, 0.6, 0.6), CFrame.new(), BRASS)
+	part(body, "Rod", Vector3.new(0.25, o.length - o.r, 0.25), CFrame.new(0, -(o.length - o.r) / 2, 0), BRASS:Lerp(INK, 0.3))
+	local glass = part(body, "Lantern", Vector3.new(o.r * 1.6, o.r * 2, o.r * 1.6), CFrame.new(0, -o.length, 0), rgb(pal.water):Lerp(WHITE, 0.5), Enum.Material.Glass)
+	glass.Transparency = 0.35
+	ellipsoid(body, "Flame", Vector3.new(o.r, o.r * 1.2, o.r), CFrame.new(0, -o.length, 0), rgb(pal.accent2), Enum.Material.Neon)
+	part(body, "Cap", Vector3.new(o.r * 1.9, 0.4, o.r * 1.9), CFrame.new(0, -o.length + o.r + 0.2, 0), BRASS)
+	local light = Instance.new("PointLight")
+	light.Range = 14
+	light.Brightness = 1.2
+	light.Color = rgb(pal.accent2)
+	light.Parent = glass
+	body.PrimaryPart = hinge
+	body:PivotTo(WorldKit.obstacleFrame(o, Risk.pose(o, 0), origin))
+	body.Parent = m
+	m:SetAttribute("Radius", o.r)
+	m:SetAttribute("Period", o.period)
+	m:SetAttribute("Occluder", false)
+end
+
 ---------------------------------------------------------------- elevation pieces
 -- Ramp or stairs up to a plateau: an exact walkable slope collider (GroundMap's
 -- linear ramp), a visible slab on stepped footings (or ~1-stud steps), and a flat
@@ -1230,6 +1483,32 @@ function WorldKit.carveTerrain(terrain, def, origin, palette, yieldEvery)
 			end
 		end
 	end
+	-- Chasms (risk): cut each hole to its true shape (a cylinder, or boxes along a band
+	-- with round ends) from the floor up through the rim, then lay a dark floor. Smooth
+	-- Terrain keeps the edge round; the rim stripes (B.chasm) sit just outside it.
+	for _, pit in ipairs(GroundMap.chasms(def)) do
+		local bottom, top = pit.floor - lift, pit.rim - lift + 3
+		local function cut(cf, length, width, round)
+			if round then
+				terrain:FillCylinder(cf * CFrame.new(0, (top - bottom) / 2, 0), top - bottom, width / 2, Enum.Material.Air); tick()
+				terrain:FillCylinder(cf * CFrame.new(0, -1, 0), 2, width / 2, MAT_RIM); tick()
+			else
+				terrain:FillBlock(cf * CFrame.new(0, (top - bottom) / 2, 0), Vector3.new(length, top - bottom, width), Enum.Material.Air); tick()
+				terrain:FillBlock(cf * CFrame.new(0, -1, 0), Vector3.new(length, 2, width), MAT_RIM); tick()
+			end
+		end
+		if pit.points then
+			for i = 1, #pit.points - 1 do
+				local a, b = pit.points[i], pit.points[i + 1]
+				local mid = origin + Vector3.new((a[1] + b[1]) / 2, bottom, (a[2] + b[2]) / 2)
+				local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+				cut(along(mid, b[1] - a[1], b[2] - a[2]), len, pit.half * 2, false)
+			end
+			for _, q in ipairs(pit.points) do cut(CFrame.new(origin + Vector3.new(q[1], bottom, q[2])), 0, pit.half * 2, true) end
+		else
+			cut(CFrame.new(origin + Vector3.new(pit.x, bottom, pit.z)), 0, pit.r * 2, true)
+		end
+	end
 	return ops
 end
 
@@ -1298,7 +1577,7 @@ local function circlesAlong(out, points, id, r, spacing, trimStart, trimEnd)
 end
 
 -- Radius a solid's collision and creature circle share (arms and plinths included).
-local SOLID_PAD = {candy_cactus = 0.5, landmark_lantern = 0.6, landmark_dome = 0.5}
+local SOLID_PAD = {candy_cactus = 0.5, landmark_lantern = 0.6, landmark_dome = 0.5, chasm = 1}
 function WorldKit.solidRadius(f)
 	return (f.r or 2) + (SOLID_PAD[f.type] or 0)
 end

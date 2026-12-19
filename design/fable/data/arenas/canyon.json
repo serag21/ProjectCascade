@@ -34,7 +34,9 @@
     {"id": "rest_w", "type": "rest_stone", "x": -82, "z": 0, "r": 2, "solid": false},
     {"id": "rest_e", "type": "rest_stone", "x": 88, "z": 6, "r": 2, "solid": false},
     {"id": "rest_s", "type": "rest_stone", "x": 0, "z": 36, "r": 2, "solid": false},
-    {"id": "records_board", "type": "records_board", "x": -10, "z": 60, "r": 3, "solid": false}
+    {"id": "records_board", "type": "records_board", "x": -10, "z": 60, "r": 3, "solid": false},
+    {"id": "rift", "type": "chasm", "theme": "rift", "points": [[20, 44], [37, 38]], "width": 7, "depth": 12, "checkpoint": [26, 32], "solid": false, "creatureBlock": true, "note": "risk (2026-12-18): a glowing crack in the south-east pocket; fall in and your carried Sparks spill on the north rim, you pop back on the pad"},
+    {"id": "boulder_run", "type": "roller", "theme": "boulder", "points": [[-90, -18], [-70, -18]], "r": 2.6, "period": 8, "phase": 0.25, "solid": false, "note": "risk: a boulder tumbles to and fro in a rut along the foot of the shelf cliff, through the tooth garden"}
   ],
   "bankRings": [
     {"id": "south_gate", "x": 0, "z": 48, "r": 5},

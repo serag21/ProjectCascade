@@ -53,6 +53,7 @@ local PenView = require(script.Parent:WaitForChild("PenView"))
 local TycoonUi = require(script.Parent:WaitForChild("TycoonUi"))
 local ShopView = require(script.Parent:WaitForChild("ShopView"))
 local ZoneFx = require(script.Parent:WaitForChild("ZoneFx"))
+local RiskFx = require(script.Parent:WaitForChild("RiskFx"))
 local Shop = require(Shared:WaitForChild("Shop"))
 local buildInfoModule = Shared:FindFirstChild("BuildInfo")
 local BuildInfo = if buildInfoModule then require(buildInfoModule) else {id = "dev (not installed from a build)"}
@@ -225,6 +226,17 @@ zoneFx = ZoneFx.new({gui = gui, fxFolder = fxFolder, creaturesFolder = creatures
 	player = player, reduced = reduced,
 	pop = function(text, color) if tycoonUi then tycoonUi.pop(text, color) else hud.toast(text, os.clock()) end end,
 	legendName = function(id) local def = DesignCreatures.byId[id or ""]; return def and def.name end})
+-- Risk (2026-12-18): obstacles posed from the shared arena clock; fall / zap / trample feedback.
+local riskFx = RiskFx.new({gui = gui, hud = hud, sfx = sfx, loopFx = loopFx, movement = movement, reduced = reduced,
+	clock = function() return if creatureView then creatureView.renderClock() + CreatureView.Delay else 0 end,
+	arena = function()
+		local w = workspace:FindFirstChild("SparkWorld")
+		local biome = Config.Biomes[arenaIndex()]
+		local def = biome and DesignArenas[biome.id]
+		local model = w and biome and w:FindFirstChild(biome.id)
+		if not model or not def or not model:GetAttribute("DataDriven") then return nil end
+		return model, def, arenaOrigin()
+	end})
 local previewCount = 0 -- Sparks inside the would-be ring (shown on the HUD hint line)
 -- Client prediction: which rendered creatures are inside the closed ring.
 local function predict(poly)
@@ -546,6 +558,7 @@ Feedback.OnClientEvent:Connect(function(data)
 		sfx.play("tech_stinger")
 	elseif data.kind == "Zapped" then
 		-- Crowded a Spark: it zapped you (slowed). A crackle at the Spark and a callout.
+		movement.daze(tonumber(extra.seconds) or 1)
 		hud.callout("ZAP! Slowed", now)
 		sfx.play("boop", 1.6)
 		if typeof(data.position) == "Vector3" then loopFx.hopRing(data.position) end
@@ -654,6 +667,8 @@ Feedback.OnClientEvent:Connect(function(data)
 		end
 	elseif data.kind == "Legend" or data.kind == "FirstSpark" or data.kind == "Launch" or data.kind == "Starfall" then
 		if zoneFx then zoneFx.feedback(data, extra, now) end
+	elseif data.kind == "Fell" or data.kind == "Zap" or data.kind == "Trampled" then
+		riskFx.feedback(data, extra, now)
 	elseif data.kind == "Hint" then
 		hud.hint(data.text, now)
 	elseif data.kind == "Results" or data.kind == "Quest" or data.kind == "Assist" or data.kind == "Error" then
@@ -788,6 +803,7 @@ RunService.RenderStepped:Connect(function(dt)
 	end
 	radarStep(now, root)
 	zoneFx.step(now)
+	riskFx.step(now)
 	if latest then
 		local elapsed = now - stateAt
 		local remaining = if latest.phase == "Results" then (latest.nextRoundIn or 0) - elapsed else (latest.remaining or 0) - elapsed

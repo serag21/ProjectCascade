@@ -323,6 +323,30 @@
       "z": 64,
       "r": 3,
       "solid": false
+    },
+    {
+      "id": "sinkhole",
+      "type": "chasm",
+      "theme": "sinkhole",
+      "x": 46,
+      "z": -14,
+      "r": 6,
+      "depth": 12,
+      "checkpoint": [35, -10],
+      "solid": false,
+      "creatureBlock": true,
+      "note": "risk (2026-12-18): a glowing striped rim round a dark drop between the mushroom ring and the creek. Fall in: carried Sparks spill on the rim, you pop back on the pad west of it"
+    },
+    {
+      "id": "hay_roller",
+      "type": "roller",
+      "theme": "hay",
+      "points": [[51, 39], [29, 45]],
+      "r": 2.2,
+      "period": 9,
+      "phase": 0,
+      "solid": false,
+      "note": "risk: a round hay bale rolls to and fro on a worn track through the flower meadow; pauses at each end post. Bonk = 2 carried Sparks scatter; jump it or time it"
     }
   ],
   "bankRings": [

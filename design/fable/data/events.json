@@ -11,7 +11,7 @@
       "id": "stampede", "arenas": [1, 2, 3], "start": 55, "telegraphAt": 49, "duration": 14, "reuses": "Encounters.stampede + runner flag",
       "rule": "A herd of N arena-native creatures (N = 12 + 2 per player, max 18) enters at the first point of one of the arena's two stampede routes (alternating each cycle) and charges along it at 26 in a column 3 wide, 2.5 studs apart. They ignore players but swerve up to 4 studs around a body in their path. Any closed loop catches those inside as normal. Survivors exit at the route end and despawn.",
       "telegraph": "t=49: ground rumble + dust plume at the entry + the whole route drawn as marching chevrons; a horn at t=53; lead animal appears at t=55",
-      "fairness": "route never crosses a bank ring or spawn; column cannot be body-blocked; each player's catches are their own, so there is nothing to steal",
+      "fairness": "route never crosses a bank ring or spawn; column cannot be body-blocked; each player's catches are their own, so there is nothing to steal; TRAMPLE (2026-12-18): a player standing in the column's path without dashing is knocked aside, dazed 1.2 s and drops up to 3 CARRIED Sparks (recatchable by anyone; never banked score; new players under 3 banks are only knocked); dashing through, jumping or standing clear is always safe, and the route is telegraphed 6 s ahead",
       "multiplayer": "two players looping opposite ends both score; a loop that contains 8+ shows STAMPEDE! to the whole arena",
       "reward": "normal loop scoring (size multiplier makes this the highest-value 14 seconds of the round)",
       "skill": "pre-lay an open horseshoe across the route and SNAP it closed as the column fills it; late loops only catch stragglers"

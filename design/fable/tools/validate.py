@@ -201,6 +201,82 @@ for aid, a in arenas.items():
     if sum(1 for r in a["routes"] if r["kind"] == "stampede") != 2: err(f"{tag} needs exactly 2 stampede routes")
     if sum(1 for r in a["routes"] if r["kind"] in ("legend", "run")) < 1: err(f"{tag} needs a legend route")
     if sum(1 for r in a["routes"] if r["kind"] == "glint") != 1: err(f"{tag} needs exactly one First Spark glint route")
+    # Risk elements (2026-12-18): chasms are readable, off the main path and
+    # recoverable; obstacle tracks never cross the spawn, bank rings, tutorial or
+    # stampede routes, and a knockback from one can never reach a chasm.
+    def chasm_d(p, f):
+        if "points" in f: return poly_dist(p, f["points"], False) - f.get("width", 6) / 2
+        return math.hypot(p[0] - f["x"], p[1] - f["z"]) - f["r"]
+    def samples(f, step=1.0):
+        pts = f["points"]; out = []
+        for i in range(len(pts) - 1):
+            (ax, az), (bx, bz) = pts[i], pts[i + 1]
+            n = max(1, int(math.ceil(math.hypot(bx - ax, bz - az) / step)))
+            out += [(ax + (bx - ax) * k / n, az + (bz - az) * k / n) for k in range(n + 1)]
+        return out
+    def footprint(f):
+        if "points" in f: return samples(f)
+        return [(f["x"] + math.cos(k * math.pi / 12) * f["r"], f["z"] + math.sin(k * math.pi / 12) * f["r"]) for k in range(24)] + [(f["x"], f["z"])]
+    chasms = [f for f in a["features"] if f["type"] == "chasm"]
+    if not chasms: err(f"{tag} needs at least one chasm (risk)")
+    for f in chasms:
+        cid = f["id"]
+        if not f.get("creatureBlock"): err(f"{tag} chasm {cid} must block creatures")
+        if not 2 <= f.get("depth", 12) <= 12: err(f"{tag} chasm {cid} depth outside 2-12 (Terrain reaches 12 down)")
+        if "points" in f and not 4 <= f.get("width", 0) <= 10: err(f"{tag} chasm {cid} width outside 4-10")
+        if "points" not in f and not 3 <= f.get("r", 0) <= 9: err(f"{tag} chasm {cid} radius outside 3-9")
+        fp = footprint(f)
+        for p in fp:
+            if not pip(p, B) or poly_dist(p, B, True) < 6: err(f"{tag} chasm {cid} within 6 of the bounds"); break
+        for e in a["elevation"]:
+            for p in fp:
+                if e["type"] == "hill": d = math.hypot(p[0] - e["x"], p[1] - e["z"]) - e["r"]
+                elif "poly" in e: d = -1 if pip(p, e["poly"]) else poly_dist(p, e["poly"], True)
+                elif "from" in e: d = seg_dist(p, e["from"], e["to"]) - e.get("width", 8) / 2
+                else: d = math.hypot(p[0] - e["x"], p[1] - e["z"]) - e["r"]
+                if d < 2: err(f"{tag} chasm {cid} within 2 of elevation {e['id']} (needs flat ground)"); break
+        if chasm_d(sp, f) < 20: err(f"{tag} chasm {cid} within 20 of the spawn")
+        for b in a["bankRings"]:
+            if chasm_d((b["x"], b["z"]), f) < b["r"] + 8: err(f"{tag} chasm {cid} within 8 of bank ring {b['id']}")
+        for g in a["features"]:
+            if g is not f and blocks(g) and g["type"] != "chasm":
+                if min(blocker_clearance(p, g) for p in fp) < 4: err(f"{tag} chasm {cid} within 4 of blocker {g['id']}")
+        for h in a["habitats"]:
+            if "x" in h and chasm_d((h["x"], h["z"]), f) < h["r"] + 4: err(f"{tag} chasm {cid} within 4 of habitat {h['id']}")
+        for r in a["routes"]:
+            need = 10 if r["kind"] == "stampede" else 6
+            if min(chasm_d(p, f) for p in samples(r)) < need: err(f"{tag} chasm {cid} within {need} of route {r['id']}")
+        cps = f.get("checkpoints") or ([f["checkpoint"]] if "checkpoint" in f else [])
+        if not cps: err(f"{tag} chasm {cid} needs a checkpoint pad")
+        for cp in cps:
+            if not 4 <= chasm_d(cp, f) <= 12: err(f"{tag} chasm {cid} checkpoint {cp} must sit 4-12 studs from the rim")
+            if not pip(cp, B) or poly_dist(cp, B, True) < 6: err(f"{tag} chasm {cid} checkpoint {cp} within 6 of the bounds")
+            for g in a["features"]:
+                if blocks(g) and g is not f and blocker_clearance(cp, g) < 3: err(f"{tag} chasm {cid} checkpoint within 3 of {g['id']}")
+            for r in a["routes"]:
+                if r["kind"] == "stampede" and poly_dist(cp, r["points"], False) < 8: err(f"{tag} chasm {cid} checkpoint within 8 of stampede route {r['id']}")
+    for f in a["features"]:
+        if f["type"] not in ("roller", "swing"): continue
+        oid, rad = f["id"], f.get("r", 2)
+        if len(f.get("points", [])) != 2: err(f"{tag} obstacle {oid} track needs exactly 2 points"); continue
+        if not 6 <= math.hypot(f["points"][1][0] - f["points"][0][0], f["points"][1][1] - f["points"][0][1]) <= 30: err(f"{tag} obstacle {oid} track 6-30 studs")
+        if f.get("period", 8) < 5: err(f"{tag} obstacle {oid} period under 5 s (too fast to read)")
+        track = samples(f)
+        for p in track:
+            if not pip(p, B) or poly_dist(p, B, True) < rad + 3: err(f"{tag} obstacle {oid} within {rad + 3} of the bounds"); break
+        if min(math.hypot(p[0] - sp[0], p[1] - sp[1]) for p in track) < 12: err(f"{tag} obstacle {oid} within 12 of the spawn")
+        for b in a["bankRings"]:
+            if min(math.hypot(p[0] - b["x"], p[1] - b["z"]) for p in track) < b["r"] + rad + 6: err(f"{tag} obstacle {oid} too close to bank ring {b['id']}")
+        for g in a["features"]:
+            if g is f or g["type"] in ("cover", "sand", "ice"): continue
+            if g["type"] == "chasm":
+                # Knockback (Risk.KNOCK 8) plus a body and a margin never reaches a hole.
+                if min(chasm_d(p, g) for p in track) < rad + 12: err(f"{tag} obstacle {oid} within {rad + 12} of chasm {g['id']}")
+            elif min(blocker_clearance(p, g) if ("r" in g or "rx" in g or "points" in g) else 99 for p in track) < rad + 3:
+                err(f"{tag} obstacle {oid} within {rad + 3} of feature {g['id']}")
+        for r in a["routes"]:
+            if r["kind"] in ("glint", "stampede", "run") and min(poly_dist(p, r["points"], r.get("closed", False)) for p in track) < rad + 4:
+                err(f"{tag} obstacle {oid} within {rad + 4} of route {r['id']}")
     notes.append(f"{aid}: {len(a['features'])} features, {len(hl)} habitats, {total}/{cap} base creatures, bounds {max(p[0] for p in B)-min(p[0] for p in B)}x{max(p[1] for p in B)-min(p[1] for p in B)} studs")
 
 # ---------- events ----------

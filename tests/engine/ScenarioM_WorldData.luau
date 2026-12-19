@@ -93,7 +93,8 @@ for _, op in ipairs(e.terrainOps.tops or {}) do
 			if math.abs(op.top + lift) < 1e-6 then slabOk = true end
 		else
 			cellFills += 1
-			local want = math.max(GroundMap.surface(def, op.x, op.z), -12) - lift
+			-- terrainSurface = surface outside chasms (each hole is cut to its true shape below).
+			local want = math.max(GroundMap.terrainSurface(def, op.x, op.z, GroundMap.CELL / 2), -12) - lift
 			cellWorst = math.max(cellWorst, math.abs(op.top - want))
 		end
 	end
@@ -187,7 +188,8 @@ local function fenced(blockers, x, z, slack)
 	return false
 end
 local SOLID_VISUALS = {rock = true, cliff_line = true, cliff_circle = true, plateau = true, ramp = true, stairs = true,
-	bridge = true, landmark_falls = true, candy_cactus = true, landmark_lantern = true, landmark_dome = true, crystal_spire = true}
+	bridge = true, landmark_falls = true, candy_cactus = true, landmark_lantern = true, landmark_dome = true, crystal_spire = true,
+	chasm = true} -- a chasm's avoidance circles stand at its striped rim
 local Lighting = e.service("Lighting")
 local decorBuilt = {}
 for index, id in ipairs({"canyon", "aurora"}) do
@@ -417,7 +419,7 @@ for index, id in ipairs({"canyon", "aurora"}) do
 	decorBuilt[id] = decor
 	check(server + decor <= budget, string.format("%s parts %d + decor %d <= %d", id, server, decor, budget))
 	check(decor >= 700, id .. " decor is substantial (" .. decor .. ")")
-	local misplaced, colliding = 0, 0
+	local misplaced, colliding, riskMisplaced = 0, 0, 0
 	for _, item in ipairs(scratch:GetDescendants()) do
 		if item:IsA("BasePart") and item.Transparency < 1 then
 			if item.CanCollide or item.CanQuery or item.CanTouch then colliding += 1 end
@@ -429,11 +431,13 @@ for index, id in ipairs({"canyon", "aurora"}) do
 			for _, f in ipairs(d.features) do
 				if f.type == "ice" and ((x - f.x) / f.rx) ^ 2 + ((z - f.z) / f.rz) ^ 2 < 1 then bad = true end
 			end
+			if GroundMap.chasmAt(d, x, z, 1.5) then bad = true; riskMisplaced += 1 end
 			if bad then misplaced += 1 end
 		end
 	end
 	check(colliding == 0, id .. " decor never collides, queries or touches")
-	check(misplaced == 0, id .. " decor stays off lanes, cliffs, ramps, stairs, bank rings, the spawn and the ice (" .. misplaced .. " misplaced)")
+	check(misplaced == 0, id .. " decor stays off lanes, cliffs, ramps, stairs, bank rings, the spawn, the ice and chasms (" .. misplaced .. " misplaced, "
+		.. riskMisplaced .. " in a chasm)")
 	local parts1 = {}
 	for k, v in pairs(decorCounts) do table.insert(parts1, k .. " " .. tostring(v)) end
 	table.sort(parts1)
@@ -449,6 +453,148 @@ for index, id in ipairs({"canyon", "aurora"}) do
 		id, server, decor, table.concat(parts1, ", "), neon, #blockers, fills, worstG, laneClear, table.concat(list, " ")))
 	scratch:Destroy()
 end
+-------------------------------------------------------------------- Risk pieces (2026-12-18)
+-- Chasms: Terrain cut to the true shape (Air from the floor up through the rim, a
+-- dark floor below), striped rim just outside the edge, warning posts, a walkable
+-- void floor, a bounded mist emitter and a checkpoint pad on rim-level ground;
+-- nothing at the rim collides (no invisible walls). Obstacles: a visible track and a
+-- body that never collides, posed by RiskFx from the same Risk.pose the server tests.
+local Risk = load("ReplicatedStorage/Spark/Risk.luau")
+local RiskFx = load("StarterPlayer/StarterPlayerScripts/Spark/RiskFx.luau")
+RiskFx.use(Risk)
+local cylinders = e.terrainOps.cylinders or {}
+local riskInfo = {}
+for index, id in ipairs({"meadow", "canyon", "aurora"}) do
+	local d = Arenas[id]
+	local model = h.world:FindFirstChild(id)
+	local ox = (index - 1) * 300
+	local pits = GroundMap.chasms(d)
+	check(#pits >= 1, id .. ": at least one chasm")
+	for _, pit in ipairs(pits) do
+		local m = model:FindFirstChild(pit.id)
+		check(m ~= nil and m:GetAttribute("FeatureType") == "chasm", id .. " chasm model " .. pit.id)
+		local glow, dark, posts, stripeWorst, rimCollide = 0, 0, 0, 0, 0
+		local floorOk, mistOk, pad = false, false, false
+		for _, item in ipairs(m:GetDescendants()) do
+			if item:IsA("BasePart") then
+				local x, z = item.Position.X - ox, item.Position.Z
+				if item.Name == "RimGlow" or item.Name == "RimDark" then
+					if item.Name == "RimGlow" then glow += 1 else dark += 1 end
+					local dist = GroundMap.chasmDistance(pit, x, z)
+					stripeWorst = math.max(stripeWorst, math.abs(dist - 0.55))
+				elseif item.Name == "WarnPost" then
+					posts += 1
+				elseif item.Name == "VoidFloor" then
+					local top = item.Position.Y + (if tostring(item.Shape) == "Enum.PartType.Cylinder" then item.Size.X else item.Size.Y) / 2
+					floorOk = item.CanCollide and item:GetAttribute("Walkable") == true and math.abs(top - pit.floor) < 0.5
+				elseif item.Name == "PadRing" then
+					pad = true
+				end
+				if item.CanCollide and item.Name ~= "VoidFloor" then rimCollide += 1 end
+			elseif item:IsA("ParticleEmitter") and item.Name == "Mist" then
+				mistOk = item.Rate <= 5 and item.Lifetime.Max <= 4
+			end
+		end
+		check(glow >= 6 and math.abs(glow - dark) <= 2, string.format("%s %s: striped rim (%d bright, %d dark)", id, pit.id, glow, dark))
+		check(stripeWorst < 0.2, string.format("%s %s: every stripe sits just outside the edge (worst %.3f)", id, pit.id, stripeWorst))
+		check(posts == 4, id .. " " .. pit.id .. ": four warning posts")
+		check(rimCollide == 0, id .. " " .. pit.id .. ": nothing at the rim collides (no invisible walls)")
+		check(floorOk, id .. " " .. pit.id .. ": walkable void floor at the GroundMap floor")
+		check(mistOk, id .. " " .. pit.id .. ": bounded mist emitter")
+		local cp = pit.checkpoints[1]
+		check(pad and m:GetAttribute("Checkpoint1") ~= nil and math.abs(m:GetAttribute("Checkpoint1").X - (ox + cp.x)) < 1e-6,
+			id .. " " .. pit.id .. ": checkpoint pad built where Risk respawns")
+		-- Terrain: Air from the floor (minus the lift) up past the rim, then a floor fill.
+		local lift = GroundMap.TERRAIN_LIFT
+		local cutAir, cutFloor = false, false
+		local function spans(op, r)
+			return math.abs(op.radius - r) < 1e-6 and op.bottom <= pit.floor - lift + 1e-6 and op.top >= pit.rim - lift + 1
+		end
+		if pit.points then
+			for _, q in ipairs({pit.points[1], pit.points[#pit.points]}) do
+				local found = false
+				for _, op in ipairs(cylinders) do
+					if op.material == "Enum.Material.Air" and math.abs(op.x - ox - q[1]) < 1e-6 and math.abs(op.z - q[2]) < 1e-6 and spans(op, pit.half) then found = true end
+				end
+				check(found, id .. " " .. pit.id .. ": round end cut at " .. q[1] .. "," .. q[2])
+			end
+			local a, b = pit.points[1], pit.points[2]
+			for _, op in ipairs(e.terrainOps.tops or {}) do
+				if math.abs(op.x - ox - (a[1] + b[1]) / 2) < 1e-6 and math.abs(op.z - (a[2] + b[2]) / 2) < 1e-6 then
+					if op.material == "Enum.Material.Air" and math.abs(op.sz - pit.half * 2) < 1e-6 and op.bottom <= pit.floor - lift + 1e-6 then cutAir = true end
+					if op.material ~= "Enum.Material.Air" and math.abs(op.top - (pit.floor - lift)) < 1e-6 then cutFloor = true end
+				end
+			end
+		else
+			for _, op in ipairs(cylinders) do
+				if math.abs(op.x - ox - pit.x) < 1e-6 and math.abs(op.z - pit.z) < 1e-6 then
+					if op.material == "Enum.Material.Air" and spans(op, pit.r) then cutAir = true end
+					if op.material ~= "Enum.Material.Air" and math.abs(op.top - (pit.floor - lift)) < 1e-6 then cutFloor = true end
+				end
+			end
+		end
+		check(cutAir and cutFloor, id .. " " .. pit.id .. ": Terrain cut to the true shape with a floor")
+		-- The client lookup grid reports the floor inside and rim-level ground just outside.
+		local map = GroundMap.build(d)
+		check(math.abs(GroundMap.height(map, pit.cx, pit.cz) - pit.floor) < 1e-6, id .. " " .. pit.id .. ": client map knows the hole")
+	end
+	-- Obstacles.
+	for _, o in ipairs(Risk.obstacles(d)) do
+		local m = model:FindFirstChild(o.id)
+		local body = m and m:FindFirstChild("Body")
+		check(m ~= nil and m:GetAttribute("FeatureType") == o.kind and body ~= nil, id .. " obstacle " .. o.id .. " built with a body")
+		local colliding, visible = 0, 0
+		for _, item in ipairs(m:GetDescendants()) do
+			if item:IsA("BasePart") then
+				if item.CanCollide or item.CanTouch then colliding += 1 end
+				if item.Transparency < 1 then visible += 1 end
+			end
+		end
+		check(colliding == 0, id .. " " .. o.id .. ": nothing collides (the server hit-tests Risk.pose)")
+		check((m:FindFirstChild("Track") or m:FindFirstChild("ArcMark")) ~= nil and visible >= 8, id .. " " .. o.id .. ": a visible track (" .. visible .. " parts)")
+		local t = 3.3
+		local anim = RiskFx.animate(model, d, {clock = function() return t end, reduced = function() return true end, origin = V3.new(ox, 0, 0)})
+		anim.step(0, 0)
+		local pose = Risk.pose(o, t)
+		local probe = body:FindFirstChild(if o.kind == "swing" then "Lantern" else "Pivot")
+		local want = V3.new(ox + pose.x, pose.y, pose.z)
+		check(probe ~= nil and (probe.Position - want).Magnitude < 1e-3, string.format("%s %s: RiskFx poses the body where Risk.pose says (off %.4f)", id, o.id,
+			probe and (probe.Position - want).Magnitude or -1))
+		-- Over one period the body sweeps most of its track (sampled at quarter periods).
+		local seen, spread = {}, 0
+		for k = 0, 3 do
+			t = k * o.period / 4
+			anim.step(0, 0)
+			for _, q in ipairs(seen) do spread = math.max(spread, (probe.Position - q).Magnitude) end
+			table.insert(seen, probe.Position)
+		end
+		check(spread > o.len * 0.6, string.format("%s %s: it moves with the clock (sweeps %.1f of %.1f)", id, o.id, spread, o.len))
+		anim.stop()
+		riskInfo[#riskInfo + 1] = string.format("%s %s period %.0fs track %.0f", id, o.id, o.period, o.len)
+	end
+end
+-- Meadow decor (built above) stays out of the sinkhole and off the hay track.
+local meadowRisk = 0
+for _, item in ipairs(folder:GetDescendants()) do
+	if item:IsA("BasePart") and item.Transparency < 1 then
+		local x, z = item.Position.X, item.Position.Z
+		if GroundMap.chasmAt(def, x, z, 1.5) then meadowRisk += 1 end
+		for _, o in ipairs(Risk.obstacles(def)) do
+			if GroundMap.segDist(x, z, o.ax, o.az, o.bx, o.bz) < o.r + 0.5 then meadowRisk += 1 end
+		end
+	end
+end
+check(meadowRisk == 0, "meadow decor stays out of the sinkhole and off the hay track (" .. meadowRisk .. ")")
+-- Reduced motion stops the chasm mist; obstacles keep moving (they are gameplay).
+do
+	local mist = h.world:FindFirstChild("meadow"):FindFirstChild("sinkhole"):FindFirstChild("Mist", true)
+	local calm = RiskFx.animate(h.world:FindFirstChild("meadow"), def, {clock = function() return 1 end, reduced = function() return true end, origin = V3.new(0, 0, 0)})
+	calm.step(0, 0)
+	check(mist ~= nil and mist.Enabled == false, "reduced motion: chasm mist off")
+	calm.stop()
+	check(mist.Enabled == true, "mist back on when the animator stops")
+end
+print("INFO risk: " .. table.concat(riskInfo, "; "))
 -- Client lifecycle: SparkDecor/<arena> follows the local player between arenas;
 -- lighting follows; the animations follow the server attribute contract.
 local target = V3.new(0, 3, 40)

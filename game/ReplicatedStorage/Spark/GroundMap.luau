@@ -14,6 +14,13 @@
 --            BEVEL. Outline stretches within PLATEAU_SNAP of the bounds move onto the
 --            bounds (no trench behind a terrace), and the top continues outside.
 --   bridge   a deck at y over the segment from -> to (width): a second layer.
+-- Chasms (features of type "chasm", 2026-12-18 risk pass): a sinkhole / rift / ice
+-- hole whose ground drops `depth` studs below its rim. The footprint is a circle
+-- x/z/r or a band (points + width). surface and height report the floor at points
+-- inside it, exactly, so server, client and camera agree; terrainSurface (the 4-stud
+-- cells) ignores chasms and WorldKit.carveTerrain cuts each hole to its true shape
+-- afterwards (cylinders and boxes, not square cells). Risk.luau owns the
+-- fall/respawn/spill rules.
 -- height(map, x, z, nearY) returns the ground of the layer under nearY: the deck
 -- only for callers at its level (players on the Arch); creatures pass nearY nil and
 -- stay on the ground below it (10_PLAY_PATTERNS 5.6). Plateau tops and ramps are
@@ -40,6 +47,7 @@ GroundMap.PLATEAU_SNAP = 10 -- outline points this close to the bounds move onto
 -- only where a whole 4-stud cell is covered (terrainSurface), so the voxel edge sits
 -- up to one cell diagonal (5.7 studs) inside the outline; the faces cover that.
 GroundMap.CLIFF_DEPTH = 6
+GroundMap.CHASM_DEPTH = 12 -- default; WorldKit's Terrain reaches 12 studs down
 
 local TAU = math.pi * 2
 
@@ -277,7 +285,34 @@ end
 local function compile(arena)
 	local c = compiled[arena]
 	if c then return c end
-	c = {plateaus = {}, ramps = {}, decks = {}, none = true}
+	c = {plateaus = {}, ramps = {}, decks = {}, none = true, chasms = {}}
+	for _, f in ipairs(arena.features or {}) do
+		if f.type == "chasm" then
+			local h = {id = f.id, theme = f.theme, def = f, checkpoints = {}}
+			if f.points and #f.points >= 2 then
+				h.points, h.half = f.points, (f.width or 6) / 2
+				h.minX, h.maxX, h.minZ, h.maxZ = math.huge, -math.huge, math.huge, -math.huge
+				for _, q in ipairs(f.points) do
+					h.minX, h.maxX = math.min(h.minX, q[1] - h.half), math.max(h.maxX, q[1] + h.half)
+					h.minZ, h.maxZ = math.min(h.minZ, q[2] - h.half), math.max(h.maxZ, q[2] + h.half)
+				end
+				h.cx, h.cz = (h.minX + h.maxX) / 2, (h.minZ + h.maxZ) / 2
+			elseif type(f.x) == "number" and type(f.z) == "number" and type(f.r) == "number" then
+				h.x, h.z, h.r = f.x, f.z, f.r
+				h.minX, h.maxX, h.minZ, h.maxZ = f.x - f.r, f.x + f.r, f.z - f.r, f.z + f.r
+				h.cx, h.cz = f.x, f.z
+			end
+			if h.minX then
+				-- Chasms sit on open lower ground: the rim is the base surface at the centre.
+				h.rim = if type(f.rim) == "number" then f.rim else GroundMap.baseSurface(arena, h.cx, h.cz)
+				h.depth = math.clamp(f.depth or GroundMap.CHASM_DEPTH, 2, GroundMap.CHASM_DEPTH)
+				h.floor = h.rim - h.depth
+				local list = f.checkpoints or (f.checkpoint and {f.checkpoint}) or {}
+				for _, q in ipairs(list) do table.insert(h.checkpoints, {x = q[1], z = q[2]}) end
+				table.insert(c.chasms, h)
+			end
+		end
+	end
 	for _, e in ipairs(arena.elevation or {}) do
 		if e.type == "plateau" and type(e.y) == "number" then
 			local p = {id = e.id, y = e.y, cliff = e.y > GroundMap.CLIFF_MIN, ramps = {}, def = e}
@@ -354,14 +389,41 @@ local function elevatedTop(c, arena, x, z)
 	return best
 end
 
--- Compiled elevation: {plateaus, ramps, decks, none}. Read-only for callers.
+-- Compiled elevation: {plateaus, ramps, decks, none, chasms}. Read-only for callers.
 function GroundMap.elevation(arena)
 	return compile(arena)
+end
+
+-- Signed distance from (x, z) to a compiled chasm's footprint edge (negative inside).
+function GroundMap.chasmDistance(h, x, z)
+	if h.points then return GroundMap.polylineDistance(h.points, x, z, false) - h.half end
+	return math.sqrt((x - h.x) ^ 2 + (z - h.z) ^ 2) - h.r
+end
+local function chasmIn(list, x, z, margin)
+	for _, h in ipairs(list) do
+		if x >= h.minX - margin and x <= h.maxX + margin and z >= h.minZ - margin and z <= h.maxZ + margin
+			and GroundMap.chasmDistance(h, x, z) < margin then
+			return h
+		end
+	end
+	return nil
+end
+-- Compiled chasms of an arena: {id, theme, x/z/r | points/half, rim, floor, depth,
+-- checkpoints = {{x, z}}, minX..maxZ, cx, cz, def}.
+function GroundMap.chasms(arena)
+	return compile(arena).chasms
+end
+-- The chasm whose footprint (grown by margin, default 0) holds (x, z), or nil.
+function GroundMap.chasmAt(arena, x, z, margin)
+	if type(x) ~= "number" or type(z) ~= "number" or x ~= x or z ~= z then return nil end
+	return chasmIn(compile(arena).chasms, x, z, margin or 0)
 end
 
 function GroundMap.surface(arena, x, z)
 	local y = GroundMap.baseSurface(arena, x, z)
 	local c = compile(arena)
+	local pit = #c.chasms > 0 and chasmIn(c.chasms, x, z, 0)
+	if pit then return pit.floor end
 	if c.none then return y end
 	local top = elevatedTop(c, arena, x, z)
 	if top then
@@ -376,7 +438,7 @@ local CORNERS = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}
 -- The ground the Terrain is carved to around (x, z). Cliff plateaus are raised only
 -- where the whole cell (centre +- half) is on them, so cliff faces (parts) cover the
 -- voxel edge; circle cliff plateaus (buttes) and ramps are parts only. Equal to
--- surface() wherever an arena has no plateaus.
+-- surface() wherever an arena has no plateaus, outside chasms.
 function GroundMap.terrainSurface(arena, x, z, half)
 	local y = GroundMap.baseSurface(arena, x, z)
 	local c = compile(arena)
@@ -633,7 +695,8 @@ function GroundMap.build(arena, sampler)
 	end
 	local elevation = compile(arena)
 	return {id = arena.id, minX = minX, minZ = minZ, nx = nx, nz = nz, cell = cell, layers = {heights}, flat = false,
-		elevation = if elevation.none then nil else elevation, arena = arena}
+		elevation = if elevation.none then nil else elevation, arena = arena,
+		chasms = if #elevation.chasms > 0 then elevation.chasms else nil}
 end
 
 -- A flat map for legacy arenas (disc floors at y = 0).
@@ -660,6 +723,12 @@ end
 function GroundMap.height(map, x, z, nearY)
 	if map == nil or map.flat then return 0 end
 	local ground = layerHeight(map, map.layers[1], x, z)
+	-- Chasms are exact (never blurred by the grid): the floor inside the footprint.
+	local pits = map.chasms
+	if pits then
+		local pit = chasmIn(pits, x, z, 0)
+		if pit then return pit.floor end
+	end
 	local elevation = map.elevation
 	if elevation == nil then return ground end
 	local arena = map.arena

@@ -22,7 +22,7 @@ local Events = {
 		{
 			arenas = {1, 2, 3},
 			duration = 14,
-			fairness = "route never crosses a bank ring or spawn; column cannot be body-blocked; each player's catches are their own, so there is nothing to steal",
+			fairness = "route never crosses a bank ring or spawn; column cannot be body-blocked; each player's catches are their own, so there is nothing to steal; TRAMPLE (2026-12-18): a player standing in the column's path without dashing is knocked aside, dazed 1.2 s and drops up to 3 CARRIED Sparks (recatchable by anyone; never banked score; new players under 3 banks are only knocked); dashing through, jumping or standing clear is always safe, and the route is telegraphed 6 s ahead",
 			id = "stampede",
 			multiplayer = "two players looping opposite ends both score; a loop that contains 8+ shows STAMPEDE! to the whole arena",
 			reuses = "Encounters.stampede + runner flag",

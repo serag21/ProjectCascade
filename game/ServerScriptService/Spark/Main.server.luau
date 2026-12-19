@@ -1034,7 +1034,9 @@ local function teleport(player,s)
 		-- fastest first catch; anyone with a pen starts at home in the plaza.
 		local hasPen=s.profile and (s.profile.totalBanked or 0)>0
 		local penSpawn=s.biome==1 and hasPen and pens and pens:spawnFor(player)
-		root.CFrame=penSpawn or CFrame.lookAt(arena.spawn,arena.spawnLook or arena.origin+Vector3.new(0,3,0))
+		-- s.respawnAt (one use): a chasm fall respawns on that chasm's checkpoint pad.
+		local destination=s.respawnAt; s.respawnAt=nil
+		root.CFrame=destination or penSpawn or CFrame.lookAt(arena.spawn,arena.spawnLook or arena.origin+Vector3.new(0,3,0))
 		root.AssemblyLinearVelocity=Vector3.zero
 		s.motion={position=xyz(root.Position),at=os.clock(),credit=10,blockedUntil=0}
 		-- A server-authorised teleport is a path discontinuity: nothing before it can be claimed.
@@ -1835,7 +1837,7 @@ end
 -- A zap or sweep hit: chain and carried bonus end, catching pauses briefly and
 -- up to N carried Sparks scatter back into the arena (recatchable by anyone).
 -- Saved glow, album and banked score are never touched.
-local function scatter(player,s,count,at)
+local function scatter(player,s,count,at,spots)
 	if #s.carry==0 or count<=0 then return 0 end
 	local removed={}
 	for _=1,math.min(count,#s.carry) do table.insert(removed,table.remove(s.carry)); if s.carryTraits then table.remove(s.carryTraits) end end
@@ -1844,16 +1846,24 @@ local function scatter(player,s,count,at)
 	Challenge.scatter(s.challenge,os.clock(),bases)
 	parade(player,s)
 	local arena=world.arenas[s.biome]
-	for _,entry in ipairs(removed) do
+	for index,entry in ipairs(removed) do
 		local golden=string.sub(entry,1,1)=="*"
 		local def=species[if golden then string.sub(entry,2) else entry]
 		if def then
-			local angle=random:NextNumber(0,math.pi*2)
-			local distance=random:NextNumber(6,10)
-			local rel=(at-arena.origin)+Vector3.new(math.cos(angle)*distance,0,math.sin(angle)*distance)
-			local flat=Vector3.new(rel.X,0,rel.Z)
-			if flat.Magnitude>44 then flat=flat.Unit*44 end
-			local safe=Rules.outsideBank({x=flat.X,y=0,z=flat.Z},{x=0,y=0,z=44})
+			local safe
+			if spots and spots[index] then
+				-- Risk (chasm fall): explicit spill spots on the rim, chosen by Risk.spill.
+				safe={x=spots[index].x,z=spots[index].z}
+			else
+				local angle=random:NextNumber(0,math.pi*2)
+				local distance=random:NextNumber(6,10)
+				local rel=(at-arena.origin)+Vector3.new(math.cos(angle)*distance,0,math.sin(angle)*distance)
+				local flat=Vector3.new(rel.X,0,rel.Z)
+				if flat.Magnitude>44 then flat=flat.Unit*44 end
+				safe=Rules.outsideBank({x=flat.X,y=0,z=flat.Z},{x=0,y=0,z=44})
+				-- A scattered Spark never rests over a chasm: lifted onto its safe rim.
+				if arena.def and Zone.Risk then safe.x,safe.z=Zone.Risk.safeSpot(arena.def,safe.x,safe.z) end
+			end
 			-- Scattered extras always expire so unattended arenas never accumulate them.
 			local spark=spawnCreature(s.biome,nil,nil,{def=def,golden=golden,extra=true,
 				trialOwner=if s.mode=="trial" then player.UserId else nil,
@@ -3041,7 +3051,7 @@ function stepEvents(herdNow)
 		if plan.route and Slice.on("stampede") then
 			if c.t>=EV_STAMPEDE.telegraphAt and not st.stampedeWarned then
 				st.stampedeWarned=true
-				tell("STAMPEDE incoming! Lay a ring across the glowing route",{event="stampede",route=plan.route.points,
+				tell("STAMPEDE incoming! Ring the glowing route - dash through the herd or get clear",{event="stampede",route=plan.route.points,
 					telegraph=true,seconds=EV_STAMPEDE.start-EV_STAMPEDE.telegraphAt,duration=EV_STAMPEDE.duration})
 			end
 			if c.t>=EV_STAMPEDE.start-2 and not st.horned then
@@ -3309,6 +3319,127 @@ local function updateStorm()
 	end
 end
 -- END STORMS
+-- RISK (2026-12-18; owner: "places to fall through and respawn ... lose what you
+-- have"). Rules in Shared/Risk.luau; Zone functions keep Main under 200 locals.
+-- Only CARRIED Sparks are ever at stake, and they land where anyone can recatch
+-- them; banked score, pen, album, cash and upgrades are never touched.
+-- (Required here, outside the blocks tests/test_spark_gameplay_integration.py
+-- extracts; scatter() checks Zone.Risk before using it.)
+Zone.Risk=require(Shared.Risk)
+Zone.riskLabels={hay="HAY BALE",boulder="BOULDER",lantern="LANTERN"}
+-- A fall into a chasm, checked each tick BEFORE validApproach (whose below-floor
+-- rescue would otherwise respawn the player at the spawn with nothing spilled).
+-- -> true when the player fell (and has been respawned on the checkpoint pad).
+function Zone.fallCheck(player,s,root,now)
+	local arena=world.arenas[s.biome]
+	if not arena or not arena.def or not s.motion then return false end
+	local rel=root.Position-arena.origin
+	local h=Zone.Risk.fall(arena.def,rel.X,rel.Y,rel.Z)
+	if not h then return false end
+	local carried=#s.carry
+	if s.challenge then Challenge.miss(s.challenge,now,"fall") end
+	local spilled,marks=0,{}
+	if carried>0 then
+		local spots=Zone.Risk.spill(arena.def,h,rel.X,rel.Z,carried)
+		spilled=scatter(player,s,carried,root.Position,spots)
+		for i=1,math.min(spilled,#spots) do
+			table.insert(marks,arena.origin+Vector3.new(spots[i].x,GroundMap.surface(arena.def,spots[i].x,spots[i].z)+0.3,spots[i].z))
+		end
+	end
+	local cp=Zone.Risk.checkpoint(h,rel.X,rel.Z)
+	local y=GroundMap.surface(arena.def,cp.x,cp.z)+3.2
+	local at=arena.origin+Vector3.new(cp.x,y,cp.z)
+	-- Respawn facing the hole, so the spilled Sparks on its rim are in view.
+	local look=arena.origin+Vector3.new(h.cx,y,h.cz)
+	s.respawnAt=if (look-at).Magnitude>0.5 then CFrame.lookAt(at,look) else CFrame.new(at)
+	teleport(player,s)
+	s.motion.blockedUntil=now+Zone.Risk.QUARANTINE; s.suspiciousUntil=now+Zone.Risk.QUARANTINE
+	s.riskShieldUntil=now+Zone.Risk.SHIELD
+	s.zapImmuneUntil=math.max(s.zapImmuneUntil or 0,now+Zone.Risk.SHIELD)
+	s.falls=(s.falls or 0)+1
+	Feedback:FireClient(player,{kind="RibbonCut",text="",extra={}})
+	feedback(player,"Fell",if spilled>0 then string.format("You fell! %d Spark%s spilled at the edge - grab them back!",spilled,if spilled==1 then "" else "s")
+		else "You fell! Back on the pad - nothing lost",nil,at,{spilled=spilled,spots=marks,chasm=h.id,theme=h.theme,shield=Zone.Risk.SHIELD,falls=s.falls})
+	analytics.custom(player,"chasm_fall",1)
+	send(player,s)
+	return true
+end
+-- Charging stampede runners in a biome at their NOMINAL spots (route + lane, before
+-- the swerve round a body), cached per herd tick.
+Zone.runnerCache={}
+function Zone.runners(biome,herdNow)
+	local cache=Zone.runnerCache[biome]
+	if cache and cache.at==herdNow then return cache.list end
+	local list={}
+	for _,c in pairs(herd) do
+		if c.biome==biome and c.event=="stampede" and c.state=="charging" and not c.claimed and c.route then
+			local x,z,hx,hz,done=Herd.alongRoute(c.route,(c.routeT or 0)-(c.lag or 0))
+			if not done and x then table.insert(list,{x=x-hz*(c.lane or 0),z=z+hx*(c.lane or 0),hx=hx,hz=hz}) end
+		end
+	end
+	Zone.runnerCache[biome]={at=herdNow,list=list}
+	return list
+end
+-- The server grants the knockback's movement budget like a dash (the player's own
+-- client applies the slide: it owns its character).
+function Zone.knock(player,s,now,dx,dz,strength)
+	if s.motion then s.motion.dashStarted=now; s.motion.dashUntil=now+0.6 end
+	Feedback:FireClient(player,{kind="Bumped",text="",extra={dir=Vector3.new(dx,0,dz),strength=strength}})
+end
+-- Moving obstacles and the stampede trample, for an accepted player in a round.
+function Zone.riskTick(player,s,root,now)
+	local arena=world.arenas[s.biome]
+	if not arena or not arena.def or s.mode=="trial" then return end
+	if now<(s.riskShieldUntil or 0) then return end
+	local rel=root.Position-arena.origin
+	local fresh=(s.profile.totalBanked or 0)<3 -- new players: knocked, never robbed
+	if now>=(s.obstacleImmuneUntil or 0) and now>=(s.zapImmuneUntil or 0) then
+		local clock=arenaClock()-Zone.Risk.LAG
+		for _,o in ipairs(Zone.Risk.obstacles(arena.def)) do
+			local hitNow,kx,kz=Zone.Risk.obstacleHit(o,clock,rel.X,rel.Y,rel.Z)
+			if hitNow then
+				s.obstacleImmuneUntil=now+Zone.Risk.OBSTACLE_IMMUNE
+				Zone.knock(player,s,now,kx,kz,Zone.Risk.KNOCK)
+				local label=Zone.riskLabels[o.theme or ""] or "BONK"
+				if fresh or #s.carry==0 then
+					s.zapImmuneUntil=now+1.5
+					feedback(player,"Zap",label.."! Watch its track",nil,root.Position,{lost=0,scattered=0,tags={label},obstacle=o.id})
+				else
+					hit(player,s,now,root.Position,label)
+				end
+				analytics.custom(player,"obstacle_hit",1)
+				return
+			end
+		end
+	end
+	-- Trample: in the column's path, feet on the ground, not dashing.
+	if now>=(s.trampleImmuneUntil or 0) and EV_STAMPEDE then
+		local dashing=s.motion~=nil and s.motion.dashUntil~=nil and now<=s.motion.dashUntil+0.05
+		local g=GroundMap.height(arena.ground,rel.X,rel.Z,rel.Y-2.5)
+		if rel.Y-3-g<2.5 then
+			local trampled,dx,dz=Zone.Risk.trample(rel.X,rel.Z,dashing,false,Zone.runners(s.biome,now))
+			if trampled then
+				s.trampleImmuneUntil=now+Zone.Risk.TRAMPLE_IMMUNE
+				Zone.knock(player,s,now,dx,dz,Zone.Risk.TRAMPLE_KNOCK)
+				s.slowUntil=now+Zone.Risk.TRAMPLE_DAZE
+				local _,humanoid=rootOf(player)
+				if humanoid then
+					humanoid.WalkSpeed=speed(s)
+					task.delay(Zone.Risk.TRAMPLE_DAZE+0.05,function()
+						if sessions[player]==s and humanoid.Parent and os.clock()>=(s.slowUntil or 0)-0.01 then humanoid.WalkSpeed=speed(s) end
+					end)
+				end
+				if s.challenge then Challenge.miss(s.challenge,now,"trample") end
+				local scattered=if fresh then 0 else scatter(player,s,math.min(Zone.Risk.TRAMPLE_SPILL,#s.carry),root.Position)
+				feedback(player,"Trampled",if scattered>0 then string.format("TRAMPLED! %d Spark%s scattered - dash through or get clear",scattered,if scattered==1 then "" else "s")
+					else "TRAMPLED! Dash through the herd or get clear",nil,root.Position,
+					{scattered=scattered,seconds=Zone.Risk.TRAMPLE_DAZE,dir=Vector3.new(dx,0,dz)})
+				if scattered>0 then send(player,s) end
+				analytics.custom(player,"trampled",1)
+			end
+		end
+	end
+end
 RunService.Heartbeat:Connect(function(dt)
 	local t0=os.clock()
 	heartbeatTick(dt)
@@ -3364,7 +3495,9 @@ heartbeatTick=function(dt)
 		local root,humanoid=rootOf(player)
 		if root and humanoid then
 			local arena=world.arenas[s.biome]
-			local accepted=validApproach(player,s)
+			-- Risk: a chasm fall is caught first (spill + checkpoint), never the generic rescue.
+			local fell=humanoid.Health>0 and Zone.fallCheck(player,s,root,now)
+			local accepted=not fell and validApproach(player,s)
 			if accepted and not s.active and s.startPos and roundPlaying(s,now) and (root.Position-s.startPos).Magnitude>10 then s.active=true end
 			if s.loop and accepted and roundPlaying(s,now) then
 				-- Server path (WP-04): accepted positions only, arena-relative, with the
@@ -3409,6 +3542,7 @@ heartbeatTick=function(dt)
 					end
 				end
 			end
+			if accepted and roundPlaying(s,now) then Zone.riskTick(player,s,root,now) end
 			if not arena.bankRings and accepted and roundPlaying(s,now) and (root.Position-arena.bank).Magnitude<10 then bank(player,s,false) end
 		end
 	end

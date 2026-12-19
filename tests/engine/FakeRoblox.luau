@@ -1197,7 +1197,11 @@ function Fake.new(options)
 			if kind == "FillBlock" then -- top of each block, for the GroundMap lift checks
 				engine.terrainOps.tops = engine.terrainOps.tops or {}
 				table.insert(engine.terrainOps.tops, {material = key, x = a.Position.X, z = a.Position.Z,
-					top = a.Position.Y + b.Y / 2, bottom = a.Position.Y - b.Y / 2, sx = b.X})
+					top = a.Position.Y + b.Y / 2, bottom = a.Position.Y - b.Y / 2, sx = b.X, sz = b.Z})
+			elseif kind == "FillCylinder" then -- upright cylinders (chasm cuts): FillCylinder(cframe, height, radius, material)
+				engine.terrainOps.cylinders = engine.terrainOps.cylinders or {}
+				table.insert(engine.terrainOps.cylinders, {material = key, x = a.Position.X, z = a.Position.Z,
+					top = a.Position.Y + b / 2, bottom = a.Position.Y - b / 2, radius = c})
 			end
 		end
 	end
@@ -1210,7 +1214,7 @@ function Fake.new(options)
 			local prev = engine.terrainColors[key]
 			engine.terrainColors[key] = {color = color, sets = (prev and prev.sets or 0) + 1}
 		end,
-		Clear = function() engine.terrainOps.count = 0; engine.terrainOps.materials = {}; engine.terrainOps.tops = {} end,
+		Clear = function() engine.terrainOps.count = 0; engine.terrainOps.materials = {}; engine.terrainOps.tops = {}; engine.terrainOps.cylinders = {} end,
 	}
 	classMethods.Workspace = {
 		GetServerTimeNow = function() return engine.baseTime + engine.now end,
