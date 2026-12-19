@@ -5,15 +5,28 @@
 --     (no per-frame replication). They keep moving with reduced motion: they are
 --     gameplay, not decoration.
 --   * Chasm mist stops with reduced motion.
+--   * Crumbling crossings: a slab whose Crumble attribute is "shake" (set by the
+--     server) jitters and warms in colour until it drops; with reduced motion it
+--     only changes colour.
 --   * Feedback: "Fell" (a short fade, instant with reduced motion; toast; rings on
 --     the spilled Sparks), "Zap" (obstacle / static / sweep hits: callout and toast;
 --     no client code handled it before) and "Trampled" (daze, callout, toast).
 local RiskFx = {}
 local Risk = if game then require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("Risk")) else nil
-function RiskFx.use(risk) Risk = risk end
+local GroundMap = if game then require(game:GetService("ReplicatedStorage"):WaitForChild("Spark"):WaitForChild("GroundMap")) else nil
+function RiskFx.use(risk, groundMap) Risk = risk; GroundMap = groundMap or GroundMap end
 
 RiskFx.FADE_IN, RiskFx.FADE_HOLD, RiskFx.FADE_OUT = 0.12, 0.1, 0.45
 RiskFx.FADE_DEPTH = 0.35 -- darkest transparency of the fall fade (never a full blackout)
+RiskFx.SHAKE = 0.09 -- studs of slab jitter while it shakes
+RiskFx.WARN = Color3.fromRGB(255, 120, 70) -- a shaking slab warms toward this
+
+-- Pure: a shaking slab's local jitter at time t (reduced motion: none).
+function RiskFx.jitter(t, reduced)
+	if reduced or type(t) ~= "number" or t ~= t then return 0, 0, 0 end
+	local a = RiskFx.SHAKE
+	return math.sin(t * 61) * a, math.sin(t * 43 + 1) * a * 0.5, math.cos(t * 53) * a
+end
 
 -- Pure: fall-fade transparency at `t` seconds after the fall (1 = clear).
 function RiskFx.fade(t, reduced)
@@ -46,9 +59,20 @@ function RiskFx.animate(model, def, opts)
 	for _, f in ipairs(def.features or {}) do
 		if f.type == "chasm" then table.insert(chasms, {id = f.id}) end
 	end
-	local self = {bodies = bodies}
+	local slabs = {}
+	for _, d in ipairs(GroundMap and GroundMap.crossings(def) or {}) do
+		for i = 1, d.tiles do table.insert(slabs, {id = d.id, name = "Slab" .. i}) end
+	end
+	local self = {bodies = bodies, slabs = slabs}
 	local calm, nextScan = nil, -math.huge
 	local function scan()
+		for _, entry in ipairs(slabs) do
+			if not (entry.part and entry.part.Parent) then
+				local m = model:FindFirstChild(entry.id)
+				local slab = m and m:FindFirstChild(entry.name)
+				if slab then entry.part, entry.base, entry.color, entry.moved = slab, slab.CFrame, slab.Color, false end
+			end
+		end
 		for _, entry in ipairs(bodies) do
 			if not (entry.body and entry.body.Parent) then
 				local m = model:FindFirstChild(entry.o.id)
@@ -74,6 +98,19 @@ function RiskFx.animate(model, def, opts)
 			if entry.body and entry.body.Parent then entry.body:PivotTo(RiskFx.frame(entry.o, Risk.pose(entry.o, t), opts.origin)) end
 		end
 		local reduced = opts.reduced and opts.reduced() or false
+		for _, entry in ipairs(slabs) do
+			local slab = entry.part
+			if slab and slab.Parent then
+				if slab:GetAttribute("Crumble") == "shake" then
+					local x, y, z = RiskFx.jitter(os.clock(), reduced)
+					slab.CFrame = entry.base * CFrame.new(x, y, z)
+					slab.Color = entry.color:Lerp(RiskFx.WARN, 0.55)
+					entry.moved = true
+				elseif entry.moved then
+					slab.CFrame, slab.Color, entry.moved = entry.base, entry.color, false
+				end
+			end
+		end
 		if reduced ~= calm then
 			calm = reduced
 			for _, e in ipairs(mists) do e.Enabled = not reduced end
@@ -81,6 +118,9 @@ function RiskFx.animate(model, def, opts)
 	end
 	function self.stop()
 		for _, e in ipairs(mists) do e.Enabled = true end
+		for _, entry in ipairs(slabs) do
+			if entry.moved and entry.part then entry.part.CFrame, entry.part.Color, entry.moved = entry.base, entry.color, false end
+		end
 		table.clear(bodies)
 	end
 	return self

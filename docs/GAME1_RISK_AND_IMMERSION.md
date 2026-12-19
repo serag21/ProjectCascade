@@ -20,14 +20,63 @@ Everything here is built and tested offline. Nothing in this document has been s
 
 The values live in `design/fable/data/tuning.json` (`camera`), generated into `Design/Tuning.luau`. Tests are in `tests/SparkMovement.spec.luau` (tilt, zoom, pinch, presets, floor, saved-view round trip, and profile defaults equal to the tuning).
 
-## 2. Risk (this batch)
+## 2. Risk (built offline 2026-12-18; not yet seen in Studio)
 
 Design rules:
-- **Readable.** Every drop has a glowing striped rim and rising mist; nothing is hidden or invisible.
-- **Recoverable.** A fall costs only what you are carrying. Banked cash, the pen, the album and upgrades are never touched.
-- **Solo-safe.** Every arena keeps a safe route between spawn, the herd and the bank. Risk buys a shortcut or a bonus; it is never required.
+- **Readable.** Every drop has a glowing striped rim, warning posts and rising mist; every moving obstacle runs on a painted track. Nothing is hidden or invisible, and nothing at a rim collides (no invisible walls).
+- **Recoverable.** Only Sparks you are *carrying* are ever at stake, and they land where anyone can catch them again. Banked cash, the pen, the album and upgrades are never touched.
+- **Solo-safe.** Every hazard sits away from the spawn, the bank rings and the event routes (the design validator enforces the distances). You can always walk around it; risk buys a shortcut or a better Spark.
 
-Details follow in the sections below as each piece lands.
+### What is in each arena
+
+| Arena | Fall | Moving obstacle | Extra |
+| --- | --- | --- | --- |
+| Pop Meadow | **Sinkhole** on the east side, between the mushroom ring and the creek (gold stripes) | **Hay bale** rolling to and fro on a worn track south-east of the middle, pausing at each end post | — |
+| Fizz Canyon | **Rift**, a glowing crack in the south-east pocket (teal stripes) | **Boulder** tumbling along a rut in the west, at the foot of the shelf cliff | **Crumbling crossing** of four stone slabs over the rift |
+| Aurora Peaks | **Ice hole** in the south-west of the frost lake (bright ice rim, no Neon: Aurora's Neon budget is full) | **Swinging lantern** on a gantry over the west shore; low only in the middle of its swing | — |
+
+Plus, everywhere: the **Stampede trample** and the **Daredevil Spark**.
+
+### How each one plays
+
+- **Falling in.** Drop below the rim and you are caught at once: every Spark you were carrying spills in a row on the safe rim next to where you fell (never back in the hole), and you pop up on the glowing pad beside the hole, facing it, so you can see your Sparks and run back for them. You get 2.5 s of protection from obstacles and trampling. Message: "You fell! 3 Sparks spilled at the edge - grab them back!" (or "Back on the pad - nothing lost" if your hands were empty). The screen dims briefly (no flash; instant with Reduced Motion).
+- **Moving obstacles.** A hit knocks you aside and scatters 2 carried Sparks nearby ("HAY BALE!", "BOULDER!", "LANTERN!"). New players (fewer than 3 banks) are only knocked, never robbed. 2 s of immunity after a hit. Jump the bale, time the lantern, or walk round.
+- **Stampede trample.** The route still glows 6 s ahead; the warning now reads "STAMPEDE incoming! Ring the glowing route - dash through the herd or get clear". Stand in the charging column without dashing and you are knocked aside, slowed for 1.2 s and drop up to 3 carried Sparks. Dashing through the column or standing a few studs aside is safe (a well-timed jump also helps). New players are only knocked and slowed.
+- **Crumbling crossing (Canyon).** The slabs are a shortcut across the rift. Each slab shakes (and warms in colour) the moment you step on it and drops 0.6 s later, then comes back 4 s after that. Sprint or dash across and you are fine; stop and you fall into the rift (same spill and pad as above). With Reduced Motion the slabs only change colour.
+- **Daredevil Spark.** While a round is on, about every 35 s a Rare-or-better Spark appears right on the far edge of the arena's hole (a beam and "DAREDEVIL SPARK on the edge of the sinkhole! Ring it - mind the drop"). It stays on its ledge for 25 s. Ringing it means a loop that hugs the drop. In the Canyon, the crumbling crossing is the quick way to the rift's ledge.
+
+### Also fixed on the way
+
+- A server "slow" (a Spark's zap) never showed on screen: the walk-speed code reset it every frame. Slows now hold for their full time.
+- Hits from obstacles and other hazards had no on-screen message; they now show a callout and a toast.
+
+### What is tested, and what is not
+
+Offline only (headless fake engine and pure tests; no physics, rendering or real network):
+- `tests/SparkRisk.spec.luau`: the fall line, spill spots (never in a hole, inside the arena), obstacle motion and hit tests, trample, crumble timing, ledges.
+- `tests/engine/ScenarioX_Risk.luau` runs the real server: a carrying fall (3 spilled on the rim, carry 0, banked glow unchanged, respawn on the pad, shield), an empty-handed fall, the hay bale (new player only knocked; veteran loses 2), the trample (standing: trampled; dashing across: safe; walking across: trampled; standing aside: safe), the Daredevil Spark, and the Canyon crossing (sprint safe, slabs drop and reform, stopping drops you into the rift).
+- `tests/engine/ScenarioM_WorldData.luau`: every hole, rim, pad, track, body and slab is built where the rules expect, and decor stays clear.
+
+Not tested: how any of it looks, sounds and feels; real falling physics (Terrain hole edges, landing on the void floor); obstacle sync on a real network; whether the numbers (knockback, timings, ledge distance) feel fair. Those need the owner's Studio session.
+
+### Studio check (owner, attended)
+
+Pop Meadow:
+1. Walk to the sinkhole (east side, between the mushroom ring and the creek). Is the rim obvious from 30+ studs? Any gap where you can fall without crossing stripes?
+2. Catch a few Sparks, step in. Do you land on the gold pad facing the hole, with your Sparks in a row on the rim? Can you ring them back easily?
+3. Stand on the hay bale's track. Is the knock fair, the message clear, and is it easy to avoid once you've seen it?
+4. Wait for the stampede (about 55 s into a round). Stand in its path, then dash across it. Does the warning make the right move obvious?
+5. Wait for "DAREDEVIL SPARK". Can you ring it without falling at least sometimes? Too easy, too hard?
+
+Fizz Canyon:
+1. Find the rift and the stone crossing. Sprint across: do the slabs shake and fall behind you? Stop halfway: do you drop in and pop up on the teal pad?
+2. Stand by the boulder's rut. Is its path readable?
+
+Aurora Peaks:
+1. Is the ice hole readable without Neon (bright ice rim)? Fall in once.
+2. Walk under the swinging lantern at the ends of its swing (should be safe) and in the middle (should hit).
+
+Turn on Reduced Motion in Settings: the mist stops, the fall fade is skipped, the slabs only change colour; obstacles keep moving (they are gameplay).
 
 ## 3. Ideas to grab attention and pull players in
 

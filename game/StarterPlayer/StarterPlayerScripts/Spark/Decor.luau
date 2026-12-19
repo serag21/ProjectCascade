@@ -72,6 +72,9 @@ local function riskClear(def, GroundMap, x, z)
 	for _, f in ipairs(def.features) do
 		if (f.type == "roller" or f.type == "swing") and f.points then
 			if GroundMap.polylineDistance(f.points, x, z, false) < (f.r or 2) + 1.5 then return false end
+		elseif f.type == "crumble" and f.points then
+			-- the slabs, their landings and corner posts
+			if GroundMap.polylineDistance(f.points, x, z, false) < (f.width or 4) / 2 + 3.5 then return false end
 		elseif f.type == "chasm" then
 			for _, q in ipairs(f.checkpoints or (f.checkpoint and {f.checkpoint}) or {}) do
 				if (x - q[1]) ^ 2 + (z - q[2]) ^ 2 < 3.6 ^ 2 then return false end

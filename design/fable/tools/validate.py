@@ -277,6 +277,32 @@ for aid, a in arenas.items():
         for r in a["routes"]:
             if r["kind"] in ("glint", "stampede", "run") and min(poly_dist(p, r["points"], r.get("closed", False)) for p in track) < rad + 4:
                 err(f"{tag} obstacle {oid} within {rad + 4} of route {r['id']}")
+    # Crumbling crossings (2026-12-18): slabs over a band chasm, every end resting on
+    # the rim, crossing it squarely; the fall lands next to the host's checkpoint.
+    for f in a["features"]:
+        if f["type"] != "crumble": continue
+        cid = f["id"]
+        host = next((g for g in chasms if g["id"] == f.get("chasm")), None)
+        if host is None or "points" not in host: err(f"{tag} crumble {cid} must cross a band chasm"); continue
+        if len(f.get("points", [])) != 2: err(f"{tag} crumble {cid} needs exactly 2 points"); continue
+        if not 3 <= f.get("width", 4) <= 6: err(f"{tag} crumble {cid} width outside 3-6")
+        tiles = f.get("tiles", 4)
+        if not 3 <= tiles <= 6: err(f"{tag} crumble {cid} needs 3-6 slabs")
+        (ax, az), (bx, bz) = f["points"]
+        span = math.hypot(bx - ax, bz - az)
+        if not 1.5 <= span / max(1, tiles) <= 3.5: err(f"{tag} crumble {cid} slabs must be 1.5-3.5 studs long")
+        for end in f["points"]:
+            if not 0.25 <= chasm_d(end, host) <= 2: err(f"{tag} crumble {cid} ends must rest 0.25-2 studs past the rim")
+        if chasm_d(((ax + bx) / 2, (az + bz) / 2), host) > -1: err(f"{tag} crumble {cid} must cross the hole")
+        (hx0, hz0), (hx1, hz1) = host["points"][0], host["points"][-1]
+        hlen = math.hypot(hx1 - hx0, hz1 - hz0)
+        if abs(((bx - ax) * (hx1 - hx0) + (bz - az) * (hz1 - hz0)) / (span * hlen)) > 0.3: err(f"{tag} crumble {cid} must cross the band squarely")
+        cps = host.get("checkpoints") or ([host["checkpoint"]] if "checkpoint" in host else [])
+        if not any(min(math.hypot(cp[0] - e[0], cp[1] - e[1]) for e in f["points"]) <= 12 for cp in cps):
+            err(f"{tag} crumble {cid} needs its host's checkpoint within 12 of an end")
+        for g in a["features"]:
+            if g is not f and g is not host and blocks(g) and min(blocker_clearance(p, g) for p in samples(f)) < f.get("width", 4) / 2 + 2:
+                err(f"{tag} crumble {cid} within 2 of blocker {g['id']}")
     notes.append(f"{aid}: {len(a['features'])} features, {len(hl)} habitats, {total}/{cap} base creatures, bounds {max(p[0] for p in B)-min(p[0] for p in B)}x{max(p[1] for p in B)-min(p[1] for p in B)} studs")
 
 # ---------- events ----------

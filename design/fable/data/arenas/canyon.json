@@ -36,6 +36,7 @@
     {"id": "rest_s", "type": "rest_stone", "x": 0, "z": 36, "r": 2, "solid": false},
     {"id": "records_board", "type": "records_board", "x": -10, "z": 60, "r": 3, "solid": false},
     {"id": "rift", "type": "chasm", "theme": "rift", "points": [[20, 44], [37, 38]], "width": 7, "depth": 12, "checkpoint": [26, 32], "solid": false, "creatureBlock": true, "note": "risk (2026-12-18): a glowing crack in the south-east pocket; fall in and your carried Sparks spill on the north rim, you pop back on the pad"},
+    {"id": "rift_crossing", "type": "crumble", "theme": "rift", "chasm": "rift", "points": [[27.1, 37], [29.9, 45]], "width": 4, "tiles": 4, "solid": false, "note": "risk (2026-12-18): a crumbling slab crossing over the rift, the shortcut into the south-east pocket. Each slab shakes the moment you step on it, drops 0.6 s later and reforms 4 s after that: sprint or dash across, never stop"},
     {"id": "boulder_run", "type": "roller", "theme": "boulder", "points": [[-90, -18], [-70, -18]], "r": 2.6, "period": 8, "phase": 0.25, "solid": false, "note": "risk: a boulder tumbles to and fro in a rut along the foot of the shelf cliff, through the tooth garden"}
   ],
   "bankRings": [

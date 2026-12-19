@@ -461,7 +461,7 @@ end
 -- body that never collides, posed by RiskFx from the same Risk.pose the server tests.
 local Risk = load("ReplicatedStorage/Spark/Risk.luau")
 local RiskFx = load("StarterPlayer/StarterPlayerScripts/Spark/RiskFx.luau")
-RiskFx.use(Risk)
+RiskFx.use(Risk, GroundMap)
 local cylinders = e.terrainOps.cylinders or {}
 local riskInfo = {}
 for index, id in ipairs({"meadow", "canyon", "aurora"}) do
@@ -537,6 +537,42 @@ for index, id in ipairs({"meadow", "canyon", "aurora"}) do
 		-- The client lookup grid reports the floor inside and rim-level ground just outside.
 		local map = GroundMap.build(d)
 		check(math.abs(GroundMap.height(map, pit.cx, pit.cz) - pit.floor) < 1e-6, id .. " " .. pit.id .. ": client map knows the hole")
+	end
+	-- Crumbling crossings: walkable slabs flush with the rim, a deck layer in the map.
+	for _, cr in ipairs(GroundMap.crossings(d)) do
+		local m = model:FindFirstChild(cr.id)
+		check(m ~= nil and m:GetAttribute("FeatureType") == "crumble" and m:GetAttribute("Tiles") == cr.tiles, id .. " crossing " .. cr.id .. " built")
+		local slabs, worstTop = 0, 0
+		for i = 1, cr.tiles do
+			local slab = m:FindFirstChild("Slab" .. i)
+			if slab and slab.CanCollide and slab:GetAttribute("Walkable") == true and slab:GetAttribute("Crumble") == "solid" then
+				slabs += 1
+				worstTop = math.max(worstTop, math.abs(slab.Position.Y + slab.Size.Y / 2 - cr.y))
+				local along = (slab.Position.X - ox - cr.ax) * cr.ux + (slab.Position.Z - cr.az) * cr.uz
+				check(along > 0 and along < cr.len, id .. " " .. cr.id .. " slab " .. i .. " over the crossing")
+			end
+		end
+		check(slabs == cr.tiles and worstTop < 1e-3, string.format("%s %s: %d walkable slabs flush with the rim (worst %.4f)", id, cr.id, slabs, worstTop))
+		local mx, mz = (cr.ax + cr.bx) / 2, (cr.az + cr.bz) / 2
+		local map = GroundMap.build(d)
+		check(GroundMap.chasmAt(d, mx, mz) ~= nil, id .. " " .. cr.id .. " crosses its chasm")
+		check(math.abs(GroundMap.height(map, mx, mz, cr.y + 0.5) - cr.y) < 1e-6, id .. " " .. cr.id .. ": a player at slab level stands on it")
+		check(math.abs(GroundMap.height(map, mx, mz) - cr.chasm.floor) < 1e-6, id .. " " .. cr.id .. ": creatures and fallers see the floor")
+		check(math.abs(GroundMap.height(map, mx, mz, cr.chasm.floor + 2) - cr.chasm.floor) < 1e-6, id .. " " .. cr.id .. ": under the slabs is the floor")
+		-- The client shakes a slab the server marks "shake" and puts it back after.
+		local anim = RiskFx.animate(model, d, {clock = function() return 0 end, reduced = function() return false end, origin = V3.new(ox, 0, 0)})
+		anim.step(0, 0)
+		local slab = m:FindFirstChild("Slab1")
+		local base, color = slab.CFrame, slab.Color
+		slab:SetAttribute("Crumble", "shake")
+		anim.step(0, 0.5)
+		check((slab.Position - base.Position).Magnitude > 1e-4 and (slab.Position - base.Position).Magnitude <= RiskFx.SHAKE * 2 and slab.Color ~= color,
+			id .. " " .. cr.id .. ": a shaking slab jitters and warms")
+		slab:SetAttribute("Crumble", "solid")
+		anim.step(0, 0.6)
+		check((slab.Position - base.Position).Magnitude < 1e-6 and slab.Color == color, id .. " " .. cr.id .. ": restored after the shake")
+		anim.stop()
+		riskInfo[#riskInfo + 1] = string.format("%s %s %d slabs", id, cr.id, cr.tiles)
 	end
 	-- Obstacles.
 	for _, o in ipairs(Risk.obstacles(d)) do

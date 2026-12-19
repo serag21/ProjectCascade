@@ -313,6 +313,25 @@ local function compile(arena)
 			end
 		end
 	end
+	-- Crumbling crossings (features of type "crumble"): slabs at the host chasm's rim
+	-- over a band chasm. height() puts a player at slab level on them (a second layer,
+	-- like a bridge deck); surface() and creatures keep the floor below. The server
+	-- drops single slabs (Risk.crumbleStep); the map keeps the crossing.
+	for _, f in ipairs(arena.features or {}) do
+		if f.type == "crumble" and f.points and #f.points == 2 then
+			for _, h in ipairs(c.chasms) do
+				if h.id == f.chasm then
+					local ax, az, bx, bz = f.points[1][1], f.points[1][2], f.points[2][1], f.points[2][2]
+					local len = math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2)
+					if len > 0 then
+						h.crossings = h.crossings or {}
+						table.insert(h.crossings, {id = f.id, ax = ax, az = az, bx = bx, bz = bz, ux = (bx - ax) / len, uz = (bz - az) / len,
+							len = len, half = (f.width or 4) / 2, y = h.rim, tiles = math.clamp(math.floor(f.tiles or 4), 1, 8), chasm = h, def = f})
+					end
+				end
+			end
+		end
+	end
 	for _, e in ipairs(arena.elevation or {}) do
 		if e.type == "plateau" and type(e.y) == "number" then
 			local p = {id = e.id, y = e.y, cliff = e.y > GroundMap.CLIFF_MIN, ramps = {}, def = e}
@@ -412,6 +431,15 @@ end
 -- checkpoints = {{x, z}}, minX..maxZ, cx, cz, def}.
 function GroundMap.chasms(arena)
 	return compile(arena).chasms
+end
+-- Every crumbling crossing of an arena: {id, ax, az, bx, bz, ux, uz, len, half, y
+-- (slab top = the host's rim), tiles, chasm, def}.
+function GroundMap.crossings(arena)
+	local out = {}
+	for _, h in ipairs(compile(arena).chasms) do
+		for _, d in ipairs(h.crossings or {}) do table.insert(out, d) end
+	end
+	return out
 end
 -- The chasm whose footprint (grown by margin, default 0) holds (x, z), or nil.
 function GroundMap.chasmAt(arena, x, z, margin)
@@ -727,7 +755,15 @@ function GroundMap.height(map, x, z, nearY)
 	local pits = map.chasms
 	if pits then
 		local pit = chasmIn(pits, x, z, 0)
-		if pit then return pit.floor end
+		if pit then
+			-- On a crumbling crossing at slab level (a caller near it, like a deck).
+			if nearY ~= nil and pit.crossings then
+				for _, d in ipairs(pit.crossings) do
+					if d.y <= nearY + 1.5 and onDeck(d, x, z) then return d.y end
+				end
+			end
+			return pit.floor
+		end
 	end
 	local elevation = map.elevation
 	if elevation == nil then return ground end

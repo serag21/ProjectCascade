@@ -165,6 +165,11 @@
       "type": "swing",
       "parts": 12,
       "recipe": "risk: a gantry (two posts and a crossbar) with a lantern on a rod swinging along the painted arc mark; client-posed from Risk.pose, server hit-tested"
+    },
+    {
+      "type": "crumble",
+      "parts": 22,
+      "recipe": "risk: a crossing of cracked stone slabs over a band chasm (the walkable parts), stone landings on each rim and four warning posts; the server drops a slab 0.6 s after a player steps on it (CanCollide off, hidden) and restores it 4 s later; the client shakes a slab while its Crumble attribute is 'shake' (tint only with reduced motion)"
     }
   ],
   "creatureModels": {

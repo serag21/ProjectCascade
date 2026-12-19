@@ -641,6 +641,11 @@ Feedback.OnClientEvent:Connect(function(data)
 			if not extra.open and typeof(extra.position) == "Vector3" then
 				loopFx.telegraph(extra.position + Vector3.new(0, 0, 6), extra.radius or 7, extra.seconds or 5, Color3.fromRGB(255, 160, 196))
 			end
+		elseif extra.event == "daredevil" then
+			-- Risk ledge: a Rare+ Spark on a chasm's far rim; a beam marks it.
+			if typeof(extra.position) == "Vector3" then loopFx.pillar(extra.position, 8) end
+			hud.callout("DAREDEVIL SPARK!", now)
+			sfx.play("bloom_chime")
 		elseif extra.event == "golden_runaway" then
 			if extra.telegraph and typeof(extra.position) == "Vector3" then
 				loopFx.pillar(extra.position, (extra.seconds or 3) + 4)

@@ -752,6 +752,17 @@ local Arenas: any = {
 				width = 7,
 			},
 			{
+				chasm = "rift",
+				id = "rift_crossing",
+				note = "risk (2026-12-18): a crumbling slab crossing over the rift, the shortcut into the south-east pocket. Each slab shakes the moment you step on it, drops 0.6 s later and reforms 4 s after that: sprint or dash across, never stop",
+				points = {{27.1, 37}, {29.9, 45}},
+				solid = false,
+				theme = "rift",
+				tiles = 4,
+				["type"] = "crumble",
+				width = 4,
+			},
+			{
 				id = "boulder_run",
 				note = "risk: a boulder tumbles to and fro in a rut along the foot of the shelf cliff, through the tooth garden",
 				period = 8,

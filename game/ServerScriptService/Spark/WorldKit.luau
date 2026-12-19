@@ -973,6 +973,50 @@ local function obstacleOf(def, id)
 end
 
 -- A visible track: a worn strip, two edge rails and an end post at each end.
+-- Crumbling crossing: cracked stone slabs bridging a band chasm at rim height (the
+-- walkable parts Slab1..n, each with a darker Crack inlay as a child), flush stone
+-- landings on both rims and a warning post at each corner. Main drops a slab 0.6 s
+-- after a player steps on it (Risk.crumbleStep: CanCollide off, hidden) and
+-- restores it 4 s later; RiskFx shakes it while its Crumble attribute is "shake".
+local CRUMBLE_STONE = Color3.fromRGB(184, 136, 104)
+B.crumble = function(m, f, def, origin, _pal)
+	local d
+	for _, c in ipairs(GroundMap.crossings(def)) do
+		if c.id == f.id then d = c end
+	end
+	if not d then return end
+	local theme = RISK_THEMES[f.theme or ""] or RISK_THEMES.rift
+	local u = Vector3.new(d.ux, 0, d.uz)
+	local side = Vector3.new(-d.uz, 0, d.ux)
+	local start = Vector3.new(d.ax, 0, d.az)
+	local seg = d.len / d.tiles
+	for i = 1, d.tiles do
+		local mid = start + u * (seg * (i - 0.5))
+		local cf = along(origin + mid + Vector3.new(0, d.y - 0.6, 0), u.X, u.Z)
+		local slab = part(m, "Slab" .. i, Vector3.new(seg - 0.18, 1.2, d.half * 2), cf,
+			if i % 2 == 0 then CRUMBLE_STONE else CRUMBLE_STONE:Lerp(theme.dark, 0.2), Enum.Material.Slate, true)
+		slab:SetAttribute("Walkable", true)
+		slab:SetAttribute("Slab", i)
+		slab:SetAttribute("Crumble", "solid")
+		local crack = part(slab, "Crack", Vector3.new(seg * 0.75, 0.06, 0.3),
+			cf * CFrame.new(0, 0.62, 0) * CFrame.Angles(0, if i % 2 == 0 then 0.5 else -0.5, 0), theme.dark, Enum.Material.SmoothPlastic)
+		crack.CastShadow = false
+	end
+	for _, e in ipairs({0, 1}) do
+		local endAt = start + u * (d.len * e)
+		local land = endAt + u * (if e == 0 then -1.1 else 1.1)
+		local landing = part(m, "Landing", Vector3.new(2.2, 0.3, d.half * 2 + 0.8),
+			along(origin + land + Vector3.new(0, GroundMap.baseSurface(def, land.X, land.Z) + 0.08, 0), u.X, u.Z), CRUMBLE_STONE, Enum.Material.Slate)
+		landing.CastShadow = false
+		for _, sign in ipairs({1, -1}) do
+			local post = land + side * sign * (d.half + 0.9)
+			warnPost(m, def, origin, post.X, post.Z, theme)
+		end
+	end
+	m:SetAttribute("Tiles", d.tiles)
+	m:SetAttribute("Occluder", false)
+end
+
 local function obstacleTrack(m, def, origin, o, strip, rail, post)
 	local u = Vector3.new(o.ux, 0, o.uz)
 	local n = Vector3.new(-o.uz, 0, o.ux)

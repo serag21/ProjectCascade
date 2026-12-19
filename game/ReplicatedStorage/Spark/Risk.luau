@@ -18,6 +18,7 @@
 --   Trample   stampede runners knock aside a player in the column's path who is not
 --             dashing (dash through it, or get clear).
 --   Crumble   crossing tiles over a chasm: shake after a player steps on, drop, reform.
+--   Ledge     the Daredevil Spark spot on a chasm's far rim (Risk.ledge).
 local GroundMap = if script then require(script.Parent.GroundMap) else require("./GroundMap")
 
 local Risk = {}
@@ -40,6 +41,10 @@ Risk.TRAMPLE_KNOCK = 9
 Risk.TRAMPLE_IMMUNE = 2.5
 Risk.TRAMPLE_DAZE = 1.2
 Risk.CRUMBLE = {shake = 0.6, down = 4, rest = 0.5}
+-- Daredevil ledge: a Rare-or-better Spark appears this far outside a chasm's edge on
+-- its far side; a ring round it has to hug the drop.
+Risk.LEDGE_GAP = 3.2
+Risk.DAREDEVIL = {every = 35, life = 25, tether = 1.5, rarity = 3}
 
 local TAU = math.pi * 2
 
@@ -288,6 +293,51 @@ function Risk.trample(px, pz, dashing, shielded, runners)
 		end
 	end
 	return false
+end
+
+---------------------------------------------------------------- daredevil ledge
+-- Pure: the ledge spot of chasm h (from GroundMap.chasms), or nil. Far side from the
+-- checkpoint; a band's spot keeps clear of its crumbling crossing; inside the bounds,
+-- off bank rings and solids, and only LEDGE_GAP from this hole (SPILL_GAP from others).
+function Risk.ledge(arena, h)
+	if type(h) ~= "table" or not finite(h.cx) then return nil end
+	local cp = h.checkpoints and h.checkpoints[1] or {x = h.cx, z = h.cz - 10}
+	local function ok(x, z)
+		if not finite(x) or not finite(z) then return false end
+		local bounds = arena.fieldBounds or arena.bounds
+		if bounds and (not GroundMap.inPolygon(bounds, x, z) or GroundMap.polylineDistance(bounds, x, z, true) < 5) then return false end
+		for _, o in ipairs(GroundMap.chasms(arena)) do
+			local d = GroundMap.chasmDistance(o, x, z)
+			if (o == h and d < Risk.LEDGE_GAP - 0.05) or (o ~= h and d < Risk.SPILL_GAP) then return false end
+		end
+		for _, ring in ipairs(arena.bankRings or {}) do
+			if (x - ring.x) ^ 2 + (z - ring.z) ^ 2 < (ring.r + 4) ^ 2 then return false end
+		end
+		for _, d in ipairs(h.crossings or {}) do
+			if GroundMap.segDist(x, z, d.ax, d.az, d.bx, d.bz) < d.half + 4 then return false end
+		end
+		return solidClear(arena, x, z, 2)
+	end
+	if h.points then
+		local a, b = h.points[1], h.points[#h.points]
+		local len = math.sqrt((b[1] - a[1]) ^ 2 + (b[2] - a[2]) ^ 2)
+		if len < 1e-6 then return nil end
+		local nx, nz = -(b[2] - a[2]) / len, (b[1] - a[1]) / len
+		if (cp.x - h.cx) * nx + (cp.z - h.cz) * nz > 0 then nx, nz = -nx, -nz end
+		for _, t in ipairs({0.3, 0.7, 0.15, 0.85, 0.5}) do
+			local x = a[1] + (b[1] - a[1]) * t + nx * (h.half + Risk.LEDGE_GAP)
+			local z = a[2] + (b[2] - a[2]) * t + nz * (h.half + Risk.LEDGE_GAP)
+			if ok(x, z) then return x, z end
+		end
+		return nil
+	end
+	local base = math.atan2(h.cz - cp.z, h.cx - cp.x)
+	for _, off in ipairs({0, 0.5, -0.5, 1, -1, 1.5, -1.5}) do
+		local x = h.cx + math.cos(base + off) * (h.r + Risk.LEDGE_GAP)
+		local z = h.cz + math.sin(base + off) * (h.r + Risk.LEDGE_GAP)
+		if ok(x, z) then return x, z end
+	end
+	return nil
 end
 
 ---------------------------------------------------------------- crumble

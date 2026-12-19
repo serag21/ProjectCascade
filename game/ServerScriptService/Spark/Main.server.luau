@@ -3440,6 +3440,99 @@ function Zone.riskTick(player,s,root,now)
 		end
 	end
 end
+-- Crumbling crossings: each slab is a Risk.crumbleStep tile. Stepped on -> "shake"
+-- (attribute; the client shakes it) -> 0.6 s later "down" (no collision, hidden:
+-- whoever still stands there falls into the chasm and fallCheck spills and
+-- respawns them) -> 4 s later "solid" again. Built lazily from the world.
+function Zone.crumbleTick(now)
+	if not Zone.slabs then
+		Zone.slabs={}
+		for biome,arena in ipairs(world.arenas) do
+			if arena.def and arena.model then
+				for _,d in ipairs(GroundMap.crossings(arena.def)) do
+					local m=arena.model:FindFirstChild(d.id)
+					local seg=d.len/d.tiles
+					for i=1,d.tiles do
+						local slab=m and m:FindFirstChild("Slab"..i)
+						if slab then
+							table.insert(Zone.slabs,{biome=biome,origin=arena.origin,d=d,a0=seg*(i-1),a1=seg*i,part=slab,
+								crack=slab:FindFirstChild("Crack"),state="solid"})
+						end
+					end
+				end
+			end
+		end
+	end
+	if #Zone.slabs==0 then return end
+	local bodies={}
+	for player,s in pairs(sessions) do
+		if s.ready and s.mode~="trial" then
+			local root=rootOf(player)
+			if root then
+				bodies[s.biome]=bodies[s.biome] or {}
+				table.insert(bodies[s.biome],root.Position)
+			end
+		end
+	end
+	for _,t in ipairs(Zone.slabs) do
+		local occupied=false
+		for _,p in ipairs(bodies[t.biome] or {}) do
+			local rx,rz=p.X-t.origin.X-t.d.ax,p.Z-t.origin.Z-t.d.az
+			local along=rx*t.d.ux+rz*t.d.uz
+			local up=p.Y-t.origin.Y-t.d.y
+			if along>=t.a0-0.6 and along<=t.a1+0.6 and math.abs(rz*t.d.ux-rx*t.d.uz)<=t.d.half+0.6 and up>0.5 and up<5.5 then occupied=true end
+		end
+		local state,changed=Zone.Risk.crumbleStep(t,now,occupied)
+		if changed then
+			t.part:SetAttribute("Crumble",state)
+			if state~="shake" then
+				local solid=state=="solid"
+				t.part.CanCollide=solid; t.part.CanQuery=solid
+				t.part.Transparency=if solid then 0 else 1
+				if t.crack then t.crack.Transparency=t.part.Transparency end
+			end
+		end
+	end
+end
+-- Daredevil ledge: while someone plays a round in an arena, a Rare-or-better native
+-- Spark appears on a chasm's far rim every Risk.DAREDEVIL.every seconds (one at a
+-- time, tethered to the ledge, gone after `life`). Ringing it means hugging the drop.
+function Zone.daredevilTick(now)
+	if now<(Zone.ddNext or 0) then return end
+	Zone.ddNext=now+1
+	Zone.dd=Zone.dd or {}
+	local D=Zone.Risk.DAREDEVIL
+	for biome,arena in ipairs(world.arenas) do
+		local pits=arena.def and herdCtx[biome] and GroundMap.chasms(arena.def)
+		if pits and #pits>0 then
+			local st=Zone.dd[biome]
+			if not st then st={next=now+D.every/2,turn=0}; Zone.dd[biome]=st end
+			if st.c and (st.c.claimed or herd[st.c.id]~=st.c) then st.c=nil; st.next=now+D.every end
+			local present=false
+			for _,entry in ipairs(Zone.arenaSessions(biome)) do if scoredRound(entry.s,now) then present=true end end
+			if not present then st.next=math.max(st.next,now+D.every/2) end
+			if present and not st.c and now>=st.next then
+				st.turn+=1
+				local h=pits[(st.turn-1)%#pits+1]
+				local x,z=Zone.Risk.ledge(arena.def,h)
+				local kinds=Zone.STAMPEDE_KINDS[biome] or Zone.STAMPEDE_KINDS[1]
+				local def=DesignCreatures.byId[kinds[(st.turn-1)%#kinds+1]]
+				st.next=now+D.every
+				if x and def then
+					local c=makeCreature(biome,def,x,z,{extra=true,event="daredevil",home={x=x,z=z,r=D.tether},expiresAt=arenaClock()+D.life})
+					if c.traits.r<D.rarity then
+						c.traits=Traits.clean({r=D.rarity,s=c.traits.s,m=c.traits.m})
+						c.rarityFlee=Traits.RARITIES[D.rarity].flee; c.wary=D.rarity
+					end
+					st.c=c
+					Zone.tellArena(biome,"Event",string.format("DAREDEVIL SPARK on the edge of the %s! Ring it - mind the drop",
+						if h.theme=="rift" then "rift" elseif h.theme=="ice" then "ice hole" else "sinkhole"),
+						{event="daredevil",chasm=h.id,position=arena.origin+Vector3.new(x,GroundMap.surface(arena.def,x,z),z),creature=c.id})
+				end
+			end
+		end
+	end
+end
 RunService.Heartbeat:Connect(function(dt)
 	local t0=os.clock()
 	heartbeatTick(dt)
@@ -3457,6 +3550,7 @@ heartbeatTick=function(dt)
 	local step=math.min(accumulator,0.25); accumulator=0
 	local now=os.clock()
 	if now-stormState.checkedAt>=1 then stormState.checkedAt=now; updateStorm() end
+	Zone.crumbleTick(now); Zone.daredevilTick(now)
 	for player,s in pairs(sessions) do
 		if not s.ready then continue end
 		if not Lifecycle.leaseValid(persistence:leaseDeadline(player.UserId),os.time()) then haltForLease(player,s,"acknowledged lease expired"); continue end

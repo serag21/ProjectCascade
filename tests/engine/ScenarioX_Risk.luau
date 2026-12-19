@@ -2,8 +2,9 @@
 -- (x) Risk elements through the real server (2026-12-18): a chasm fall while
 -- carrying (carry spilled on the rim, outside the hole; banked glow untouched;
 -- respawn on the checkpoint pad, not the arena spawn; shield), an empty-handed
--- fall, the hay bale (new players knocked only; veterans lose 2 carried), and the
--- stampede trample (standing in the path vs dashing through vs standing clear).
+-- fall, the hay bale (new players knocked only; veterans lose 2 carried), the
+-- stampede trample (standing in the path vs dashing through vs standing clear),
+-- the Daredevil Spark on the sinkhole ledge and the Canyon crumbling crossing.
 -- Fake engine, scripted bots, virtual time: proves rules, not feel or physics
 -- (the fake engine has no gravity: a fall is the bot's root placed in the hole).
 local Harness = require("./Harness")
@@ -14,6 +15,7 @@ local V3 = Harness.Vector3
 local Risk = e.requireSource("ReplicatedStorage/Spark/Risk.luau")
 local GroundMap = e.requireSource("ReplicatedStorage/Spark/GroundMap.luau")
 local Arenas = e.requireSource("ReplicatedStorage/Spark/Design/Arenas.luau")
+local Traits = e.requireSource("ReplicatedStorage/Spark/Traits.luau")
 local meadow = Arenas.meadow
 local pit = GroundMap.chasms(meadow)[1]
 check(pit ~= nil and pit.id == "sinkhole", "meadow has the sinkhole")
@@ -284,6 +286,89 @@ check(tc[#tc].extra.scattered == 0, "a new player (c) is knocked and dazed, neve
 check(waitFor(function() return leadTo(SA.centre) == math.huge end, 20, 0.25), "the column leaves")
 check(#h:feedbackOf(a, "Trampled") == trampled[a], "standing clear is safe")
 print(string.format("INFO trample: b (standing) scattered %d of %d; a dashed across untouched; c walked across and was trampled", t.extra.scattered, carryB))
+
+------------------------------------------------------------ daredevil ledge (Meadow)
+-- During a round a Rare-or-better Spark appears on the sinkhole's far rim.
+-- b waits by the sinkhole pad (the herd feed is interest-managed) for the next one.
+h:walkTo(b, V3.new(cp.x, ground(cp.x, cp.z), cp.z), 12, 20)
+local dd
+local ddBefore = #h:feedbackOf(b, "Event")
+check(waitFor(function()
+	for i, f in ipairs(h:feedbackOf(b, "Event")) do
+		if i > ddBefore and type(f.extra) == "table" and f.extra.event == "daredevil" then dd = f end
+	end
+	return dd ~= nil
+end, 200, 0.25), "a Daredevil Spark appeared")
+check(string.find(dd.text, "mind the drop", 1, true) ~= nil and dd.extra.chasm == "sinkhole", "announced at the sinkhole: " .. dd.text)
+local lx, lz = Risk.ledge(meadow, pit)
+check(math.abs(dd.extra.position.X - lx) < 1e-6 and math.abs(dd.extra.position.Z - lz) < 1e-6, "on the ledge Risk.ledge chose")
+e.advance(0.3)
+local ddModel
+for _, m in ipairs(h:creatures()) do
+	local p = m:GetPivot().Position
+	if (V3.new(p.X, 0, p.Z) - V3.new(lx, 0, lz)).Magnitude < 3 and type(m:GetAttribute("Traits")) == "number" then ddModel = m end
+end
+check(ddModel ~= nil, "the Daredevil Spark is in the herd at the ledge")
+local ddTraits = Traits.fromByte(ddModel:GetAttribute("Traits"))
+check(ddTraits.r >= Risk.DAREDEVIL.rarity, "it is Rare or better (r=" .. ddTraits.r .. ")")
+local edge = GroundMap.chasmDistance(pit, ddModel:GetPivot().Position.X, ddModel:GetPivot().Position.Z)
+check(edge > 0 and edge < Risk.LEDGE_GAP + 2.5, string.format("it stays on the ledge (%.1f from the edge)", edge))
+print(string.format("INFO daredevil: r=%d at %.1f studs from the sinkhole edge", ddTraits.r, edge))
+
+------------------------------------------------------------ crumbling crossing (Canyon)
+for _ = 1, 2 do
+	h:send(a, "TestKit", {op = "cash"}); e.advance(0.3)
+	h:send(a, "Tycoon", {op = "zone"}); e.advance(0.3)
+end
+h:send(a, "Biome", 2); e.advance(0.3)
+check(waitFor(function() return h:state(a).biome == 2 and h:state(a).phase == "Playing" end, 140, 0.5), "a plays in Fizz Canyon")
+local canyon = Arenas.canyon
+local cr = GroundMap.crossings(canyon)[1]
+check(cr ~= nil and cr.id == "rift_crossing", "canyon has the rift crossing")
+local CO = V3.new(300, 0, 0)
+local crossing = h.world:FindFirstChild("canyon"):FindFirstChild(cr.id)
+local function slab(i) return crossing:FindFirstChild("Slab" .. i) end
+local function at(along, aside, y)
+	return CO + V3.new(cr.ax + cr.ux * along - cr.uz * (aside or 0), y or (cr.y + 3), cr.az + cr.uz * along + cr.ux * (aside or 0))
+end
+local function canyonGround(x, z) return GroundMap.surface(canyon, x, z) + 3 end
+local start = at(-2.5)
+h:walkTo(a, V3.new(start.X, canyonGround(start.X - 300, start.Z), start.Z), 15, 20)
+e.advance(1.6) -- out of any spawn quarantine
+-- Sprint across: every slab shakes as a passes, then drops behind a.
+local fellBefore = #h:feedbackOf(a, "Fell")
+h:walkTo(a, at(cr.len + 2.5), 2, 22)
+local finish = at(cr.len + 2.5)
+h:walkTo(a, V3.new(finish.X, canyonGround(finish.X - 300, finish.Z), finish.Z), 1, 22)
+check(#h:feedbackOf(a, "Fell") == fellBefore, "sprinting across the crossing is safe")
+check(waitFor(function()
+	for i = 1, cr.tiles do if slab(i):GetAttribute("Crumble") ~= "down" then return false end end
+	return true
+end, 1.2, 0.05), "every slab dropped behind the sprinter")
+check(not slab(1).CanCollide and slab(1).Transparency == 1, "a dropped slab has no collision and is hidden")
+check(waitFor(function()
+	for i = 1, cr.tiles do if slab(i):GetAttribute("Crumble") ~= "solid" or not slab(i).CanCollide then return false end end
+	return true
+end, Risk.CRUMBLE.down + 1, 0.1), "the slabs reform about 4 s later")
+check(slab(1).Transparency == 0, "a reformed slab is visible again")
+-- Stop in the middle: the slab shakes, drops, and a falls into the rift.
+local middle = math.ceil(cr.tiles / 2)
+local onSlab = at(cr.len * (middle - 0.5) / cr.tiles)
+h:walkTo(a, onSlab, 2, 20)
+check(waitFor(function() return slab(middle):GetAttribute("Crumble") == "shake" end, 0.5, 0.05), "the slab under a stopped player shakes")
+check(#h:feedbackOf(a, "Fell") == fellBefore, "standing on a shaking slab is not a fall yet")
+check(waitFor(function() return slab(middle):GetAttribute("Crumble") == "down" end, 1, 0.05), "then it drops")
+-- No gravity in the fake engine: one frame of the drop through the gap.
+e.walkToward(a, V3.new(onSlab.X + 0.3, cr.y - 5, onSlab.Z), 20, 1 / 30)
+e.advance(0.3)
+local fl = h:feedbackOf(a, "Fell")
+check(#fl == fellBefore + 1 and fl[#fl].extra.chasm == "rift", string.format("fell into the rift (%d -> %d, %s, at %s, biome %s)", fellBefore, #fl,
+	tostring(fl[#fl] and fl[#fl].extra.chasm), tostring(h:position(a)), tostring(h:state(a).biome)))
+local cpc = GroundMap.chasms(canyon)[1].checkpoints[1]
+local now = h:position(a)
+check(math.abs(now.X - (300 + cpc.x)) < 0.01 and math.abs(now.Z - cpc.z) < 0.01, "respawned on the rift pad beside the crossing")
+print(string.format("INFO crumble: %d slabs of %.1f studs; a sprint across left them falling; stopping on slab %d dropped a into the rift",
+	cr.tiles, cr.len / cr.tiles, middle))
 
 h:assertClean("risk")
 h:report("risk")

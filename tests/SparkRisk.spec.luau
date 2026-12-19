@@ -24,8 +24,22 @@ for _, id in ipairs({"meadow", "canyon", "aurora"}) do
 		local map = GroundMap.build(def)
 		check(GroundMap.chasmAt(def, h.cx, h.cz) == h, id .. " chasmAt finds it at its centre")
 		check(near(GroundMap.surface(def, h.cx, h.cz), h.floor), id .. " surface reports the floor inside")
-		check(near(GroundMap.height(map, h.cx, h.cz), h.floor) and near(GroundMap.height(map, h.cx, h.cz, 5), h.floor),
+		-- (Off any crumbling crossing: a band's crossing sits over its middle.)
+		local px, pz = h.cx, h.cz
+		if h.crossings then
+			local a, b = h.points[1], h.points[#h.points]
+			px, pz = a[1] + (b[1] - a[1]) * 0.15, a[2] + (b[2] - a[2]) * 0.15
+		end
+		check(near(GroundMap.height(map, px, pz), h.floor) and near(GroundMap.height(map, px, pz, 5), h.floor),
 			id .. " height reports the floor inside (any nearY)")
+		-- Crumbling crossings: slab level for a player on them; the floor below and for creatures.
+		for _, d in ipairs(h.crossings or {}) do
+			local mx, mz = (d.ax + d.bx) / 2, (d.az + d.bz) / 2
+			check(near(d.y, h.rim) and near(GroundMap.height(map, mx, mz, h.rim + 0.5), h.rim), id .. " " .. d.id .. ": on the slabs at rim level")
+			check(near(GroundMap.height(map, mx, mz), h.floor) and near(GroundMap.height(map, mx, mz, h.floor + 3), h.floor), id .. " " .. d.id .. ": floor below")
+			check(Risk.fall(def, mx, h.rim + 3, mz) == nil, id .. " " .. d.id .. ": standing on the crossing is not a fall")
+			check(Risk.fall(def, mx, h.rim - 4, mz) == h, id .. " " .. d.id .. ": dropping through it is")
+		end
 		-- terrainSurface ignores chasms (WorldKit cuts the true shape afterwards).
 		check(GroundMap.terrainSurface(def, h.cx, h.cz, 2) > h.floor + 5, id .. " terrainSurface leaves the hole to the shape cut")
 		-- The checkpoint is outside, on solid ground at the rim level.
@@ -208,6 +222,22 @@ check(not Risk.trample(0.5, 1, false, true, runners), "trample: shielded (just t
 check(not Risk.trample(0, Risk.TRAMPLE_REACH + 0.1, false, false, runners), "trample: clear of the column is safe")
 check(not Risk.trample(NAN, 0, false, false, runners) and not Risk.trample(0, 0, false, false, {{x = NAN, z = 0}}), "trample: NaN ignored")
 check(not Risk.trample(0, 0, false, false, nil), "trample: no runners")
+
+---------------------------------------------------------------- daredevil ledge
+for _, entry in ipairs(all) do
+	local x, z = Risk.ledge(entry.def, entry.h)
+	check(x ~= nil, entry.arena .. " " .. entry.h.id .. " has a daredevil ledge")
+	local d = GroundMap.chasmDistance(entry.h, x, z)
+	check(d >= Risk.LEDGE_GAP - 0.05 and d <= Risk.LEDGE_GAP + 0.05, entry.arena .. " ledge hugs the drop (" .. d .. ")")
+	check(GroundMap.inPolygon(entry.def.bounds, x, z), entry.arena .. " ledge inside the arena")
+	local cp = entry.h.checkpoints[1]
+	check((x - cp.x) ^ 2 + (z - cp.z) ^ 2 > (GroundMap.chasmDistance(entry.h, cp.x, cp.z) + 2) ^ 2, entry.arena .. " ledge on the far side from the pad")
+	for _, cr in ipairs(entry.h.crossings or {}) do
+		check(GroundMap.segDist(x, z, cr.ax, cr.az, cr.bx, cr.bz) >= cr.half + 4, entry.arena .. " ledge clear of the crossing")
+	end
+	check(not Risk.spotOk(entry.def, x, z), entry.arena .. " (no spill ever lands on the ledge: it is closer than SPILL_GAP)")
+end
+check(Risk.ledge(Arenas.meadow, {cx = 0 / 0}) == nil, "ledge: NaN chasm -> nil")
 
 ---------------------------------------------------------------- crumble
 local tile = {state = "solid"}
