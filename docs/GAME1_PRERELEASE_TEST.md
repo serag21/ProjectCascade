@@ -23,6 +23,14 @@ Reset your test profile first (new Studio session; Studio saves are isolated).
 4d. At a low angle the camera slides along the grass and never goes under the ground.
 4e. Settings → RESET CAMERA VIEW restores the default. (Your chosen view is saved to your profile. Studio keeps saves only for one play session, so "it comes back when I rejoin" can only be checked in the private published test place.)
 
+## A3. Risk and creatures (new after your 2026-12-18 test) — 10 min
+
+Follow the "Studio check" lists in [GAME1_RISK_AND_IMMERSION.md](GAME1_RISK_AND_IMMERSION.md):
+- §2: the pit in each arena, the moving obstacles, the stampede trample, the Canyon crossing and the Daredevil Spark;
+- §2b: creature reactions, emotes, the catch "eep", pen life and Reduced Motion.
+
+For each, the question is: is it readable, fair and fun? Note anything that feels cheap or confusing.
+
 ## B. Pen and money — 8 min
 
 5. Open PEN: your Sparks are listed; the count and $/s look right.

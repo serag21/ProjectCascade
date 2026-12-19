@@ -5,8 +5,8 @@ Updated 2026-12-18 after the owner's first hands-on test. The owner and the agen
 | # | Gap | Status | Next step | Who |
 | --- | --- | --- | --- | --- |
 | 1 | Camera too far, no tilt | **Fixed offline** (`0837176`): turn + tilt −25..80°, zoom 10–60, saved view | Feel it in Studio | Owner (next test) |
-| 2 | Not enough risk | **In progress offline**: pits with falls that spill your parade, checkpoints, moving obstacles, stampede trample, crumbling crossing, daredevil ledge | Agent finishes and tests offline; owner judges in Studio | Agent → Owner |
-| 3 | Something missing for immersion | Ideas ranked in [GAME1_RISK_AND_IMMERSION.md](GAME1_RISK_AND_IMMERSION.md) §3. Creature personality in progress offline | Owner picks which ideas to build next | Owner |
+| 2 | Not enough risk | **Built offline**: a pit per arena (a fall spills your parade, you respawn at a checkpoint), moving obstacles, stampede trample, a crumbling crossing, the Daredevil Spark | Owner judges look, fairness and fun in Studio | Owner |
+| 3 | Something missing for immersion | Ideas ranked in [GAME1_RISK_AND_IMMERSION.md](GAME1_RISK_AND_IMMERSION.md) §3. Creature personality **built offline** (§2b) | Owner picks which ideas to build next (suggested: sound, then a bigger Stampede) | Owner |
 | 4 | **No sound** (asset IDs blank, SS-05) | 27 original WAVs generated and verified; `tools/roblox_cloud.py audio --apply --limit 10` uploads them in priority order | Owner grants Studio's MCP permissions (about 1 minute, [GAME1_OWNER_TASKS.md](GAME1_OWNER_TASKS.md) §1); agent uploads in an approved Studio session. Roblox allows 10 uploads a month without ID verification, 100 with it | Owner → Agent |
 | 5 | Purchases not created | 5 passes and 4 products specified; `roblox_cloud.py monetization --apply` creates them not for sale | Same permissions as #4; go-live only after a separate owner approval and a test purchase | Owner → Agent |
 | 6 | Never played with 2–4 real players | Fake-engine 4-player soak passes; a partial 2-client run in October | 2-player Studio run (Test → Clients and Servers) with the owner; then a private friends test | Owner + Agent |

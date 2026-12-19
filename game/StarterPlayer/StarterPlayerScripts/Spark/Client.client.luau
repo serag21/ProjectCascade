@@ -35,6 +35,7 @@ local DesignSlice = require(Design:WaitForChild("Slice"))
 local DesignUi = require(Design:WaitForChild("UiLayout"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local CreatureView = require(script.Parent:WaitForChild("CreatureView"))
+local Personality = require(script.Parent:WaitForChild("Personality"))
 local CreatureKit = require(script.Parent:WaitForChild("CreatureKit"))
 local Movement = require(script.Parent:WaitForChild("Movement"))
 local SparkCamera = require(script.Parent:WaitForChild("SparkCamera"))
@@ -287,9 +288,11 @@ player:GetAttributeChangedSignal("SparkLasso"):Connect(function() ribbon.setStyl
 
 -- Herd: client-built creatures from HerdNet v2 ------------------------------------
 local perf = {herdBytes = 0, frames = {}, herdWindow = {}}
+local paradePose = {} -- reused by Personality.paradePose (no per-frame tables)
 local leaderTag, leaderSet = nil, {}
 creatureView = CreatureView.new({folder = creaturesFolder, camera = function() return workspace.CurrentCamera end,
 	reducedMotion = reduced, localUserId = player.UserId, guiParent = playerGui, fxFolder = fxFolder,
+	busy = function() return previewCount > 0 end, -- no idle emotes while a ring preview is up
 	build = function(entry)
 		return CreatureKit.build(entry.species, {Models = DesignModels, Creatures = DesignCreatures,
 			scale = creatureScale(), golden = HerdNet.has(entry.flags, "golden"), traits = Traits.fromByte(entry.traits),
@@ -543,7 +546,7 @@ Feedback.OnClientEvent:Connect(function(data)
 		end
 		lastClosedPoly = nil
 		for _, c in ipairs(caughtList) do
-			if type(c) == "table" and c.creatureId then creatureView.remove(c.creatureId) end
+			if type(c) == "table" and c.creatureId then creatureView.caught(c.creatureId, now) end
 		end
 		if coach then coach.loopResult(extra) end
 	elseif data.kind == "RibbonCut" then
@@ -784,8 +787,9 @@ RunService.RenderStepped:Connect(function(dt)
 		for index, m in ipairs(f.models) do
 			if otherRoot then
 				local offset = otherRoot.CFrame * CFrame.new((index % 2 - 0.5) * 1.4, -2.6, 3 + index * 1.6)
-				local hop = if reduced() then 0 else math.abs(math.sin(now * 6 + index)) * 0.4
-				m:PivotTo(CFrame.new(offset.Position + Vector3.new(0, hop, 0)) * otherRoot.CFrame.Rotation)
+				local pose = Personality.paradePose(now, index, reduced(), paradePose)
+				m:PivotTo(CFrame.new(offset.Position + Vector3.new(0, pose.hop, 0)) * otherRoot.CFrame.Rotation
+					* CFrame.Angles(0, pose.yaw, pose.roll))
 			else
 				m:PivotTo(CFrame.new(0, -1000, 0))
 			end

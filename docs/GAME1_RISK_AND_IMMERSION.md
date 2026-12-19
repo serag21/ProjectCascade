@@ -33,7 +33,7 @@ Design rules:
 | --- | --- | --- | --- |
 | Pop Meadow | **Sinkhole** on the east side, between the mushroom ring and the creek (gold stripes) | **Hay bale** rolling to and fro on a worn track south-east of the middle, pausing at each end post | — |
 | Fizz Canyon | **Rift**, a glowing crack in the south-east pocket (teal stripes) | **Boulder** tumbling along a rut in the west, at the foot of the shelf cliff | **Crumbling crossing** of four stone slabs over the rift |
-| Aurora Peaks | **Ice hole** in the south-west of the frost lake (bright ice rim, no Neon: Aurora's Neon budget is full) | **Swinging lantern** on a gantry over the west shore; low only in the middle of its swing | — |
+| Aurora Arcade | **Ice hole** in the south-west of the frost lake (bright ice rim, no Neon: Aurora's Neon budget is full) | **Swinging lantern** on a gantry over the west shore; low only in the middle of its swing | — |
 
 Plus, everywhere: the **Stampede trample** and the **Daredevil Spark**.
 
@@ -72,11 +72,36 @@ Fizz Canyon:
 1. Find the rift and the stone crossing. Sprint across: do the slabs shake and fall behind you? Stop halfway: do you drop in and pop up on the teal pad?
 2. Stand by the boulder's rut. Is its path readable?
 
-Aurora Peaks:
+Aurora Arcade:
 1. Is the ice hole readable without Neon (bright ice rim)? Fall in once.
 2. Walk under the swinging lantern at the ends of its swing (should be safe) and in the middle (should hit).
 
 Turn on Reduced Motion in Settings: the mist stops, the fall fade is skipped, the slabs only change colour; obstacles keep moving (they are gameplay).
+
+## 2b. Creatures with personality (built offline 2026-12-18; visual only; not yet seen in Studio)
+
+This is idea 4 below. It changes no gameplay, server code or catch rules.
+- **They notice you.** Sparks within 14 studs glance and turn toward you. Each species has a temperament:
+  - curious ones hop when you arrive or dash past;
+  - shy ones crouch and lean away when you dash close;
+  - bold ones stand tall.
+- **Idle emotes.** A stretch, a sneeze puff, a happy spin or a sleepy nod, with a small label beside the Spark. Limits:
+  - at most 6 at a time, only within 40 studs of the camera, only on calm Sparks;
+  - never during a ring preview or a telegraph;
+  - never on Legend, golden or trial Sparks;
+  - never over rarity tags.
+- **Caught.** A squash, an "eep!" and a hop toward you before the Spark joins your parade. Parade followers bounce, waddle and look around.
+- **Pen life.** Pen Sparks wander, nap and play chase, and wave-hop at you when you walk up or bank.
+- **Chirps.** Per-species pitch on the existing voice cues. Limits: 2 per second overall, one per Spark every 2 s, silent beyond 45 studs, and they follow the SFX settings. They use placeholder sounds until the audio is uploaded.
+- **Reduced Motion** stops all of it.
+- **Tests:** `tests/SparkPersonality.spec.luau` checks caps, gating, placement against rarity tags for every species, rarity and size, determinism, and a 90 s crowd run. Measured cost in the command-line runtime is about 30–60 µs a frame for 60 Sparks; that is not a Roblox measurement.
+
+**Studio check:**
+- walk up to a pod, then dash past one;
+- watch the emotes for a minute (too often? readable on a phone?);
+- catch a Spark (eep and hop) and watch your parade;
+- visit your pen;
+- turn on Reduced Motion.
 
 ## 3. Ideas to grab attention and pull players in
 
@@ -84,8 +109,8 @@ Ranked by how much I think each adds, honestly:
 
 1. **Sound.** The game has no music or real sound effects in Studio yet: the original audio exists but is not uploaded (SS-05). Music, creature chirps, the lasso whoosh, the catch pop and the rumble of a stampede are a large share of what makes a game feel alive. This is the biggest single gap, and it is blocked on uploads (owner permission or ID verification).
 2. **Make the Stampede a spectacle.** A stampede already runs every round (t=55: 12–18 Sparks charge along a route for 14 s), but it is modest and harmless: they swerve around you. It should be the title moment: a much bigger thundering herd with a ground rumble, a dust wall and the music swelling. Ring into it for a huge haul, but stand in its path and you get trampled and your parade spills. That is the moment people clip and come back for.
-3. **Risk with recovery** (section 2): pits, crumbling bridges, rolling obstacles, and ledges with better Sparks.
-4. **Creatures with personality.** Curious Sparks sidle up, shy ones bolt, caught ones squeak and celebrate in your pen. Players bond with creatures, and that bond is the strongest retention driver in the genre.
+3. **Risk with recovery** (**built offline**, §2): pits, a crumbling crossing, moving obstacles, stampede trample and the Daredevil Spark.
+4. **Creatures with personality** (**built offline**, §2b). Curious Sparks sidle up, shy ones bolt, caught ones squeak and celebrate in your pen. Players bond with creatures, and that bond is the strongest retention driver in the genre.
 5. **Ride your best Spark.** A mount with a speed burst and a hop, so you can show off what you caught.
 6. **A living world.** Day and night, weather per zone (Meadow fireflies at dusk, a Canyon dust storm, Aurora lights), and Sparks that only come out at night.
 7. **A mystery on the horizon.** Something huge visible from spawn, such as a sleeping Titan Spark on the mountain. The whole server wakes it by catching together (a shared meter), which starts a server-wide Legend event. It gives a "what is that?!" first impression and a long-term goal.
