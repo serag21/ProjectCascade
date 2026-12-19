@@ -15,6 +15,14 @@ Reset your test profile first (new Studio session; Studio saves are isolated).
 3. Bank through the gate. The cash counter and the side buttons appear only now, with "Your pen is earning cash!".
 4. The HUD never covers the timer, the parade bar or (on a phone) the thumbstick.
 
+## A2. Camera (new after your 2026-12-18 test) — 3 min
+
+4a. The default view is closer than before (35°, 26 studs). Is it too close, or about right?
+4b. Hold the right mouse button and drag up and down: the camera tilts all the way from nearly top-down to eye level, and further to looking up past your shoulder. Left and right still turn.
+4c. Scroll the wheel (or press I and O) to zoom from close to far. On a gamepad, R3 cycles close, normal and far. `[` and `]` jump between top-down, chase and eye level.
+4d. At a low angle the camera slides along the grass and never goes under the ground.
+4e. Settings → RESET CAMERA VIEW restores the default. (Your chosen view is saved to your profile. Studio keeps saves only for one play session, so "it comes back when I rejoin" can only be checked in the private published test place.)
+
 ## B. Pen and money — 8 min
 
 5. Open PEN: your Sparks are listed; the count and $/s look right.

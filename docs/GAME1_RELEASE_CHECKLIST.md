@@ -9,7 +9,7 @@ Plan: [GAME1_HYPE_PLAN.md](GAME1_HYPE_PLAN.md). Decisions: [GAME1_HYPE_DECISIONS
 - [x] H3 cash zones (Canyon, Aurora), Spark Storm and Mega Storm, leaderstats, odds panel (offline).
 - [x] H4 first-minute progressive disclosure, responsive phone layout, rarity reveal (offline).
 - [x] H5 store kit, update calendar, pre-release test guide, Studio test kit (offline/docs).
-- [ ] Owner pre-release test in Studio (guide above), all sections A–G.
+- [ ] Owner pre-release test in Studio (guide above), all sections A–G. Started 2026-12-18 on `1342c41`: first impressions led to the camera fix (SS-56) and the risk and immersion work (SS-57/58); see [GAME1_RELEASE_RUNWAY.md](GAME1_RELEASE_RUNWAY.md).
 - [x] R1 release prep (offline): `ProcessReceipt` re-verified against Roblox docs and fixed to wait for the buyer's save on join; models for all 12 species (Canyon/Aurora Sparks were invisible); Open Cloud tool `tools/roblox_cloud.py` (passes/products created not for sale, audio in priority order, store media, gated go-live); store art in `release/art` (icon, 4 thumbnails, 8 item icons).
 - [x] C creature desirability (offline): rarity effects and poses, Buddies with powers, Sparkdex milestones, announcements ([doc](GAME1_CREATURE_DESIRE.md)). Visual quality and performance in Studio not yet checked.
 - [x] D owner-feedback batch (offline): harder Sparks with darting and zaps, dash bumps with clash and opt-out, Lucky Lasso, income clarity, BuilderSans HUD, 56 trails in 12 designs, and a 5th pass (Neon Trail Pack, guaranteed, hidden until created). Feel and difficulty not yet checked in Studio (pre-release guide section B3).

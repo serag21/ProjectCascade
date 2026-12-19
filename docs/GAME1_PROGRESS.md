@@ -1,5 +1,24 @@
 # Game #1 — durable production log
 
+## Owner's first hands-on test, and the work it started (2026-12-18)
+
+- **Studio for the owner (21:52):**
+  - Before launch: RAM had 25 GB free and the GPU was nearly idle, but the CPU sat at 97–100%. The load was Windows Defender (~16%), Windows services (~14%), other sessions' Python jobs, the Govee lighting app (spiking to ~12%) and Blender.
+  - Windows sees only 8 of the Ryzen 9 9950X3D's 32 threads. That is consistent with Gigabyte's X3D Turbo Mode BIOS setting (owner informed; not confirmed).
+  - Studio opened at normal priority. The DEV place was listed in Edit mode after 54 s, with all 70 scripts matching build `10a5236e0c35-1342c41ed603`.
+  - The game-level `SparkSourceMode` attribute reads nil after a reload; the per-script readback is unaffected.
+  - The owner played, then closed Studio. At 22:22 no Roblox process remained.
+- **Owner feedback:**
+  - The camera is too zoomed out and can't tilt (SS-56).
+  - Wants risk: obstacles, falls that cost what you carry, respawning elsewhere (SS-57).
+  - "Something missing" for immersion (SS-58).
+  - Agreed: no public launch yet. The gaps and their order are in [GAME1_RELEASE_RUNWAY.md](GAME1_RELEASE_RUNWAY.md).
+- **Done offline:** camera rework `0837176` (turn and tilt −25..80°, zoom 10–60, saved view). Tests: movement 107 assertions and 24/24 headless scenarios; validate, lint and API checks pass.
+- **In progress offline:**
+  - the risk system (pits, checkpoints, a spilled parade, moving obstacles, stampede trample, crumbling crossing, daredevil ledge);
+  - creature personality (visual only), on its own branch until reviewed.
+- **Not done:** nothing new has been seen in Studio. The next approved session is planned in the runway (about 25 minutes).
+
 ## Build installed for the owner's test (2026-12-15, 20:36–20:41)
 
 The owner approved the reinstall. Studio ran about 5 minutes at BelowNormal priority. The GTA6 clipping session was told before and after.
