@@ -99,6 +99,15 @@ local Creatures = {
 				body = {255, 210, 65},
 			},
 			pattern = "Grazes in a loose trio. When a player is inside awareness it scoots away AND toward its podmates, so orbiting a pod squeezes it together.",
+			personality = {
+				chirp = {
+					cue = "voice_pip",
+					speed = 1.0,
+				},
+				emotes = {"spin", "sneeze", "stretch"},
+				read = "The teaching Spark: bounces toward you, happy spins",
+				temperament = "curious",
+			},
 			pod = {
 				habitats = {"meadow_lawn", "tall_grass"},
 				size = {3, 3},
@@ -132,6 +141,15 @@ local Creatures = {
 				body = {255, 132, 177},
 			},
 			pattern = "Flees in bounds. Every 2.6s while a player is inside awareness it winds up (0.5s crouch, ears back, ground ring) then makes one 12-stud arcing HOP directly away from the player, airborne 0.7s.",
+			personality = {
+				chirp = {
+					cue = "voice_bunvolt",
+					speed = 1.0,
+				},
+				emotes = {"stretch", "spin", "sleepy"},
+				read = "Skittish: crouches with ears back when you dash past",
+				temperament = "shy",
+			},
 			pod = {
 				habitats = {"mushroom_ring", "meadow_lawn"},
 				size = {2, 2},
@@ -171,6 +189,15 @@ local Creatures = {
 				body = {114, 232, 164},
 			},
 			pattern = "Moves as a tight block of four (cohesion radius 5). The whole flock turns together away from the player, with a 0.4s turn delay, so it can be driven like a single heavy object toward walls and pens.",
+			personality = {
+				chirp = {
+					cue = "voice_cubloom",
+					speed = 1.0,
+				},
+				emotes = {"sleepy", "sneeze", "spin"},
+				read = "Dozy flower-cube: pollen sneezes and slow nods",
+				temperament = "curious",
+			},
 			pod = {
 				habitats = {"stone_pens_field"},
 				size = {4, 4},
@@ -204,6 +231,15 @@ local Creatures = {
 				body = {179, 146, 255},
 			},
 			pattern = "Flies a lazy figure-eight 9 studs up between flower perches (uncatchable in flight). Lands on a perch for 4.0s, wings slowly closing. If a player enters awareness while perched it takes off after 0.6s.",
+			personality = {
+				chirp = {
+					cue = "voice_flutter",
+					speed = 1.0,
+				},
+				emotes = {"stretch", "sneeze", "sleepy"},
+				read = "Timid moth: wing stretches, startles at dashes",
+				temperament = "shy",
+			},
 			pod = {
 				habitats = {"flower_field"},
 				respawnSeconds = 28,
@@ -244,6 +280,15 @@ local Creatures = {
 				body = {255, 185, 88},
 			},
 			pattern = "Ambles in pairs. When a player is inside 8 studs it tucks into its shell (immovable, still catchable). A dash boop sends a tucked shell SLIDING 14 studs in the dash direction, bowling other creatures along with it.",
+			personality = {
+				chirp = {
+					cue = "voice_cubloom",
+					speed = 0.8,
+				},
+				emotes = {"sleepy", "stretch", "sneeze"},
+				read = "Sleepy shell: yawns and naps in the sun",
+				temperament = "shy",
+			},
 			pod = {
 				habitats = {"north_shelf"},
 				size = {2, 2},
@@ -277,6 +322,15 @@ local Creatures = {
 				body = {255, 110, 93},
 			},
 			pattern = "Never flees: it laps THE RUN (authored closed circuit) faster than the player can chase, pausing 1.5s at each of three rest stones. Ignores players except that a dash boop from the front makes it skid and reverse direction.",
+			personality = {
+				chirp = {
+					cue = "voice_bunvolt",
+					speed = 1.35,
+				},
+				emotes = {"spin", "stretch", "sneeze"},
+				read = "Show-off racer: victory spins, stands its ground",
+				temperament = "bold",
+			},
 			pod = {
 				habitats = {"the_run"},
 				respawnSeconds = 14,
@@ -310,6 +364,15 @@ local Creatures = {
 				body = {98, 223, 224},
 			},
 			pattern = "Skitters in sharp 90-degree turns. Its spines CUT any ribbon segment that passes within 2.5 studs of it while its spines are out. Spines retract for 2.0s after every third turn (it visibly rounds off and dims).",
+			personality = {
+				chirp = {
+					cue = "voice_pip",
+					speed = 0.75,
+				},
+				emotes = {"sneeze", "stretch", "spin"},
+				read = "Grumpy cactus: spiky sneezes, puffs up at dashes",
+				temperament = "bold",
+			},
 			pod = {
 				habitats = {"cactus_garden"},
 				size = {2, 2},
@@ -345,6 +408,15 @@ local Creatures = {
 				body = {126, 172, 255},
 			},
 			pattern = "Swims under the Sand Flats (only the dorsal fin shows; uncatchable). Follows a looping route between 4 surfacing mounds; at a mound it breaches and basks for 3.0s, then dives. Surfacing order is fixed per round.",
+			personality = {
+				chirp = {
+					cue = "voice_cubloom",
+					speed = 1.25,
+				},
+				emotes = {"spin", "sneeze", "sleepy"},
+				read = "Playful sand-ray: peeks at you, sandy sneezes",
+				temperament = "curious",
+			},
 			pod = {
 				habitats = {"sand_flats"},
 				respawnSeconds = 30,
@@ -383,6 +455,15 @@ local Creatures = {
 				body = {255, 224, 131},
 			},
 			pattern = "A leader with two followers in single file (a court of three). Followers copy the leader's path 0.5s and 1.0s behind. If only followers are caught the leader bolts at 18 for 4s; if the leader is caught alone the followers freeze, confused, for 3s.",
+			personality = {
+				chirp = {
+					cue = "voice_flutter",
+					speed = 0.8,
+				},
+				emotes = {"stretch", "spin", "sleepy"},
+				read = "Royal: proud stretches, chest out when you rush it",
+				temperament = "bold",
+			},
 			pod = {
 				habitats = {"rim_path"},
 				size = {3, 3},
@@ -416,6 +497,15 @@ local Creatures = {
 				body = {242, 137, 238},
 			},
 			pattern = "Startles UPWARD: if a player is DASHING or moving faster than 26 inside awareness it inflates and floats 10 studs up for 2.5s (uncatchable), drifting downwind. A walking player does not startle it.",
+			personality = {
+				chirp = {
+					cue = "voice_pip",
+					speed = 1.3,
+				},
+				emotes = {"sneeze", "spin", "sleepy"},
+				read = "Bashful bubble: bubbly sneezes, flinches at dashes",
+				temperament = "shy",
+			},
 			pod = {
 				habitats = {"frost_lake_shore"},
 				size = {2, 2},
@@ -457,6 +547,15 @@ local Creatures = {
 				body = {155, 243, 255},
 			},
 			pattern = "Orbits a crystal spire at radius 10. When a live ribbon encloses more than 70% of the angle around it, it winds up 0.5s then BLINKS 9 studs toward the widest gap. Blink cooldown 4.0s.",
+			personality = {
+				chirp = {
+					cue = "voice_flutter",
+					speed = 1.25,
+				},
+				emotes = {"spin", "sneeze", "stretch"},
+				read = "Inquisitive star: twirls and turns to watch you",
+				temperament = "curious",
+			},
 			pod = {
 				habitats = {"crystal_spires"},
 				respawnSeconds = 26,
@@ -495,6 +594,15 @@ local Creatures = {
 				body = {193, 176, 255},
 			},
 			pattern = "Patrols the terraces between lantern posts. Needs TWO wraps. After the first loop it rears (0.8s) and CHARGES 40 studs in a straight line, cutting any ribbon it crosses, then stands winded for 3.0s. Wrap 1 expires after 8s.",
+			personality = {
+				chirp = {
+					cue = "voice_cubloom",
+					speed = 0.7,
+				},
+				emotes = {"stretch", "sleepy", "sneeze"},
+				read = "Stately: slow stretches, rears tall when rushed",
+				temperament = "bold",
+			},
 			pod = {
 				habitats = {"north_terrace"},
 				respawnSeconds = 34,

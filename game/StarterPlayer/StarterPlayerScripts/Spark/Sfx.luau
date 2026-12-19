@@ -75,6 +75,31 @@ function Sfx.popSpeed(index)
 	return 2 ^ (step / 12)
 end
 
+-- Personality chirps (Personality.luau): a global budget of 2 per second across all
+-- Sparks, silent beyond 45 studs, through the catalog voice cues (uploaded id, else the
+-- built-in fallback), under the sfx on/off and volume settings.
+Sfx.CHIRP = {max = 2, window = 1, maxDistance = 45}
+
+-- Pure: a sliding-window rate gate. gate(g, now) is true (and records `now`) only when
+-- fewer than g.max starts happened in the last g.window seconds. No allocation per call.
+function Sfx.newGate(max, window)
+	return {max = max, window = window, times = table.create(max, -math.huge), i = 1}
+end
+function Sfx.gate(g, now)
+	if type(now) ~= "number" or now ~= now then return false end
+	if now - g.times[g.i] < g.window then return false end
+	g.times[g.i] = now
+	g.i = g.i % g.max + 1
+	return true
+end
+-- Pure: chirp loudness factor for a listener distance (1 close, 0 at maxDistance and beyond).
+function Sfx.chirpFalloff(distance, maxDistance)
+	if type(distance) ~= "number" or distance ~= distance or distance < 0 then return 0 end
+	local k = 1 - distance / maxDistance
+	if k <= 0 then return 0 end
+	return math.min(1, k * 1.4)
+end
+
 ---------------------------------------------------------------- Roblox side
 -- ctx: {cues (Slice.cues), catalog, enabled() -> bool, volume() -> 0..1}
 function Sfx.new(ctx)
@@ -132,6 +157,33 @@ function Sfx.new(ctx)
 		s:Play()
 		return s
 	end
+	-- Personality chirp: cue = a catalog voice key (e.g. "voice_pip"), distance from the
+	-- camera (studs), speed = pitch multiplier. Shares the 5-per-second creature-voice
+	-- budget above and has its own global 2 per second (Sfx.CHIRP).
+	local chirpGate = Sfx.newGate(Sfx.CHIRP.max, Sfx.CHIRP.window)
+	function self.chirp(cue, distance, speed)
+		local falloff = Sfx.chirpFalloff(distance, Sfx.CHIRP.maxDistance)
+		if falloff <= 0 then return nil end
+		local entry = type(cue) == "string" and ctx.catalog[cue]
+		if type(entry) ~= "table" then return nil end
+		if ctx.enabled and not ctx.enabled() then return nil end
+		local uploaded = type(entry.id) == "string" and entry.id ~= ""
+		local soundId = if uploaded then Sfx.assetUri(entry.id) else entry.fallback
+		if not soundId then return nil end
+		local now = os.clock()
+		for i = #voiceTimes, 1, -1 do if now - voiceTimes[i] > 1 then table.remove(voiceTimes, i) end end
+		if #voiceTimes >= 5 or not Sfx.gate(chirpGate, now) then return nil end
+		table.insert(voiceTimes, now)
+		local s = voice()
+		s:Stop()
+		s.SoundId = soundId
+		s.PlaybackSpeed = (if uploaded then 1 else (entry.fallbackSpeed or 1)) * (speed or 1)
+		s.Volume = (if uploaded then entry.volume else (entry.fallbackVolume or 0.15)) * falloff * (if ctx.volume then ctx.volume() else 1)
+		s:Play()
+		return s
+	end
+	-- The running client's Sfx, so CreatureView and PenView can chirp without extra wiring.
+	Sfx.shared = self
 	-- Looped cue (stampede rumble) with a stop handle.
 	function self.loop(id)
 		local r = resolved[id]

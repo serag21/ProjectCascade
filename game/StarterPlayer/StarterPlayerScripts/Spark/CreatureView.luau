@@ -8,7 +8,23 @@
 -- touch Roblox globals, so tests/SparkCreatureView.spec.luau runs them in the
 -- Luau CLI. Roblox globals are only read inside CreatureView.new (ctx.env can
 -- substitute them for offline tests).
+--
+-- Personality layer (immersion idea 4; pure maths in Personality.luau, specs in
+-- tests/SparkPersonality.spec.luau), on unless ctx.personality == false:
+--   awareness  Sparks within 14 studs of the local player glance and turn toward
+--              you; curious ones perk up (a small hop), shy ones flinch when you dash
+--              close, bold ones stand tall. At most 16 Sparks run this per frame.
+--   emotes     seeded idle emotes (stretch, sparkle sneeze, happy spin, sleepy nod)
+--              with a side pill icon and a particle puff: at most 6 at once, only
+--              within 40 studs of the camera, only while calm and unaware of you,
+--              never in reduced motion, never on Legends, golden or trial Sparks,
+--              never while ctx.busy() (a catch preview is showing) or cinched.
+--   caught     self.caught(id): a 0.45 s squash, "eep!" and hop facing you, then gone.
+--   chirps     ctx.chirp(cue, distance, speed), default Sfx.shared.chirp (global 2/s).
 local CreatureView = {}
+local Personality = if script then require(script.Parent:WaitForChild("Personality")) else require("./Personality")
+local Sfx = if script then require(script.Parent:WaitForChild("Sfx")) else require("./Sfx")
+local PT = Personality.tuning
 
 local PI = math.pi
 local TAU = math.pi * 2
@@ -49,6 +65,7 @@ CreatureView.BuiltStaleSeconds = 1.0 -- client-built models leave 1 s after thei
 CreatureView.Flags = {fleeing = 1, dazed = 2, golden = 4, runner = 8, startled = 16, trial = 32}
 
 local FLAG_FLEE, FLAG_DAZED, FLAG_RUNNER, FLAG_STARTLED, FLAG_POSING = 1, 2, 8, 16, 128
+local FLAG_GOLDEN, FLAG_TRIAL = 4, 32
 
 local FAMILY = {
 	orb = "hopper", ears = "hopper", cube = "hopper",
@@ -240,11 +257,16 @@ end
 -- ctx = {folder=Folder of creature Models, camera=fn()->Camera?, reducedMotion=fn()->bool,
 --   quality=fn()->1..10, localUserId=number, guiParent=Instance? (PlayerGui recommended;
 --   defaults to the camera), env=table? (offline test doubles for Roblox globals)}
+-- Personality options: personality=false turns the layer off; playerPosition=fn()->Vector3?
+--   (default: the local character's HumanoidRootPart; none under ctx.env); dashing=fn()->bool
+--   (default: the local player moves faster than PT.dashSpeed); busy=fn()->bool (a catch
+--   preview is showing: no emotes); chirp=fn(cue, distance, speed) (default Sfx.shared.chirp).
 function CreatureView.new(ctx)
 	-- Calls stay spelled api.Instance.new / api.Enum.<Type>.<Item> so the API
 	-- name checkers still validate them; ctx.env swaps in offline doubles.
 	local api = ctx.env or {Vector3 = Vector3, CFrame = CFrame, Instance = Instance, UDim2 = UDim2, UDim = UDim,
-		Color3 = Color3, Enum = Enum}
+		Color3 = Color3, Enum = Enum, Vector2 = Vector2, NumberRange = NumberRange, NumberSequence = NumberSequence,
+		ColorSequence = ColorSequence}
 	local newVector3, lookAt, angles = api.Vector3.new, api.CFrame.lookAt, api.CFrame.Angles
 
 	local self = {}
@@ -253,11 +275,38 @@ function CreatureView.new(ctx)
 	local pending = {} -- Model without a CreatureId yet -> next retry time
 	local ghostCf, ghostAt = {}, {} -- last rendered CFrame of recently removed ids
 	local slots = {} -- startle "!" pool, at most BangPool entries
-	local scratch, poseOut = {}, {}
+	local scratch, poseOut, deltaOut = {}, {}, {}
 	local offset = nil -- smoothed (local receive time - server clock)
 	local lastNow = nil
 	local destroyed = false
 	local bangsCreated = 0
+
+	-- Personality layer state: a fixed emote budget, its lazily built pill icons (one per
+	-- budget slot) and one pooled particle puff. Nothing here grows with the herd.
+	local personality = ctx.personality ~= false
+	local budget = Personality.newBudget(PT.maxEmotes)
+	local icons = {} -- [budget slot] = {gui, label}
+	local iconsCreated, puffHost, puffEmitter, puffs, emotesStarted = 0, nil, nil, 0, 0
+	local puffColors = {} -- species -> ColorSequence (built once per species)
+	local playerPosition = ctx.playerPosition
+	if playerPosition == nil and personality and ctx.env == nil then
+		local Players = game:GetService("Players")
+		local rootPart = nil
+		playerPosition = function()
+			if rootPart == nil or rootPart.Parent == nil then
+				local character = Players.LocalPlayer and Players.LocalPlayer.Character
+				rootPart = character and character:FindFirstChild("HumanoidRootPart")
+			end
+			return rootPart and rootPart.Position
+		end
+	end
+	local chirpFn = ctx.chirp
+	if chirpFn == nil and ctx.env == nil then
+		chirpFn = function(cue, distance, speed)
+			local shared = Sfx.shared
+			if shared and shared.chirp then shared.chirp(cue, distance, speed) end
+		end
+	end
 
 	local function slot(x, z, heading, flags, clock, at)
 		return {x = x, z = z, heading = heading, flags = flags, clock = clock, at = at, height = 0, state = 0}
@@ -272,6 +321,10 @@ function CreatureView.new(ctx)
 			pb = 0, ps = 1, pl = 0, psp = 0, pp = 0, fb = 0, fs = 1, fl = 0, fsp = 0, fp = 0,
 			blendAt = -math.huge, nextFar = 0, maskAt = 0, masked = false, blinking = false,
 			lastFlags = 0, startleAt = 0, cf = nil,
+			-- personality: glance, one-shot reaction, idle emote, catch reaction, chirp
+			persona = nil, legend = false, lookYaw = 0, aware = false, reactKind = nil, reactAt = -math.huge,
+			emoteNext = nil, emoteIndex = 0, emoteSlot = nil, emoteName = nil, emoteAt = 0, emotePuffed = false,
+			caughtAt = nil, caughtHeading = 0, chirpAt = -math.huge, iconModel = nil, iconX = 0, iconY = 0,
 		}
 	end
 
@@ -371,9 +424,141 @@ function CreatureView.new(ctx)
 		pick.gui.Enabled = true
 	end
 
+	-- Emote pill: a small rounded label beside the Spark (Personality.iconOffset), not
+	-- always-on-top (a nearer Spark or the catch-preview glow draws over it), hidden
+	-- beyond the emote radius. One per budget slot, built on first use.
+	local function makeIcon(parent)
+		local gui = api.Instance.new("BillboardGui")
+		gui.Name = "CreatureEmote"
+		gui.Size = api.UDim2.fromOffset(58, 24)
+		gui.SizeOffset = api.Vector2.new(0.5, 0) -- grows rightward from its anchor
+		gui.AlwaysOnTop = false
+		gui.LightInfluence = 0
+		gui.MaxDistance = PT.emoteRadius
+		gui.ResetOnSpawn = false
+		gui.Enabled = false
+		local label = api.Instance.new("TextLabel")
+		label.Name = "Emote"
+		label.Size = api.UDim2.fromScale(1, 1)
+		label.BackgroundColor3 = api.Color3.fromRGB(255, 249, 231)
+		label.BackgroundTransparency = 0.1
+		label.BorderSizePixel = 0
+		label.Text = ""
+		label.TextScaled = true
+		label.Font = api.Enum.Font.GothamBlack
+		label.TextColor3 = api.Color3.fromRGB(28, 35, 66)
+		label.Parent = gui
+		local corner = api.Instance.new("UICorner")
+		corner.CornerRadius = api.UDim.new(0.5, 0)
+		corner.Parent = label
+		gui.Parent = parent
+		iconsCreated += 1
+		return {gui = gui, label = label, rec = nil}
+	end
+	-- Body size for the pill position, once per model: the rarity tag's own offset when
+	-- there is one (it sits at art height + 1), else the model extents.
+	local function placeIcon(rec)
+		if rec.iconModel == rec.model then return end
+		rec.iconModel = rec.model
+		local h, w = 3, 3
+		local ok, size = pcall(function() return rec.model:GetExtentsSize() end)
+		if ok and typeof(size) == "Vector3" then h, w = size.Y, math.max(size.X, size.Z) end
+		local okTag, tag = pcall(function() return rec.model:FindFirstChild("RarityTag", true) end)
+		if okTag and tag ~= nil and typeof(tag.StudsOffset) == "Vector3" then h = math.min(h, tag.StudsOffset.Y - 1) end
+		rec.iconX, rec.iconY = Personality.iconOffset(h, w)
+	end
+	local function hideIcon(index)
+		local icon = icons[index]
+		if icon then
+			icon.rec = nil
+			icon.gui.Enabled = false
+			icon.gui.Adornee = nil
+		end
+	end
+	local function showIcon(index, rec, text, now)
+		local parent = ctx.guiParent or (ctx.camera and ctx.camera())
+		local icon = icons[index]
+		if icon and icon.gui.Parent == nil then
+			pcall(icon.gui.Destroy, icon.gui) -- a replaced camera destroyed it
+			icon = nil
+		end
+		if not icon then
+			if parent == nil or rec.root == nil then return end
+			icon = makeIcon(parent)
+			icons[index] = icon
+		end
+		placeIcon(rec)
+		icon.rec = rec
+		icon.start, icon.full = now, false
+		icon.label.Text = text
+		icon.gui.Adornee = rec.root
+		icon.gui.StudsOffset = newVector3(rec.iconX, rec.iconY, 0)
+		icon.gui.Size = api.UDim2.fromOffset(40, 17)
+		icon.gui.Enabled = true
+	end
+	local function stopEmote(rec)
+		local index = rec.emoteSlot
+		if index == nil then return end
+		rec.emoteSlot, rec.emoteName = nil, nil
+		if icons[index] and icons[index].rec == rec then hideIcon(index) end
+		Personality.release(budget, index, rec)
+	end
+	local function chirp(rec, speed, d2, now)
+		local persona = rec.persona
+		if chirpFn == nil or speed == nil or persona == nil or persona.chirpCue == nil then return end
+		if now - rec.chirpAt < PT.chirpCooldown then return end
+		rec.chirpAt = now
+		chirpFn(persona.chirpCue, math.sqrt(d2), persona.chirpSpeed * speed)
+	end
+	-- One pooled particle burst in the species accent colour (needs ctx.fxFolder).
+	local function puff(rec, cf, count)
+		if ctx.fxFolder == nil or count <= 0 then return end
+		if puffHost == nil then
+			puffHost = api.Instance.new("Part")
+			puffHost.Name = "EmotePuff"
+			puffHost.Anchored, puffHost.CanCollide, puffHost.CanTouch, puffHost.CanQuery = true, false, false, false
+			puffHost.CastShadow = false
+			puffHost.Transparency = 1
+			puffHost.Size = newVector3(0.2, 0.2, 0.2)
+			puffEmitter = api.Instance.new("ParticleEmitter")
+			puffEmitter.Name = "Puff"
+			puffEmitter.Enabled = false
+			puffEmitter.Rate = 0
+			puffEmitter.Lifetime = api.NumberRange.new(0.35, 0.6)
+			puffEmitter.Speed = api.NumberRange.new(2.5, 5)
+			puffEmitter.SpreadAngle = api.Vector2.new(70, 70)
+			puffEmitter.Size = api.NumberSequence.new(0.45, 0)
+			puffEmitter.LightEmission = 0.7
+			puffEmitter.Parent = puffHost
+			puffHost.Parent = ctx.fxFolder
+		end
+		local species = rec.species or ""
+		local colors = puffColors[species]
+		if colors == nil then
+			local rgb = rec.persona.accent
+			colors = api.ColorSequence.new(api.Color3.fromRGB(rgb[1], rgb[2], rgb[3]))
+			puffColors[species] = colors
+		end
+		puffEmitter.Color = colors
+		puffHost.CFrame = cf * api.CFrame.new(0, 1.2, -0.8) -- at the face
+		puffEmitter:Emit(math.min(count, 12))
+		puffs += 1
+	end
+	local function startEmote(rec, kindName, now, d2)
+		local kind = Personality.emoteKinds[kindName]
+		local index = kind and Personality.acquire(budget, rec)
+		if index == nil then return false end
+		rec.emoteSlot, rec.emoteName, rec.emoteAt, rec.emotePuffed = index, kindName, now, false
+		emotesStarted += 1
+		showIcon(index, rec, kind.icon, now)
+		chirp(rec, kind.chirp, d2, now)
+		return true
+	end
+
 	local function unbind(rec, now)
 		local model = rec.model
 		if model == nil then return end
+		stopEmote(rec)
 		if rec.blinking and not rec.masked then setEyes(rec, false) end
 		for _, entry in ipairs(slots) do
 			if entry.rec == rec then hideSlot(entry) end
@@ -407,6 +592,9 @@ function CreatureView.new(ctx)
 		rec.fx = if ctx.fxOf then ctx.fxOf(model) else nil
 		rec.wasFull, rec.blinking, rec.masked = false, false, false
 		rec.nextFar, rec.maskAt = 0, 0
+		rec.persona = Personality.profile(rec.species)
+		rec.legend = model:GetAttribute("Legend") ~= nil
+		rec.emoteNext, rec.lookYaw, rec.aware, rec.reactKind = nil, 0, false, nil
 		byModel[model] = rec
 	end
 
@@ -498,20 +686,43 @@ function CreatureView.new(ctx)
 		end
 		creatures[id] = nil
 	end
+	-- Caught by the local player's ring (server-confirmed): a 0.45 s squash, "eep!" and
+	-- hop that turns to look at you, then the model goes (as remove). Reduced motion, the
+	-- layer off, a masked starter or a never-drawn model: removed at once, as before.
+	function self.caught(id, now)
+		local rec = creatures[id]
+		if not rec then return end
+		now = num(now, lastNow or 0)
+		if not personality or rec.model == nil or rec.drawn == nil or rec.masked or rec.origin == nil
+			or (ctx.reducedMotion ~= nil and ctx.reducedMotion() == true) then
+			self.remove(id)
+			return
+		end
+		if rec.caughtAt then return end
+		stopEmote(rec)
+		rec.caughtAt, rec.caughtHeading = now, rec.drawn.heading or 0
+		rec.removed, rec.cinchedUntil, rec.reactKind = true, nil, nil
+		local index = Personality.acquire(budget, rec)
+		if index then
+			rec.emoteSlot, rec.emoteName = index, nil
+			showIcon(index, rec, Personality.reactions.eep.icon, now)
+		end
+	end
 	-- "Nope" hop (0.35 s) for a creature that escaped a ring: makes the miss legible.
 	function self.nope(id, now)
 		local rec = creatures[id]
-		if rec then rec.nopeAt = now; rec.cinchedUntil = nil end
+		if rec then rec.nopeAt = now; rec.cinchedUntil = nil; stopEmote(rec) end
 	end
 	-- Freeze a creature in its cinched pose until the server result (or 0.8 s).
 	function self.cinch(id, untilT)
 		local rec = creatures[id]
 		if rec then rec.cinchedUntil = untilT end
 	end
-	-- Rendered arena-relative position of an id (for client-side prediction).
+	-- Rendered arena-relative position of an id (for client-side prediction). A Spark
+	-- playing its caught reaction is already gone as far as rings are concerned.
 	function self.position(id)
 		local rec = creatures[id]
-		if not rec or not rec.ready or not rec.drawn then return nil end
+		if not rec or not rec.ready or not rec.drawn or rec.caughtAt then return nil end
 		return rec.drawn.x, rec.drawn.z, rec.drawn.state
 	end
 	function self.modelOf(id)
@@ -520,7 +731,7 @@ function CreatureView.new(ctx)
 	end
 	function self.ids()
 		local out = {}
-		for id, rec in pairs(creatures) do if rec.ready and rec.model then table.insert(out, id) end end
+		for id, rec in pairs(creatures) do if rec.ready and rec.model and not rec.caughtAt then table.insert(out, id) end end
 		return out
 	end
 
@@ -623,7 +834,36 @@ function CreatureView.new(ctx)
 		part.Transparency = 0.3
 	end
 
+	-- Caught reaction (self.caught): frozen where it was last drawn, it squashes, says
+	-- "eep!" and hops while turning to look at the local player. One PivotTo per frame.
+	local function renderCaught(rec, now, frame)
+		local d, origin = rec.drawn, rec.origin
+		local k = (now - rec.caughtAt) / PT.catchSeconds
+		if k >= 1 then return end -- the render loop removes it
+		local px, pz = origin.X + d.x, origin.Z + d.z
+		local baseY = origin.Y + (if ctx.groundAt then ctx.groundAt(d.x, d.z) else CreatureView.GroundY) + (d.height or 0)
+			+ (rec.hover or 0)
+		local heading = rec.caughtHeading
+		if frame.havePlayer then
+			local ax, az = frame.playerX - px, frame.playerZ - pz
+			if ax * ax + az * az > 0.25 then
+				local turn = clamp(k / 0.3, 0, 1)
+				heading += wrapAngle(math.atan2(az, ax) - heading) * turn * turn * (3 - 2 * turn)
+			end
+		end
+		local r = Personality.reactionPose("eep", k, deltaOut)
+		local squash = 1 + r.squash
+		local y = baseY + r.bob + (squash - 1) * 0.9
+		local tilt = clamp(r.pitch + (1 - squash) * 0.6, -0.4, 0.4)
+		local pos = newVector3(px, y, pz)
+		local cf = lookAt(pos, newVector3(px + math.cos(heading), y, pz + math.sin(heading))) * angles(-tilt, 0, 0)
+		rec.model:PivotTo(cf)
+		rec.cf = cf
+		if rec.fx and ctx.fxStep then ctx.fxStep(rec.fx, cf, now, false, false) end
+	end
+
 	local function renderOne(rec, now, dt, frame)
+		if rec.caughtAt then renderCaught(rec, now, frame); return end
 		local model = rec.model
 		local a, b = rec.a, rec.b
 		local span = b.clock - a.clock
@@ -638,10 +878,14 @@ function CreatureView.new(ctx)
 		else
 			alpha = math.max(0, (renderClock - a.clock) / span)
 		end
-		if rec.cinchedUntil and now < rec.cinchedUntil and rec.cf then return end
+		if rec.cinchedUntil and now < rec.cinchedUntil and rec.cf then
+			if rec.emoteSlot then stopEmote(rec) end -- a ring target stays clean
+			return
+		end
 		local e = CreatureView.interpolate(a, b, alpha, scratch)
 		rec.drawn = rec.drawn or {}
-		rec.drawn.x, rec.drawn.z, rec.drawn.state = e.x, e.z, e.state
+		local drawn = rec.drawn
+		drawn.x, drawn.z, drawn.state, drawn.heading, drawn.height = e.x, e.z, e.state, e.heading, e.height
 		local origin = rec.origin
 		local tele = CreatureView.Telegraphs[rec.species]
 		if tele then telegraph(rec, e, origin, tele) end
@@ -672,6 +916,8 @@ function CreatureView.new(ctx)
 		if not frame.haveCamera or rec.masked or d2 > frame.fullR2 then
 			-- Position-only, throttled. Masked starters still move, with no effects.
 			if rec.blinking then setEyes(rec, false) end
+			if rec.emoteSlot then stopEmote(rec) end
+			rec.lookYaw, rec.reactKind, rec.aware = 0, nil, false
 			rec.wasFull = false
 			if now < rec.nextFar then return end
 			rec.nextFar = now + (if d2 > frame.distantR2 then CreatureView.DistantInterval else frame.farInterval)
@@ -753,8 +999,9 @@ function CreatureView.new(ctx)
 		elseif code == 15 then
 			pitch, squash, bob = 0.3, 0.92, 0
 			if not reduced then lean = math.sin(now * 2.6 + rec.seed) * 0.12 end
-		elseif e.state == 0 and not reduced and state == "idle" then
-			-- Idle personality: every few seconds (seeded per creature) a happy hop-spin.
+		elseif e.state == 0 and not reduced and state == "idle" and not personality then
+			-- Idle hop-spin (personality layer off only; with it on, the capped
+			-- "spin" emote replaces this uncapped one).
 			local cycle = 4.5 + (rec.seed % 3)
 			local tt = (now + rec.seed * 1.7) % cycle
 			if tt < 0.55 then
@@ -799,6 +1046,96 @@ function CreatureView.new(ctx)
 			spin = rec.fsp + wrapAngle(spin - rec.fsp) * w
 		end
 		rec.pb, rec.ps, rec.pl, rec.psp, rec.pp = bob, squash, lean, spin, pitch
+		local puffCount = 0
+		if personality then
+			-- Personality layer: deltas on top of the blended gait (each starts and ends at
+			-- zero, so nothing pops). Calm = grazing / alert / resting / feeding while idle or
+			-- walking: every gameplay telegraph (crouch, rear, float, flee, startle, daze)
+			-- keeps its own pose untouched.
+			local persona = rec.persona or Personality.profile(nil)
+			local calm = (code == 0 or code == 1 or code == 5 or code == 8) and (state == "idle" or state == "move")
+			local wantYaw, aware = 0, false
+			if frame.havePlayer and calm and not reduced and not rec.legend then
+				local ax, az = frame.playerX - px, frame.playerZ - pz
+				local pd2 = ax * ax + az * az
+				if pd2 < frame.releaseR2 then
+					if frame.awareLeft > 0 then
+						frame.awareLeft -= 1
+						local dist = math.sqrt(pd2)
+						local w = Personality.awareWeight(dist, PT.awareRadius)
+						aware = w > 0 or rec.aware -- just outside the radius: stays aware (hysteresis)
+						if w > 0 then
+							wantYaw = Personality.glance(persona.temperament, math.atan2(az, ax) - e.heading, w,
+								state == "move", rec.lookYaw)
+							local entered = not rec.aware
+							local dashClose = frame.dashing and dist < PT.dashRadius
+							if (entered or dashClose) and rec.reactKind == nil then
+								local kind = Personality.reaction(persona.temperament, entered, dashClose, now - rec.reactAt)
+								if kind then
+									rec.reactKind, rec.reactAt = kind, now
+									stopEmote(rec)
+									chirp(rec, if kind == "flinch" then 1.3 elseif kind == "perk" then 1.1 else 0.9, d2, now)
+								end
+							end
+						end
+					else
+						aware = rec.aware -- over the per-frame cap: keep last frame's answer
+					end
+				end
+			end
+			rec.aware = aware
+			if rec.reactKind then
+				local k = (now - rec.reactAt) / Personality.reactions[rec.reactKind].seconds
+				if k >= 1 or reduced or not calm then
+					rec.reactKind = nil
+				else
+					local r = Personality.reactionPose(rec.reactKind, k, deltaOut)
+					bob += r.bob; squash += r.squash; pitch += r.pitch; lean += r.lean
+				end
+			end
+			if reduced then
+				rec.lookYaw = 0
+			else
+				rec.lookYaw += (wantYaw - rec.lookYaw) * (if calm then frame.lookK else frame.releaseK)
+			end
+			-- Idle emotes: seeded schedule, global budget, strict gates (Personality.emoteAllowed).
+			local motion = if state == "idle" then 0 elseif state == "move" and rec.speed < PT.ambleSpeed then 1 else 2
+			local special = rec.legend or posing or hasFlag(flags, FLAG_GOLDEN) or hasFlag(flags, FLAG_TRIAL)
+				or persona.emoteCount == 0 or rec.reactKind ~= nil
+			local calmEmote = code == 0 or code == 5
+			if rec.emoteSlot then
+				local name = rec.emoteName
+				local kind = name and Personality.emoteKinds[name]
+				local k = if kind then (now - rec.emoteAt) / kind.seconds else 1
+				if k >= 1 or not Personality.emoteAllowed(name, reduced, frame.busy, motion, calmEmote, rec.aware, d2,
+					PT.emoteRadius, special) then
+					stopEmote(rec)
+				else
+					local r = Personality.emotePose(name, k, deltaOut)
+					bob += r.bob; squash += r.squash; pitch += r.pitch; lean += r.lean; spin += r.spin
+					if kind.puffAt and not rec.emotePuffed and k >= kind.puffAt then
+						rec.emotePuffed = true
+						puffCount = kind.puff or 0
+					end
+				end
+			elseif rec.emoteNext == nil then
+				rec.emoteNext, rec.emoteIndex = Personality.nextEmote(rec.seed, now, persona.emoteCount)
+			elseif now >= rec.emoteNext then
+				local name = persona.emotes[rec.emoteIndex]
+				local started = false
+				-- A stale slot (the Spark was far away or busy) is skipped, never replayed late.
+				if name and now - rec.emoteNext < 0.5 and frame.emoteStartsLeft > 0
+					and Personality.emoteAllowed(name, reduced, frame.busy, motion, calmEmote, rec.aware, d2, PT.emoteRadius, special) then
+					frame.emoteStartsLeft -= 1
+					started = startEmote(rec, name, now, d2)
+				end
+				rec.emoteNext, rec.emoteIndex = Personality.nextEmote(rec.seed,
+					now + (if started then Personality.emoteKinds[name].seconds + 0.5 else 0.001), persona.emoteCount)
+			end
+			spin += rec.lookYaw
+			squash = clamp(squash, 0.72, 1.28)
+			lean = clamp(lean, -0.35, 0.35)
+		end
 		-- Squash never resizes parts: it sinks/lifts the body and dips the nose.
 		local y = baseY + bob + (squash - 1) * 0.9
 		local tilt = clamp(pitch + (1 - squash) * 0.6, -0.4, 0.4)
@@ -809,6 +1146,7 @@ function CreatureView.new(ctx)
 		model:PivotTo(cf)
 		rec.cf = cf
 		if rec.fx and ctx.fxStep then ctx.fxStep(rec.fx, cf, now, reduced, posing) end
+		if puffCount > 0 then puff(rec, cf, puffCount) end
 		if d2 <= frame.blinkR2 then
 			local want = CreatureView.blinkAt(rec.seed, now)
 			if want ~= rec.blinking then setEyes(rec, want) end
@@ -819,7 +1157,11 @@ function CreatureView.new(ctx)
 	end
 
 	local frame = {renderClock = 0, camX = 0, camY = 0, camZ = 0, haveCamera = false, reduced = false,
-		fullR2 = 0, blinkR2 = 0, distantR2 = 0, farInterval = CreatureView.FarInterval}
+		fullR2 = 0, blinkR2 = 0, distantR2 = 0, farInterval = CreatureView.FarInterval,
+		-- personality (set once per frame in render)
+		havePlayer = false, playerX = 0, playerZ = 0, dashing = false, busy = false,
+		releaseR2 = (PT.awareRadius + PT.awareRelease) ^ 2, lookK = 0, releaseK = 0,
+		awareLeft = 0, emoteStartsLeft = 0}
 
 	-- The herd clock currently being rendered (server arena-clock seconds). Loop
 	-- claims send it as viewClock so the server resolves against what was seen.
@@ -848,6 +1190,29 @@ function CreatureView.new(ctx)
 		frame.blinkR2 = blinkR * blinkR
 		frame.distantR2 = CreatureView.DistantRadius * CreatureView.DistantRadius
 		frame.farInterval = if quality >= 4 then CreatureView.FarInterval else 0.15
+		if personality then
+			-- The local player (awareness) and whether it is dashing: from ctx.dashing, else
+			-- from its planar speed between frames (a respawn jump is not a dash).
+			local position = playerPosition and playerPosition()
+			if position ~= nil then
+				local x, z = position.X, position.Z
+				local dashing = false
+				if frame.havePlayer and dt > 0 then
+					local vx, vz = x - frame.playerX, z - frame.playerZ
+					local speed = math.sqrt(vx * vx + vz * vz) / dt
+					dashing = speed > PT.dashSpeed and speed < PT.teleportSpeed
+				end
+				frame.havePlayer, frame.playerX, frame.playerZ, frame.dashing = true, x, z, dashing
+			else
+				frame.havePlayer, frame.dashing = false, false
+			end
+			if ctx.dashing then frame.dashing = ctx.dashing() == true end
+			frame.busy = ctx.busy ~= nil and ctx.busy() == true
+			frame.lookK = 1 - math.exp(-dt * PT.lookRate)
+			frame.releaseK = 1 - math.exp(-dt * PT.lookRate * 2.5)
+			frame.awareLeft = PT.maxAwarePerFrame
+			frame.emoteStartsLeft = PT.maxEmoteStartsPerFrame
+		end
 
 		for model, retryAt in pairs(pending) do
 			if model.Parent == nil then
@@ -873,8 +1238,25 @@ function CreatureView.new(ctx)
 				if now - rec.lastSeen > CreatureView.StaleSeconds then creatures[id] = nil end
 			elseif model.Parent == nil or rec.root == nil or rec.root.Parent == nil then
 				unbind(rec, now) -- destroyed mid-frame; ChildRemoved may not have run yet
+			elseif rec.caughtAt and (now - rec.caughtAt >= PT.catchSeconds or frame.reduced) then
+				self.remove(id) -- the caught reaction is over: it has joined the parade
 			elseif rec.ready then
 				renderOne(rec, now, dt, frame)
+			end
+		end
+
+		-- Emote / "eep!" pills: a quick pop-in, then hidden with their Spark.
+		for index = 1, PT.maxEmotes do
+			local icon = icons[index]
+			local rec = icon and icon.rec
+			if rec ~= nil then
+				if rec.emoteSlot ~= index or rec.model == nil or rec.masked or rec.root == nil or rec.root.Parent == nil then
+					hideIcon(index)
+				elseif not icon.full then
+					local pop = math.min(1, (now - icon.start) / 0.1)
+					icon.gui.Size = api.UDim2.fromOffset(40 + 18 * pop, 17 + 7 * pop)
+					icon.full = pop >= 1
+				end
 			end
 		end
 
@@ -910,8 +1292,27 @@ function CreatureView.new(ctx)
 		for _, entry in ipairs(slots) do
 			if entry.rec ~= nil then active += 1 end
 		end
+		local emotes, iconsShown, aware, reacting, caught = 0, 0, 0, 0, 0
+		for _, rec in pairs(creatures) do
+			if rec.emoteSlot ~= nil and rec.emoteName ~= nil then emotes += 1 end
+			if rec.aware then aware += 1 end
+			if rec.reactKind ~= nil then reacting += 1 end
+			if rec.caughtAt ~= nil then caught += 1 end
+		end
+		for index = 1, PT.maxEmotes do
+			if icons[index] and icons[index].rec ~= nil then iconsShown += 1 end
+		end
 		return {records = records, tracked = tracked, pending = waiting, ghosts = ghosts,
-			bangs = #slots, bangsActive = active, bangsCreated = bangsCreated, offset = offset}
+			bangs = #slots, bangsActive = active, bangsCreated = bangsCreated, offset = offset,
+			emotes = emotes, emotesStarted = emotesStarted, budgetUsed = budget.used, icons = iconsCreated,
+			iconsShown = iconsShown, aware = aware, reacting = reacting, caught = caught, puffs = puffs}
+	end
+	-- Personality state of one id, for tests (allocates; not per frame).
+	function self.inspect(id)
+		local rec = creatures[id]
+		if not rec then return nil end
+		return {aware = rec.aware, reaction = rec.reactKind, emote = rec.emoteName, lookYaw = rec.lookYaw,
+			caught = rec.caughtAt ~= nil, temperament = rec.persona and rec.persona.temperament}
 	end
 
 	function self.destroy()
@@ -919,6 +1320,10 @@ function CreatureView.new(ctx)
 		local now = lastNow or 0
 		for _, rec in pairs(creatures) do unbind(rec, now) end
 		for _, entry in ipairs(slots) do pcall(entry.gui.Destroy, entry.gui) end
+		for index = 1, PT.maxEmotes do
+			if icons[index] then pcall(icons[index].gui.Destroy, icons[index].gui); icons[index] = nil end
+		end
+		if puffHost then pcall(puffHost.Destroy, puffHost); puffHost, puffEmitter = nil, nil end
 		destroyed = true
 		table.clear(slots)
 		table.clear(creatures)
